@@ -9,12 +9,14 @@ import { authenticateLogin, resolveLoginScope } from "./login-scope";
 
 /**
  * Session cookie (see `authSessionTokenCookie()` in `auth-cookie.ts`): ONE
- * rule for name + scope, shared with `src/auth.config.ts`. A `Domain=` value
- * shares the cookie with `*.<ROOT_DOMAIN>` so an owner can sign in on the root
- * domain and continue on their store subdomain; without one it stays
- * host-only. The cookie is never written twice with different scopes — the
- * per-host claim check in middleware / requireRestaurantContext is what keeps
- * tenants apart.
+ * rule for name + scope, shared with `src/auth.config.ts`.
+ *
+ * The cookie is ALWAYS HOST-ONLY — no `Domain=` attribute. The Owner session
+ * on the root domain is therefore never sent to `<slug>.<ROOT_DOMAIN>`, and
+ * each store subdomain keeps its own staff cookie, so signing in as
+ * CASHIER/KITCHEN cannot collide with the Owner session (or another store).
+ * The per-host claim check in middleware / requireRestaurantContext stays as
+ * defence in depth for legacy shared cookies.
  */
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,

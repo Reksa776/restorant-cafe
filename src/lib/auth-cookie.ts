@@ -1,21 +1,28 @@
 // ============================================================
 // AUTH SESSION COOKIE SCOPE (pure — safe for the Edge middleware)
 //
-// The Auth.js session cookie is HOST-ONLY by default. To let an owner sign
-// in on the platform root domain and land on their store subdomain already
-// authenticated, the cookie is shared with `*.<ROOT_DOMAIN>` — but ONLY when
-// the deployment actually declares a public root origin:
-//   • AUTH_COOKIE_DOMAIN is set explicitly, OR
-//   • NEXT_PUBLIC_ROOT_DOMAIN is a real registrable domain AND
-//     NEXT_PUBLIC_APP_URL / AUTH_URL points at that domain.
+// The Auth.js session cookie is ALWAYS HOST-ONLY: `domain` is never set, so
+// the browser stores it against the EXACT host that issued it.
 //
-// Cookie sharing is NOT the isolation boundary. A shared cookie is always
-// re-validated against the host: middleware and requireRestaurantContext
-// reject a session whose `restaurantSlug` claim differs from the subdomain
-// the request arrived on (see `login-scope.ts` and `middleware.ts`).
+// Why this is the isolation boundary: a cookie written with
+// `Domain=.ROOT_DOMAIN` is sent by the browser to EVERY subdomain. An Owner
+// (ADMIN) session created on the root domain then arrives at
+// `<slug>.ROOT_DOMAIN`, and any page that trusts the session alone — `/login`
+// in particular — treats the visitor as signed in and bounces them to
+// `/admin/dashboard`. Host-only cookies make that impossible:
 //
-// Localhost, raw IPs and path-fallback deployments keep the old host-only
-// cookie because a `Domain=` attribute cannot be set for them.
+//   resto.example.com        → cookie for the Owner portal on the root host
+//   caffe.example.com        → a DIFFERENT cookie, for that store's staff
+//   toko2.example.com        → its own cookie, never sent to caffe
+//
+// So: signing in as CASHIER/KITCHEN on a store host can neither disturb nor
+// depend on the Owner session in another tab, and one store's session is
+// never even presented to another store.
+//
+// `legacyCookieDomain()` exists for PURGING only. Browsers that signed in
+// before this change still hold a `Domain=.ROOT_DOMAIN` cookie, so logout and
+// the middleware's cross-tenant cleanup must expire that older scope too.
+// It must NEVER be passed to `cookies.set()`.
 // ============================================================
 
 import { normalizeRootDomain } from "./tenant-url";
@@ -56,12 +63,14 @@ function appOriginHostname(): string | null {
 }
 
 /**
- * Cookie `Domain=` value, or null for the legacy host-only cookie.
+ * The wildcard `Domain=` scope this cookie MAY have been written with by an
+ * OLDER release (`AUTH_COOKIE_DOMAIN`, or derived from `NEXT_PUBLIC_ROOT_DOMAIN`
+ * when the app was served from that domain).
  *
- * Returning null keeps every existing deployment (localhost, IP/Tailscale,
- * no root domain) byte-for-byte identical to the previous behaviour.
+ * PURGE-ONLY. Current releases never write a `Domain=` attribute — see the
+ * module comment above. Returns null when no such scope exists.
  */
-export function authCookieDomain(): string | null {
+export function legacyCookieDomain(): string | null {
   const explicit = normalizeCookieDomain(process.env.AUTH_COOKIE_DOMAIN);
   if (explicit) return explicit;
 
@@ -71,9 +80,8 @@ export function authCookieDomain(): string | null {
   const rootHostname = normalizeCookieDomain(root);
   if (!rootHostname || !isRegistrableDomain(rootHostname)) return null;
 
-  // Only share the cookie when the app knows it is served from that domain —
-  // never when APP_URL still points at localhost (dev/tests) while a root
-  // domain is configured for production.
+  // Only a deployment actually served from that domain can have written it —
+  // never when APP_URL still points at localhost (dev/tests).
   const appHostname = appOriginHostname();
   if (!appHostname) return null;
   if (appHostname !== rootHostname && !appHostname.endsWith(`.${rootHostname}`)) {
@@ -108,19 +116,17 @@ export function authSessionCookieName(): string {
 
 /**
  * Auth.js `cookies.sessionToken` entry — the SINGLE source of truth for the
- * name and the `Domain=`/`Secure` scope of the session cookie.
+ * name and the security flags of the session cookie.
  *
  * Used by BOTH `src/auth.config.ts` (edge middleware, which READS the cookie)
- * and `src/auth.ts` (Node runtime, which WRITES it on `signIn`). Keeping one
- * rule guarantees the browser never ends up holding two session cookies with
- * different scopes (host-only AND `.ROOT_DOMAIN`), which is what made logout
- * leave a "ghost" session behind on the other host.
+ * and `src/lib/auth.ts` (Node runtime, which WRITES it on `signIn`).
  *
- * `domain` is simply omitted when the deployment is host-only, so Auth.js
- * writes exactly one cookie — never a duplicate host-only/root pair.
+ * `domain` is deliberately absent. A `Domain=` attribute would hand the
+ * cookie to every subdomain — an Owner session would then be visible on
+ * `<slug>.ROOT_DOMAIN` and could hijack that store's `/login`. Host-only is
+ * what keeps the Owner portal and each store portal in separate cookie jars.
  */
 export function authSessionTokenCookie() {
-  const domain = authCookieDomain();
   return {
     name: authSessionCookieName(),
     options: {
@@ -129,7 +135,6 @@ export function authSessionTokenCookie() {
       path: "/",
       secure: authCookieSecure(),
       maxAge: 30 * 24 * 60 * 60,
-      ...(domain ? { domain } : {}),
     },
   };
 }

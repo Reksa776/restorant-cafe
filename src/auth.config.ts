@@ -18,8 +18,9 @@ export default {
   pages: {
     signIn: "/login",
   },
-  // Same name + domain scope as the Node instance in `src/auth.ts`, so the
-  // edge middleware reads exactly the cookie that `signIn` writes.
+  // Same name and HOST-ONLY scope as the Node instance in `src/lib/auth.ts`,
+  // so the edge middleware reads exactly the cookie `signIn` writes. No
+  // `Domain=` attribute: a session never travels to another subdomain.
   cookies: {
     sessionToken: authSessionTokenCookie(),
   },

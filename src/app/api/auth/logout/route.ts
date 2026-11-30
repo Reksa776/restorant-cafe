@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authCookieDomain } from "@/lib/auth-cookie";
+import { legacyCookieDomain } from "@/lib/auth-cookie";
 import { normalizeRootDomain } from "@/lib/tenant-url";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -126,13 +126,15 @@ function requestIsSecure(request: Request): boolean {
 
 /**
  * Every root domain the session cookie may have been scoped to:
- * `NEXT_PUBLIC_ROOT_DOMAIN` and the domain Auth.js actually writes to.
+ * `NEXT_PUBLIC_ROOT_DOMAIN` and the legacy wildcard scope older releases
+ * wrote to (`legacyCookieDomain()`). Current sessions are host-only, but a
+ * browser may still hold a pre-change `Domain=.ROOT_DOMAIN` cookie.
  */
 function rootDomains(): string[] {
   const domains = new Set<string>();
   for (const candidate of [
     normalizeRootDomain(process.env.NEXT_PUBLIC_ROOT_DOMAIN),
-    authCookieDomain(),
+    legacyCookieDomain(),
   ]) {
     const domain = String(candidate ?? "")
       .trim()

@@ -620,9 +620,16 @@ function LiveClock() {
 function StorePortal({
   tenant,
   initialEmail,
+  ownerSessionActive = false,
 }: {
   tenant: TenantIdentity;
   initialEmail: string;
+  /**
+   * A session for this host is signed in as OWNER. With host-only cookies this
+   * is rare (legacy `Domain=<ROOT_DOMAIN>` cookie), but the form must still be
+   * usable for staff — so we explain instead of redirecting away.
+   */
+  ownerSessionActive?: boolean;
 }) {
   return (
     <div className="min-h-screen bg-[#f6faf7]">
@@ -763,6 +770,22 @@ function StorePortal({
               {tenant.name}.
             </p>
 
+            {ownerSessionActive ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5"
+              >
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <p className="text-xs leading-relaxed text-amber-900">
+                  Anda masih memiliki sesi{" "}
+                  <span className="font-semibold">Owner</span> di portal utama.
+                  Form ini khusus Kasir &amp; Dapur — masuk di sini tidak
+                  mengubah atau mengakhiri sesi Owner Anda di tab lain.
+                </p>
+              </div>
+            ) : null}
+
             <div className="mt-6">
               <LoginForm
                 tone="store"
@@ -818,6 +841,7 @@ export default function LoginPage() {
   const [hostInfo, setHostInfo] = useState<HostInfo | null>(null);
   const [justRegistered, setJustRegistered] = useState(false);
   const [emailParam, setEmailParam] = useState("");
+  const [ownerSessionActive, setOwnerSessionActive] = useState(false);
 
   // Merchant onboarding hands off here with ?registered=1&email=… — read the
   // query string from the browser so the page stays statically prerenderable.
@@ -852,6 +876,34 @@ export default function LoginPage() {
     }).catch(() => {
       // Best effort: the middleware's Set-Cookie already did the real purge.
     });
+  }, []);
+
+  // A session cookie written before host-only isolation
+  // (`Domain=<ROOT_DOMAIN>`) can still be presented to this store host. Detect
+  // an OWNER session so the store form can explain that it is meant for
+  // Kasir/Dapur and that the Owner session in the other tab is untouched.
+  // `/api/auth/session` validates the token server-side; 401/403 simply means
+  // this host has no usable session.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session", { cache: "no-store", credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json().catch(() => null)) as {
+          data?: { role?: string };
+        } | null;
+      })
+      .then((payload) => {
+        if (active && payload?.data?.role === "ADMIN") {
+          setOwnerSessionActive(true);
+        }
+      })
+      .catch(() => {
+        // No session / offline — the login form is still fully usable.
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // The host decides WHICH portal this page is.
@@ -902,5 +954,11 @@ export default function LoginPage() {
       />
     );
   }
-  return <StorePortal tenant={hostInfo.tenant} initialEmail={emailParam} />;
+  return (
+    <StorePortal
+      tenant={hostInfo.tenant}
+      initialEmail={emailParam}
+      ownerSessionActive={ownerSessionActive}
+    />
+  );
 }

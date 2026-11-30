@@ -5,7 +5,7 @@ import authConfig from "@/auth.config";
 import {
   AUTH_SESSION_COOKIE,
   AUTH_SESSION_COOKIE_SECURE,
-  authCookieDomain,
+  legacyCookieDomain,
 } from "@/lib/auth-cookie";
 import {
   buildTenantPublicUrl,
@@ -116,6 +116,27 @@ function requestHost(req: NextRequest): string | null {
 }
 
 /**
+ * Origin of the host this request actually arrived on. `req.url` may carry the
+ * platform origin instead of the tenant subdomain, so host-relative redirects
+ * must be built from the forwarded host/proto headers.
+ */
+function currentOrigin(req: NextRequest): string {
+  const forwarded = req.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const protocol =
+    forwarded === "http" || forwarded === "https"
+      ? forwarded
+      : req.nextUrl.protocol === "http:"
+        ? "http"
+        : "https";
+  const host = requestHost(req);
+  return host ? `${protocol}://${host}` : req.nextUrl.origin;
+}
+
+/**
  * Origin of the platform ROOT domain (`https://<ROOT_DOMAIN>`), built from the
  * same request headers so localhost keeps `http` and a proxied deployment
  * keeps `https`. Null when no root domain is derivable (raw IP / path mode).
@@ -191,8 +212,11 @@ function signedOutLanding(req: NextRequest): URL {
  */
 function clearSessionCookies(response: NextResponse, req: NextRequest) {
   const secureRequest = requestIsSecure(req);
+  // `legacyCookieDomain()` is the pre-host-only scope: those cookies still
+  // exist in browsers that signed in before the change, so they are purged
+  // here even though nothing writes them anymore.
   const root =
-    authCookieDomain() ??
+    legacyCookieDomain() ??
     normalizeRootDomain(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
   const scopes: (string | null)[] = [null];
   if (root) scopes.push(root, `.${root}`);
@@ -238,38 +262,6 @@ function clearSessionCookies(response: NextResponse, req: NextRequest) {
 }
 
 /**
- * Where an already authenticated user continues when they open `/login`.
- *
- *   ADMIN      → `<ROOT_DOMAIN>/admin/dashboard`, always. An owner session
- *                seen on a store host is sent back to the owner portal.
- *   CASHIER /
- *   KITCHEN    → their operational page on THIS store host. A staff session
- *                seen on the root host is sent back to their own store.
- *   no host    → a clean `/login?signedOut=1` (cannot establish a safe host).
- */
-function loggedInDestination(
-  req: NextRequest & { auth?: unknown },
-  role: string | null,
-  sessionSlug: string | null
-): URL {
-  const currentSlug = extractSubdomainSlug(
-    requestHost(req),
-    process.env.NEXT_PUBLIC_ROOT_DOMAIN
-  );
-
-  if (role === "ADMIN") {
-    if (currentSlug) {
-      return ownerPortalDestination(req) ?? signedOutLanding(req);
-    }
-    return new URL(OWNER_HOME_PATH, req.url);
-  }
-
-  if (currentSlug) return new URL(homeForRole(role), req.url);
-  if (sessionSlug) return staffStoreDestination(req, sessionSlug, role);
-  return signedOutLanding(req);
-}
-
-/**
  * Edge middleware — auth guard + multi-tenant subdomain resolution.
  *
  * For EVERY request:
@@ -281,10 +273,13 @@ function loggedInDestination(
  *      Any client-supplied `x-tenant-slug` is dropped first.
  *   4. STRICT SESSION ISOLATION: a session whose `restaurantSlug` claim does
  *      not match the subdomain is rejected (cookie cleared → /login), so a
- *      cookie shared with the root domain can never mix tenants.
+ *      legacy `Domain=.ROOT_DOMAIN` cookie can never mix tenants.
  *   5. ROLE/PORTAL ISOLATION: ADMIN sessions are pinned to the root owner
  *      portal, CASHIER/KITCHEN sessions to their store portal; staff can
- *      never render an ADMIN-only `/admin/*` page.
+ *      never render an ADMIN-only `/admin/*` page. `/login` is the EXCEPTION:
+ *      it is the entry point of a portal, so a session never redirects the
+ *      visitor away from it (an Owner cookie on a store host just renders the
+ *      Kasir/Dapur form).
  *   6. Serve the PUBLIC storefront at `/` on a tenant host (internal rewrite
  *      to `/menu`, so the URL stays `/`) BEFORE any session rule — the
  *      catalogue is public, so no session may hijack it.
@@ -316,27 +311,28 @@ export default auth((req) => {
   const sessionSlug = claims?.user?.restaurantSlug?.trim().toLowerCase() || null;
   const role = claims?.user?.role ?? null;
 
-  // Session→host rules only apply to PORTAL pages (`/admin/*`, `/login`).
-  // Everything else on a store host is the customer-facing storefront
-  // (`/`, `/menu`, `/cart`, `/t/…`, `/order/…`) and must stay public: an
-  // owner previewing their own store gets the catalogue, and a staff session
-  // from another store is treated as an ordinary customer.
-  const isPortalRoute = isAdminRoute || isAuthPage;
+  // Session→host rules only apply to PORTAL pages (`/admin/*`). Everything
+  // else on a store host is the customer-facing storefront (`/`, `/menu`,
+  // `/cart`, `/t/…`, `/order/…`) and must stay public: an owner previewing
+  // their own store gets the catalogue, and a staff session from another
+  // store is treated as an ordinary customer.
+  //
+  // `/login` is handled by its own branch below — it is the entry point of a
+  // portal, so an EXISTING session must never bounce the visitor away.
+  const isStaffRole = role === "CASHIER" || role === "KITCHEN";
+  const isOwnerSession = isLoggedIn && role === "ADMIN";
 
   // An ADMIN session on a store host belongs to the OWNER portal. Send it to
-  // the root dashboard instead of letting it touch the store's /admin pages.
+  // the root dashboard rather than letting it touch the store's /admin pages.
+  // (`/login` is exempt: that form is how the store's staff sign in.)
   const isOwnerOnTenantHost = Boolean(
-    isPortalRoute && subdomainSlug && isLoggedIn && role === "ADMIN"
+    isAdminRoute && subdomainSlug && isOwnerSession
   );
 
-  // A logged-in STAFF session belongs to exactly ONE tenant. When the browser
-  // is on a different store's PORTAL, the shared cookie is unusable there.
+  // A logged-in STAFF session belongs to exactly ONE tenant. On a different
+  // store's `/admin` pages the cookie is unusable there.
   const isCrossTenantSession = Boolean(
-    isPortalRoute &&
-      subdomainSlug &&
-      isLoggedIn &&
-      role !== "ADMIN" &&
-      sessionSlug !== subdomainSlug
+    isAdminRoute && subdomainSlug && isStaffRole && sessionSlug !== subdomainSlug
   );
 
   // `/` on `<slug>.<ROOT_DOMAIN>` is the tenant's PUBLIC storefront. It is
@@ -383,27 +379,64 @@ export default auth((req) => {
     url.searchParams.set("switch", "1");
     response = NextResponse.redirect(url);
     clearSessionCookies(response, req);
-  } else if (isPostLogoutLanding) {
-    // Explicit logout (`signedOut=1`) or a rejected foreign session
-    // (`switch=1`): purge the session cookies IN THIS RESPONSE, before the
-    // `/login` document is even rendered. `isLoggedIn` is only skipped for the
-    // redirect decision here — a cookie in another scope (host-only on the
-    // root host, `Domain=.<ROOT_DOMAIN>`, a chunked leftover, a legacy
-    // `next-auth.*` name) can still be presented to the NEXT request, which is
-    // what used to bounce the visitor from `/login` straight back to
-    // `/admin/dashboard`. Deleting every scope now means the following
-    // request — e.g. landing page → "Masuk" → `/login` — is genuinely
-    // anonymous.
-    response = NextResponse.next({ request: { headers: requestHeaders } });
-    clearSessionCookies(response, req);
-  } else if (isAuthPage && isLoggedIn) {
-    // Already signed in → the portal THIS ROLE belongs to.
-    const destination = loggedInDestination(req, role, sessionSlug);
-    response = NextResponse.redirect(destination);
-    if (
-      destination.pathname === "/login" &&
-      destination.searchParams.get("signedOut") === "1"
-    ) {
+  } else if (isAuthPage) {
+    // ── `/login` — the ENTRY POINT of this host's portal ────────────────
+    //
+    // A session must never redirect the visitor away from the login form.
+    // The old `isAuthPage && isLoggedIn → /admin/dashboard` rule is exactly
+    // what broke store login: an Owner cookie shared with `*.<ROOT_DOMAIN>`
+    // (legacy deployments) made `<slug>.<ROOT_DOMAIN>/login` jump to the
+    // owner dashboard, so nobody could sign in as CASHIER/KITCHEN.
+    if (isPostLogoutLanding || !isLoggedIn) {
+      // Explicit logout (`signedOut=1`) / rejected foreign session
+      // (`switch=1`) / just anonymous: render the form. `isLoggedIn` is
+      // ignored for the redirect decision here, because a stale token can
+      // still be presented to the NEXT request and bounce the visitor back.
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+      if (isPostLogoutLanding) clearSessionCookies(response, req);
+    } else if (subdomainSlug) {
+      // STORE host.
+      if (isOwnerSession) {
+        // Owner signed in on the root domain and opened this store's login
+        // page. Render the Kasir/Dapur form: no dashboard redirect, and the
+        // Owner session in the other tab (root host) is left untouched.
+        response = NextResponse.next({ request: { headers: requestHeaders } });
+      } else if (isStaffRole && sessionSlug === subdomainSlug) {
+        // Staff of THIS store is already signed in → operational page on THIS
+        // store host. `req.url` can carry the platform origin, so build the
+        // absolute store URL from the request host instead.
+        response = NextResponse.redirect(
+          staffStoreDestination(req, subdomainSlug, role)
+        );
+      } else {
+        // Staff session from ANOTHER store (or a token without a tenant):
+        // unusable on this host. Render THIS store's login form — never
+        // /admin/dashboard — and purge the stale session. `switch=1` is the
+        // repo's purge channel: Auth.js re-issues the token it just decoded in
+        // this same response (overriding header deletions), so the login page
+        // additionally revokes it server-side via POST /api/auth/logout.
+        const url = new URL("/login", currentOrigin(req));
+        url.search = "";
+        url.searchParams.set("switch", "1");
+        response = NextResponse.redirect(url);
+        clearSessionCookies(response, req);
+      }
+    } else if (isOwnerSession) {
+      // ROOT host + Owner session → the owner portal.
+      response = NextResponse.redirect(new URL(OWNER_HOME_PATH, req.url));
+    } else if (isStaffRole && sessionSlug) {
+      // A staff session has no business on the root login page: send it back
+      // to its own store portal (never /admin/dashboard).
+      response = NextResponse.redirect(
+        staffStoreDestination(req, sessionSlug, role)
+      );
+    } else {
+      // Root host, session without a resolvable tenant: same purge channel as
+      // above — the owner login form, with the stale session revoked.
+      const url = new URL("/login", req.url);
+      url.search = "";
+      url.searchParams.set("switch", "1");
+      response = NextResponse.redirect(url);
       clearSessionCookies(response, req);
     }
   } else if (isAdminRoute && !isLoggedIn) {
