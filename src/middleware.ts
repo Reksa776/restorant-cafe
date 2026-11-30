@@ -27,19 +27,24 @@ interface SessionClaims {
 const CLEARED_EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT";
 
 /**
- * Every Auth.js / NextAuth session cookie name this deployment may have
- * written — current + legacy, `__Secure-` variants and chunked parts
- * (`…token.0`, `…token.1`). A chunked token is only deleted when its own
- * chunk names are expired too.
+ * Every Auth.js / NextAuth session cookie BASE name this deployment may have
+ * written — current + legacy, dev + `__Secure-` variants. Chunked parts
+ * (`…token.0`) are added per request from the cookies the browser actually
+ * sent, so the response stays inside the proxy header budget.
  */
-const SESSION_COOKIE_NAMES: readonly string[] = (
-  [
-    AUTH_SESSION_COOKIE,
-    AUTH_SESSION_COOKIE_SECURE,
-    "next-auth.session-token",
-    "__Secure-next-auth.session-token",
-  ] as const
-).flatMap((name) => [name, `${name}.0`, `${name}.1`]);
+const SESSION_COOKIE_BASES: readonly string[] = [
+  AUTH_SESSION_COOKIE,
+  AUTH_SESSION_COOKIE_SECURE,
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+];
+
+/**
+ * Hard cap on deletion headers. Nginx (like most proxies) rejects an upstream
+ * response whose headers exceed its buffer — and a rejected response leaves
+ * the session cookie in place, i.e. the ghost-login bug this code prevents.
+ */
+const MAX_CLEARED_COOKIES = 20;
 
 /** True when the request reached us over HTTPS (mirrors Auth.js' `Secure`). */
 function requestIsSecure(req: NextRequest): boolean {
@@ -70,19 +75,38 @@ function requestIsSecure(req: NextRequest): boolean {
  * Headers are appended (never `response.cookies.set`, which can collapse
  * same-name cookies) to keep one `Set-Cookie` per scope.
  */
-function clearSessionCookies(response: NextResponse, secureRequest: boolean) {
+function clearSessionCookies(response: NextResponse, req: NextRequest) {
+  const secureRequest = requestIsSecure(req);
   const root =
     authCookieDomain() ??
     normalizeRootDomain(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
   const scopes: (string | null)[] = [null];
   if (root) scopes.push(root, `.${root}`);
 
-  for (const name of SESSION_COOKIE_NAMES) {
+  // A chunked token the browser is holding (`…session-token.0`) is the LIVE
+  // one, so its exact name is deleted before the base names — otherwise the
+  // base-name deletion would only create an empty cookie alongside it.
+  const observed: string[] = [];
+  for (const { name } of req.cookies.getAll()) {
+    const base = name.replace(/\.\d+$/, "");
+    if (
+      base !== name &&
+      SESSION_COOKIE_BASES.includes(base) &&
+      !observed.includes(name)
+    ) {
+      observed.push(name);
+    }
+  }
+  const names = [...new Set([...observed, ...SESSION_COOKIE_BASES])].slice(0, 8);
+
+  let emitted = 0;
+  for (const name of names) {
     const secure =
       secureRequest ||
       name.startsWith("__Secure-") ||
       name.startsWith("__Host-");
     for (const domain of scopes) {
+      if (emitted >= MAX_CLEARED_COOKIES) return;
       const parts = [
         `${name}=`,
         "Path=/",
@@ -94,6 +118,7 @@ function clearSessionCookies(response: NextResponse, secureRequest: boolean) {
       if (secure) parts.push("Secure");
       if (domain) parts.push(`Domain=${domain}`);
       response.headers.append("Set-Cookie", parts.join("; "));
+      emitted += 1;
     }
   }
 }
@@ -195,7 +220,7 @@ export default auth((req) => {
     url.search = "";
     url.searchParams.set("switch", "1");
     response = NextResponse.redirect(url);
-    clearSessionCookies(response, requestIsSecure(req));
+    clearSessionCookies(response, req);
   } else if (isPostLogoutLanding) {
     // Explicit logout (`signedOut=1`) or a rejected foreign session
     // (`switch=1`): purge the session cookies IN THIS RESPONSE, before the
@@ -208,7 +233,7 @@ export default auth((req) => {
     // request — e.g. landing page → "Masuk" → `/login` — is genuinely
     // anonymous.
     response = NextResponse.next({ request: { headers: requestHeaders } });
-    clearSessionCookies(response, requestIsSecure(req));
+    clearSessionCookies(response, req);
   } else if (isAuthPage && isLoggedIn) {
     // Already signed in (and on the right host) → straight to the dashboard.
     response = NextResponse.redirect(loggedInDestination(req));
@@ -225,6 +250,22 @@ export default auth((req) => {
     });
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  // `/login` and every `/admin/*` response must never be cached — not by the
+  // browser, not by the Next.js client router cache, not by a CDN/proxy in
+  // front of the app. A cached `/login` RSC payload produced while a session
+  // was still valid carries the 307 to `/admin/dashboard`, which is what made
+  // "Masuk" bounce back into the dashboard after a logout. Applies to the
+  // redirects above too.
+  if (isAuthPage || isAdminRoute) {
+    response.headers.set(
+      "Cache-Control",
+      "no-store, no-cache, must-revalidate, max-age=0"
+    );
+    response.headers.set("Pragma", "no-cache");
+    response.headers.set("Expires", "0");
+    response.headers.append("Vary", "Cookie");
   }
 
   // Cookie is host-only (no `domain`), so it never leaks across subdomains;

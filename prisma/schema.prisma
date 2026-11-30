@@ -191,10 +191,13 @@ model User {
   password       String
   role           Role     @default(ADMIN)
   isActive       Boolean  @default(true)
-  // Bumped on password change / deactivation; JWTs carry the version from
-  // sign-in time and are rejected when it no longer matches (session
-  // revocation, M3).
-  sessionVersion Int      @default(0)
+  // Server-side session revocation (M3). Bumped on logout, password change
+  // and deactivation; JWTs carry the version from sign-in time and are
+  // rejected by `requireRestaurantContext` when it no longer matches, so a
+  // cookie that survived a logout can never be treated as a live session.
+  // Starts at 1 so a JWT with a MISSING version claim can never match a real
+  // row (see `auth.config.ts`).
+  sessionVersion Int      @default(1)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

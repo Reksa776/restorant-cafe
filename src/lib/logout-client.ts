@@ -11,21 +11,30 @@ import { signOut } from "next-auth/react";
  *   1. Clear every non-HttpOnly cookie visible to `document.cookie` on this
  *      host for every candidate scope (host-only, `<host>`, `.<host>`,
  *      `<ROOT_DOMAIN>`, `.<ROOT_DOMAIN>`). `__Host-` names stay host-only.
- *   2. `signOut({ redirect: false })` — Auth.js' own sign-out (clears its
+ *   2. `POST /api/auth/logout` on THIS origin — FIRST, while the HttpOnly
+ *      session cookie is still on the wire. That call (a) bumps
+ *      `User.sessionVersion`, revoking every JWT ever issued to this account
+ *      server-side, and (b) deletes every session cookie in the host-only AND
+ *      root-domain scopes. Revocation has to happen before `signOut()`,
+ *      because Auth.js' own sign-out removes the cookie the route needs in
+ *      order to identify the user.
+ *   3. `signOut({ redirect: false })` — Auth.js' own sign-out (clears its
  *      cookie on the configured scope and keeps other tabs in sync).
- *   3. `POST /api/auth/logout` on THIS origin — deterministic purge of every
- *      session / CSRF / callback / chunked cookie in the host-only AND
- *      root-domain scopes. It runs LAST so the CSRF/callback cookies Auth.js
- *      re-issues are removed as well.
- *   4. On a store subdomain, `POST https://<ROOT_DOMAIN>/api/auth/logout` as
+ *   4. A second purge so anything Auth.js re-issued (a fresh CSRF/callback
+ *      cookie) is removed too. The session is already gone, so this call
+ *      does not bump the version a second time.
+ *   5. On a store subdomain, `POST https://<ROOT_DOMAIN>/api/auth/logout` as
  *      well, with credentials: a deletion for the root host's HOST-ONLY cookie
  *      is only honoured when the ROOT host writes it. Without this step the
  *      browser stays signed in on `ROOT_DOMAIN` and "Masuk" on the landing
  *      page bounces straight back to `/admin/dashboard`.
- *   5. Hard navigation to `/login?signedOut=1` — a full page load, so React
- *      state, the Next.js router cache and `req.auth` are rebuilt from scratch.
- *      The `signedOut` marker tells the middleware not to bounce a surviving
- *      token straight back to `/admin/dashboard` (see `src/middleware.ts`).
+ *   6. `window.location.replace("/login?signedOut=1")` — a hard navigation
+ *      that ALSO evicts the dashboard entry from the history stack, so the
+ *      back button cannot restore a cached `/admin/*` document. A full page
+ *      load rebuilds React state, the Next.js router cache and `req.auth` from
+ *      scratch; the `signedOut` marker tells the middleware not to bounce a
+ *      surviving token straight back to `/admin/dashboard`
+ *      (see `src/middleware.ts`).
  */
 const CLEARED_EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT";
 const PURGE_TIMEOUT_MS = 4000;
@@ -164,7 +173,11 @@ export async function performLogout(): Promise<void> {
   // 1. Non-HttpOnly cookies (tenant_slug, callback hints, …) in every scope.
   clearDocumentCookies();
 
-  // 2. Auth.js' own sign-out.
+  // 2. Server-side revocation + cookie purge, while the HttpOnly session
+  //    cookie is still present: this is what bumps `User.sessionVersion`.
+  await purgeSessionCookies(origin);
+
+  // 3. Auth.js' own sign-out.
   try {
     await signOut({ redirect: false });
   } catch (error) {
@@ -172,17 +185,19 @@ export async function performLogout(): Promise<void> {
     console.warn("[logout] signOut failed:", error);
   }
 
-  // 3. Deterministic purge on this origin (last, so re-issued cookies die too).
+  // 4. Anything Auth.js re-issued during sign-out (session already gone, so
+  //    this purge does not bump `sessionVersion` again).
   await purgeSessionCookies(origin);
 
-  // 4. Cross-subdomain purge: let the ROOT host delete its host-only cookies.
+  // 5. Cross-subdomain purge: let the ROOT host delete its host-only cookies.
   if (isTenantHost && rootDomain) {
     const port = window.location.port ? `:${window.location.port}` : "";
     await purgeSessionCookies(`${protocol}//${rootDomain}${port}`);
   }
 
-  // 5. Anything the browser re-created during the round trips.
+  // 6. Anything the browser re-created during the round trips.
   clearDocumentCookies();
 
-  window.location.assign("/login?signedOut=1");
+  // `replace`, not `assign`: the signed-in dashboard must not stay in history.
+  window.location.replace("/login?signedOut=1");
 }

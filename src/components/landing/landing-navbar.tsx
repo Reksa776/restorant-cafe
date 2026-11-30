@@ -41,12 +41,18 @@ export default function LandingNavbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <Link
+          {/* Plain <a>, NOT <Link>: the App Router client cache can hold a
+              `/login` RSC payload that was produced while the session cookie
+              was still valid (i.e. a redirect to /admin/dashboard). A hard
+              navigation always re-asks the server, which is the only place
+              that may decide whether a session is valid. */}
+          <a
             href="/login"
+            data-no-prefetch
             className="rounded-full px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
           >
             Masuk
-          </Link>
+          </a>
           <Link
             href="/register"
             className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800"

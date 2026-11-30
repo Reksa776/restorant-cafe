@@ -1,29 +1,36 @@
 import { NextResponse } from "next/server";
 import { authCookieDomain } from "@/lib/auth-cookie";
 import { normalizeRootDomain } from "@/lib/tenant-url";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 /**
  * POST /api/auth/logout
  *
- * Host-agnostic sign-out. `signOut()` alone is not enough on a multi-tenant
- * subdomain deployment: a session cookie issued for `Domain=<ROOT_DOMAIN>` is
- * invisible to a host-only delete, and a cookie issued host-only on the root
- * domain is invisible to a delete from a tenant subdomain. Either way Auth.js'
- * own `DELETE`-style purge can leave the browser authenticated and `/login`
- * bounces straight back to `/admin` (the "ghost session" bug).
+ * Host-agnostic sign-out with SERVER-SIDE session revocation.
  *
- * This route therefore:
- *   1. Reads the request's `cookie` header and takes EVERY name the browser
- *      actually holds — including chunked Auth.js cookies
- *      (`authjs.session-token.0`, `__Secure-authjs.session-token.1`, …) — and
- *      unions it with the standard Auth.js / NextAuth cookie names.
- *   2. Derives the active host (`x-forwarded-host` → `host`, port stripped)
- *      and the deployment root domain (`ROOT_DOMAIN` env and the configured
- *      auth cookie domain).
- *   3. Emits one deletion `Set-Cookie` (`Value=""`, `Path=/`, `Max-Age=0`,
- *      epoch `Expires`, `HttpOnly`, `SameSite=Lax`, `Secure` for
- *      `__Secure-`/`__Host-` names or HTTPS) per name for every scope the
- *      cookie could have been written to:
+ * `signOut()` alone is not enough on a multi-tenant subdomain deployment: a
+ * session cookie issued for `Domain=<ROOT_DOMAIN>` is invisible to a host-only
+ * delete, and a cookie issued host-only on the root domain is invisible to a
+ * delete from a tenant subdomain. Either way Auth.js' own purge can leave the
+ * browser authenticated and `/login` bounces straight back to `/admin` (the
+ * "ghost session" bug).
+ *
+ * This route therefore does TWO independent things:
+ *
+ *   A. REVOKES the session in the database. `User.sessionVersion` is
+ *      incremented, so every JWT issued before this call is dead: the server
+ *      guards (`requireRestaurantContext`) compare the token's version with the
+ *      row and reject a mismatch. This is the deterministic part — even a
+ *      cookie in a scope this route cannot see, a chunk this route cannot
+ *      enumerate, or a cookie restored from a browser backup can never be
+ *      treated as a live session again.
+ *
+ *   B. EXPIRES the session cookies in this response, so the common case is an
+ *      anonymous browser before the next navigation. It emits one deletion
+ *      (`Value=""`, `Path=/`, `Max-Age=0`, epoch `Expires`, `HttpOnly`,
+ *      `SameSite=Lax`, `Secure` for `__Secure-`/`__Host-` names or HTTPS) per
+ *      name for every scope the cookie could have been written to:
  *        • host-only (no `Domain=`)
  *        • `Domain=<currentHost>`
  *        • `Domain=.<currentHost>`
@@ -31,13 +38,29 @@ import { normalizeRootDomain } from "@/lib/tenant-url";
  *        • `Domain=.<ROOT_DOMAIN>`
  *      `__Host-` cookies are host-only by spec, so they never get `Domain=`.
  *
- * It deliberately does NOT call the server-side `signOut()`: that mutates the
- * request cookie jar, and Next.js then re-serialises `Set-Cookie` by cookie
+ * Both parts are needed: (B) makes logout instant in the browser, (A) makes it
+ * irreversible for any cookie that survives (B).
+ *
+ * HEADER BUDGET — why the purge is capped: each deletion is its own
+ * `Set-Cookie` header, and Nginx (like most proxies) rejects an upstream
+ * response whose headers exceed its buffer (`upstream sent too big header`).
+ * A rejected purge leaves the session cookie in the browser, which is exactly
+ * the bug this route exists to prevent. The list is therefore bounded to the
+ * four Auth.js/NextAuth session names that matter, five scopes each, i.e.
+ * at most 20 `Set-Cookie` headers. Chunked session tokens the browser actually
+ * sent (`…session-token.0`) are purged FIRST, because those are the live ones.
+ * CSRF/callback/PKCE cookies are NOT purged: they never authenticate anyone
+ * (Auth.js re-issues them on the next sign-in attempt), and spending the
+ * budget on them is what used to push the response over the proxy limit.
+ *
+ * It deliberately does NOT call Auth.js' server-side `signOut()`: that mutates
+ * the request cookie jar, and Next.js then re-serialises `Set-Cookie` by cookie
  * NAME — collapsing these same-name headers into one scope and re-issuing the
- * CSRF/callback cookies. The result would be a surviving host-only session
- * token, i.e. exactly the bug this route fixes. Auth.js' own sign-out still
- * runs client-side (`performLogout()` → `signOut({ redirect: false })`), and
- * this purge runs last, so whatever Auth.js re-issues is removed too.
+ * CSRF/callback cookies. Auth.js' own sign-out still runs client-side
+ * (`performLogout()` → `signOut({ redirect: false })`), and `performLogout()`
+ * calls THIS route FIRST, while the HttpOnly session cookie is still present
+ * (Auth.js' sign-out removes it, and then there would be no session left to
+ * revoke).
  *
  * The route is same-site CORS-enabled (root domain and its subdomains only) so
  * a logout started on `*.ROOT_DOMAIN` can also purge the ROOT host's host-only
@@ -48,6 +71,7 @@ import { normalizeRootDomain } from "@/lib/tenant-url";
  * so the caller can hard-navigate to a clean `/login`.
  */
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const CLEARED_EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT";
 
@@ -60,43 +84,13 @@ const SESSION_COOKIE_NAMES = [
 ] as const;
 
 /**
- * Support cookies that keep a half-signed-in client alive: CSRF tokens,
- * callback URLs and PKCE verifiers (all Auth.js and legacy NextAuth names).
+ * Hard cap on deletion headers — see HEADER BUDGET above. Four session names
+ * in five scopes fill it exactly; nothing else is ever appended.
  */
-const SUPPORT_COOKIE_NAMES = [
-  "authjs.csrf-token",
-  "__Host-authjs.csrf-token",
-  "authjs.callback-url",
-  "__Secure-authjs.callback-url",
-  "authjs.pkce.code_verifier",
-  "__Secure-authjs.pkce.code_verifier",
-  "next-auth.csrf-token",
-  "__Host-next-auth.csrf-token",
-  "next-auth.callback-url",
-  "__Secure-next-auth.callback-url",
-  "next-auth.pkce.code_verifier",
-  "__Secure-next-auth.pkce.code_verifier",
-] as const;
+const MAX_SET_COOKIE_HEADERS = 20;
 
-const STANDARD_COOKIE_NAMES: readonly string[] = [
-  ...SESSION_COOKIE_NAMES,
-  // Chunked session tokens (`authjs.session-token.0`, `…token.1`): a cookie
-  // the browser did not send (other scope/path) still has to be expired, so
-  // the chunk names are always part of the purge — never only when seen.
-  ...SESSION_COOKIE_NAMES.flatMap((name) => [`${name}.0`, `${name}.1`]),
-  ...SUPPORT_COOKIE_NAMES,
-];
-
-/** Hard cap so a hostile/huge `Cookie` header cannot explode the response. */
-const MAX_COOKIE_NAMES = 32;
-
-/** `host[:port]` (or a comma separated forwarded list) → lowercase hostname. */
-function hostnameOf(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  let value = raw.split(",")[0].trim().toLowerCase();
-  value = value.replace(/^[a-z]+:\/\//, ""); // protocol
-  value = value.replace(/\/.*$/, ""); // path / query
-  value = value.replace(/\.$/, ""); // trailing dot (FQDN)
+/** `host[:port]` (or a comma separated proxy chain) → hostname or null. */
+function hostnameOf(value: string | null): string | null {
   if (!value) return null;
   if (value.startsWith("[")) {
     const end = value.indexOf("]");
@@ -193,22 +187,30 @@ function clearedCookieHeader(
   return parts.join("; ");
 }
 
+/** True for a session-token name, base name or chunked part (`.0`, `.1`, …). */
+function isSessionCookieName(name: string): boolean {
+  const base = name.replace(/\.\d+$/, "");
+  return (SESSION_COOKIE_NAMES as readonly string[]).includes(base);
+}
+
 /**
- * Cookie names to purge: everything the browser sent (chunked Auth.js cookies
- * included, plus their chunk base name) unioned with the standard list.
+ * Session cookie names to delete, most specific first:
+ *   1. the session cookies this browser ACTUALLY sent, including chunked
+ *      `…session-token.0` parts — those are the live ones,
+ *   2. the four standard names (a cookie in another scope is not sent to this
+ *      host but must still be expired).
+ *
+ * Capped at four names so the response stays within
+ * `MAX_SET_COOKIE_HEADERS` (4 names × 5 scopes).
  */
-function purgeCookieNames(cookieHeader: string | null): string[] {
-  const names = new Set<string>(STANDARD_COOKIE_NAMES);
+function sessionPurgeNames(cookieHeader: string | null): string[] {
+  const observed: string[] = [];
   for (const pair of (cookieHeader ?? "").split(";")) {
     const name = pair.split("=")[0]?.trim();
-    if (!name || names.has(name)) continue;
-    names.add(name);
-    // `authjs.session-token.0` → also clear `authjs.session-token`.
-    const base = name.replace(/\.\d+$/, "");
-    if (base !== name) names.add(base);
-    if (names.size >= MAX_COOKIE_NAMES) break;
+    if (!name || !isSessionCookieName(name) || observed.includes(name)) continue;
+    observed.push(name);
   }
-  return [...names];
+  return [...new Set([...observed, ...SESSION_COOKIE_NAMES])].slice(0, 4);
 }
 
 /**
@@ -258,9 +260,36 @@ function applyCors(
   return response;
 }
 
+/**
+ * Server-side session revocation: bump `User.sessionVersion` so EVERY JWT
+ * issued before this call becomes invalid (all browsers, all cookie scopes,
+ * all chunks). Runs BEFORE `signOut()` on the client, because Auth.js' own
+ * sign-out deletes the cookie this lookup depends on.
+ *
+ * Failures are swallowed: a signed-out browser must still be signed out even
+ * if the revocation write fails (the cookie purge below still runs).
+ */
+async function revokeSessions(): Promise<void> {
+  try {
+    const session = await auth();
+    const userId = session?.user?.id;
+    if (!userId) return;
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { sessionVersion: { increment: 1 } },
+    });
+  } catch (error) {
+    console.error("[logout] session revocation failed:", error);
+  }
+}
+
 export async function POST(request: Request) {
-  // Purge-only on purpose — see the doc comment above: touching the cookie
-  // jar here would collapse the multi-scope deletions below.
+  // 1. Revoke server-side first — while the session cookie is still readable.
+  await revokeSessions();
+
+  // 2. Purge-only for the cookie jar — see the doc comment above: touching it
+  //    here would collapse the multi-scope deletions below.
   const hostname = requestHostname(request);
   const secureRequest = requestIsSecure(request);
   const response = NextResponse.json(
@@ -272,13 +301,17 @@ export async function POST(request: Request) {
     "no-store, no-cache, must-revalidate, max-age=0"
   );
 
-  for (const name of purgeCookieNames(request.headers.get("cookie"))) {
+  let emitted = 0;
+  for (const name of sessionPurgeNames(request.headers.get("cookie"))) {
     for (const domain of cookieScopes(name, hostname)) {
+      if (emitted >= MAX_SET_COOKIE_HEADERS) break;
       response.headers.append(
         "Set-Cookie",
         clearedCookieHeader(name, domain, secureRequest)
       );
+      emitted += 1;
     }
+    if (emitted >= MAX_SET_COOKIE_HEADERS) break;
   }
 
   return applyCors(response, request, hostname);

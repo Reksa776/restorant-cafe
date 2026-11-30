@@ -40,17 +40,27 @@ export default {
   ],
   callbacks: {
     async jwt({ token, user }) {
+      // `user` is only present on sign-in (and on an explicit session update),
+      // so the version is stamped ONCE per login and carried unchanged by every
+      // later request — that is what makes revocation possible.
       if (user) {
         const extra = user as unknown as SessionExtraClaims;
         token.id = user.id;
         token.role = extra.role;
-        // Session version — bumped on password change / deactivation so
-        // existing JWTs are invalidated server-side (M3).
-        token.sessionVersion = extra.sessionVersion ?? 0;
+        // Session version — bumped on LOGOUT, password change and
+        // deactivation. `?? 1` is deliberately fail-closed: it matches the
+        // schema default, so a token minted without a version claim can never
+        // accidentally equal a real row's version.
+        token.sessionVersion = extra.sessionVersion ?? 1;
         token.restaurantSlug = extra.restaurantSlug;
       }
       return token;
     },
+    // NOTE: the database check (user exists / isActive / sessionVersion
+    // matches) CANNOT run here — this config is also executed by the Edge
+    // middleware, which has no DB access. It is enforced on every Node request
+    // in `requireRestaurantContext()` (src/lib/auth-helpers.ts), and a rejected
+    // session is turned into a clean sign-out by the axios interceptor.
     async session({ session, token }) {
       if (session.user) {
         const extra = session.user as unknown as SessionExtraClaims;
