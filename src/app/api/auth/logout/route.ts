@@ -80,6 +80,10 @@ const SUPPORT_COOKIE_NAMES = [
 
 const STANDARD_COOKIE_NAMES: readonly string[] = [
   ...SESSION_COOKIE_NAMES,
+  // Chunked session tokens (`authjs.session-token.0`, `…token.1`): a cookie
+  // the browser did not send (other scope/path) still has to be expired, so
+  // the chunk names are always part of the purge — never only when seen.
+  ...SESSION_COOKIE_NAMES.flatMap((name) => [`${name}.0`, `${name}.1`]),
   ...SUPPORT_COOKIE_NAMES,
 ];
 

@@ -800,6 +800,29 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, []);
 
+  // `?signedOut=1` (explicit logout) / `?switch=1` (rejected foreign session):
+  // the middleware already expires every session cookie in the response that
+  // rendered this page. Repeat the purge from the browser so any cookie that
+  // survived — a different `Domain=` scope the server could not see, a chunk
+  // re-created by another tab, a legacy `next-auth.*` name — is gone before
+  // the visitor clicks through to the landing page and back to `/login`.
+  // There is deliberately NO `useSession()` redirect here: only the server
+  // middleware decides whether a session cookie is valid, so nothing in React
+  // memory can bounce a just-signed-out user back to the dashboard.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("signedOut") !== "1" && params.get("switch") !== "1") {
+      return;
+    }
+    fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    }).catch(() => {
+      // Best effort: the middleware's Set-Cookie already did the real purge.
+    });
+  }, []);
+
   // The host decides WHICH portal this page is.
   useEffect(() => {
     let active = true;

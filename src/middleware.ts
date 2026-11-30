@@ -11,6 +11,7 @@ import {
   buildTenantPublicUrl,
   extractSubdomainSlug,
   isPathTenantUrl,
+  normalizeRootDomain,
 } from "@/lib/tenant-url";
 
 const { auth } = NextAuth(authConfig);
@@ -23,27 +24,77 @@ interface SessionClaims {
   user?: { restaurantSlug?: string | null };
 }
 
+const CLEARED_EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT";
+
 /**
- * Drop any Auth.js session cookie for this host — both the plain and the
- * `__Secure-` variant, with and without the shared root-domain scope. Used
- * when a session from another tenant is presented.
+ * Every Auth.js / NextAuth session cookie name this deployment may have
+ * written — current + legacy, `__Secure-` variants and chunked parts
+ * (`…token.0`, `…token.1`). A chunked token is only deleted when its own
+ * chunk names are expired too.
  */
-function clearSessionCookies(response: NextResponse) {
-  const domain = authCookieDomain();
-  const variants = [
-    { name: AUTH_SESSION_COOKIE, secure: false },
-    { name: AUTH_SESSION_COOKIE_SECURE, secure: true },
-  ];
-  for (const { name, secure } of variants) {
-    const base = {
-      path: "/",
-      maxAge: 0,
-      httpOnly: true,
-      sameSite: "lax" as const,
-      secure,
-    };
-    response.cookies.set(name, "", base);
-    if (domain) response.cookies.set(name, "", { ...base, domain });
+const SESSION_COOKIE_NAMES: readonly string[] = (
+  [
+    AUTH_SESSION_COOKIE,
+    AUTH_SESSION_COOKIE_SECURE,
+    "next-auth.session-token",
+    "__Secure-next-auth.session-token",
+  ] as const
+).flatMap((name) => [name, `${name}.0`, `${name}.1`]);
+
+/** True when the request reached us over HTTPS (mirrors Auth.js' `Secure`). */
+function requestIsSecure(req: NextRequest): boolean {
+  const forwarded = req.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwarded === "https") return true;
+  if (forwarded === "http") return false;
+  return req.nextUrl.protocol === "https:";
+}
+
+/**
+ * Delete EVERY Auth.js session cookie the browser could be holding, right in
+ * the current response.
+ *
+ * A deletion only replaces the cookie it targets when name, `Path` AND
+ * `Domain` are identical to the ones Auth.js used (`authSessionTokenCookie()`
+ * in `auth-cookie.ts`). A host-only delete therefore cannot touch a cookie
+ * written with `Domain=<ROOT_DOMAIN>` (and vice-versa) — it just creates a new
+ * empty cookie in another scope while the real session survives. So each name
+ * is expired in every scope it may have been written to:
+ *   • host-only (no `Domain=`)
+ *   • `Domain=<ROOT_DOMAIN>`
+ *   • `Domain=.<ROOT_DOMAIN>`
+ *
+ * Headers are appended (never `response.cookies.set`, which can collapse
+ * same-name cookies) to keep one `Set-Cookie` per scope.
+ */
+function clearSessionCookies(response: NextResponse, secureRequest: boolean) {
+  const root =
+    authCookieDomain() ??
+    normalizeRootDomain(process.env.NEXT_PUBLIC_ROOT_DOMAIN);
+  const scopes: (string | null)[] = [null];
+  if (root) scopes.push(root, `.${root}`);
+
+  for (const name of SESSION_COOKIE_NAMES) {
+    const secure =
+      secureRequest ||
+      name.startsWith("__Secure-") ||
+      name.startsWith("__Host-");
+    for (const domain of scopes) {
+      const parts = [
+        `${name}=`,
+        "Path=/",
+        "Max-Age=0",
+        `Expires=${CLEARED_EXPIRES}`,
+        "HttpOnly",
+        "SameSite=Lax",
+      ];
+      if (secure) parts.push("Secure");
+      if (domain) parts.push(`Domain=${domain}`);
+      response.headers.append("Set-Cookie", parts.join("; "));
+    }
   }
 }
 
@@ -144,8 +195,21 @@ export default auth((req) => {
     url.search = "";
     url.searchParams.set("switch", "1");
     response = NextResponse.redirect(url);
-    clearSessionCookies(response);
-  } else if (isAuthPage && isLoggedIn && !isPostLogoutLanding) {
+    clearSessionCookies(response, requestIsSecure(req));
+  } else if (isPostLogoutLanding) {
+    // Explicit logout (`signedOut=1`) or a rejected foreign session
+    // (`switch=1`): purge the session cookies IN THIS RESPONSE, before the
+    // `/login` document is even rendered. `isLoggedIn` is only skipped for the
+    // redirect decision here — a cookie in another scope (host-only on the
+    // root host, `Domain=.<ROOT_DOMAIN>`, a chunked leftover, a legacy
+    // `next-auth.*` name) can still be presented to the NEXT request, which is
+    // what used to bounce the visitor from `/login` straight back to
+    // `/admin/dashboard`. Deleting every scope now means the following
+    // request — e.g. landing page → "Masuk" → `/login` — is genuinely
+    // anonymous.
+    response = NextResponse.next({ request: { headers: requestHeaders } });
+    clearSessionCookies(response, requestIsSecure(req));
+  } else if (isAuthPage && isLoggedIn) {
     // Already signed in (and on the right host) → straight to the dashboard.
     response = NextResponse.redirect(loggedInDestination(req));
   } else if (isAdminRoute && !isLoggedIn) {
