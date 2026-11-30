@@ -37,6 +37,7 @@ import {
 export const OWNER_HOME_PATH = "/admin/dashboard";
 export const CASHIER_HOME_PATH = "/admin/orders/new";
 export const KITCHEN_HOME_PATH = "/admin/kitchen";
+export const SUPER_ADMIN_HOME_PATH = "/super-admin";
 
 /** Operational home of a staff role (CASHIER → POS, KITCHEN → KDS). */
 export function operationalHomePath(role: string | null | undefined): string {
@@ -45,6 +46,7 @@ export function operationalHomePath(role: string | null | undefined): string {
 
 /** Portal home after sign-in: owner dashboard, or the staff operational page. */
 export function portalHomePath(role: string | null | undefined): string {
+  if (role === "SUPER_ADMIN") return SUPER_ADMIN_HOME_PATH;
   return role === "ADMIN" ? OWNER_HOME_PATH : operationalHomePath(role);
 }
 
@@ -61,6 +63,8 @@ export const LOGIN_MESSAGES = {
   wrongTenant: "Akun Anda tidak terdaftar di toko ini.",
   staffOnRoot:
     "Akun Kasir & Dapur masuk melalui link toko yang diberikan pemilik usaha.",
+  superAdminOnStore:
+    "Akun Pengelola Aplikasi masuk melalui Halaman Login Aplikasi di domain utama.",
   invalidCredentials: "Email atau password salah.",
   missingFields: "Email dan password wajib diisi.",
 } as const;
@@ -153,8 +157,9 @@ export interface ScopedLoginUser {
   email: string;
   role: string;
   sessionVersion: number;
-  restaurantId: string;
-  restaurantSlug: string;
+  /** null for SUPER_ADMIN — the platform owner belongs to no tenant. */
+  restaurantId: string | null;
+  restaurantSlug: string | null;
 }
 
 export type LoginOutcome =
@@ -266,13 +271,21 @@ export async function authenticateLogin({
     role: user.role,
     sessionVersion: user.sessionVersion,
     restaurantId: user.restaurantId,
-    restaurantSlug: user.restaurant.slug,
+    restaurantSlug: user.restaurant?.slug ?? null,
   };
 
   // 3. STORE SUBDOMAIN → staff operations only (CASHIER / KITCHEN of THIS
-  //    tenant). An owner is rejected first, regardless of which tenant they
-  //    belong to, so the message always points at the correct portal.
+  //    tenant). The platform owner is rejected first, then any non-staff role,
+  //    so each account is always pointed at the correct portal.
   if (tenant) {
+    if (user.role === "SUPER_ADMIN") {
+      return {
+        ok: false,
+        status: 403,
+        code: "SUPER_ADMIN_ON_STORE_DOMAIN",
+        message: LOGIN_MESSAGES.superAdminOnStore,
+      };
+    }
     if (!isStaffRole(user.role)) {
       return {
         ok: false,
@@ -299,6 +312,15 @@ export async function authenticateLogin({
   // 4. ROOT DOMAIN → owner portal only. The owner STAYS on the root host:
   //    the management dashboard lives at `<ROOT_DOMAIN>/admin/dashboard`.
   if (scope.kind === "root") {
+    // The root host serves BOTH the business owner (ADMIN) and the platform
+    // owner (SUPER_ADMIN); the role decides the destination.
+    if (user.role === "SUPER_ADMIN") {
+      return {
+        ok: true,
+        user: scopedUser,
+        redirectUrl: SUPER_ADMIN_HOME_PATH,
+      };
+    }
     if (user.role !== "ADMIN") {
       return {
         ok: false,
@@ -307,7 +329,7 @@ export async function authenticateLogin({
         message: LOGIN_MESSAGES.staffOnRoot,
       };
     }
-    if (!user.restaurant.isActive) {
+    if (!user.restaurant?.isActive) {
       return {
         ok: false,
         status: 403,
@@ -323,7 +345,15 @@ export async function authenticateLogin({
   }
 
   // 5. Unscoped host (localhost / raw IP / no root domain): legacy behaviour.
-  if (!user.restaurant.isActive) {
+  //    The platform owner is still sent to its dashboard.
+  if (user.role === "SUPER_ADMIN") {
+    return {
+      ok: true,
+      user: scopedUser,
+      redirectUrl: SUPER_ADMIN_HOME_PATH,
+    };
+  }
+  if (!user.restaurant?.isActive) {
     return {
       ok: false,
       status: 403,

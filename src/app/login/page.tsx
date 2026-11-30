@@ -352,7 +352,7 @@ function TenantNotFoundScreen() {
           className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200"
         >
           <ArrowLeft className="h-4 w-4" />
-          Kembali ke Halaman Pemilik Usaha
+          Kembali ke Halaman Login Aplikasi
         </a>
       </div>
     </div>
@@ -534,7 +534,7 @@ function OwnerPortal({
           <div className="mt-12 max-w-md">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-200">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Halaman Pemilik Usaha
+              Akses Masuk Aplikasi
             </span>
             <h1 className="mt-4 text-3xl font-bold leading-[1.15] tracking-tight text-white xl:text-[2.35rem]">
               Satu portal untuk{" "}
@@ -587,7 +587,7 @@ function OwnerPortal({
             Kembali ke Beranda
           </Link>
           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-indigo-700">
-            Pemilik Usaha
+            Login Aplikasi
           </span>
         </div>
 
@@ -595,21 +595,21 @@ function OwnerPortal({
           <div className="w-full max-w-md">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
               <Sparkles className="h-3.5 w-3.5" />
-              Halaman Pemilik Usaha
+              Akses Masuk Aplikasi
             </span>
 
             <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.75rem]">
-              Masuk sebagai Pemilik Usaha
+              Masuk ke Aplikasi
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-500">
-              Kelola menu, stok bahan, karyawan, dan laporan penjualan toko
-              Anda.
+              Masukkan email dan kata sandi akun Anda untuk mulai mengelola
+              usaha atau sistem.
             </p>
 
             <div className="mt-6">
               <LoginForm
                 tone="owner"
-                buttonLabel="Masuk sebagai Pemilik Usaha"
+                buttonLabel="Masuk"
                 initialEmail={initialEmail}
                 notice={justRegistered ? <RegisteredNotice /> : null}
                 demo={
@@ -895,14 +895,14 @@ function StorePortal({
                 Pemilik usaha?
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
-                Halaman ini khusus Kasir &amp; Dapur. Pemilik usaha masuk lewat
-                Halaman Pemilik Usaha.
+                Halaman ini khusus Kasir &amp; Dapur. Pemilik usaha dan
+                pengelola aplikasi masuk lewat Halaman Login Aplikasi.
               </p>
               <a
                 href={`${rootPortalUrl()}/login`}
                 className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 hover:underline"
               >
-                Buka Halaman Pemilik Usaha
+                Buka Halaman Login Aplikasi
                 <ArrowRight className="h-3 w-3" />
               </a>
             </div>

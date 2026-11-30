@@ -1,0 +1,195 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  Store,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { performLogout } from "@/lib/logout-client";
+import { APP_NAME } from "@/components/landing/landing-data";
+
+// ============================================================
+// /super-admin — platform owner layout
+//
+// Deliberately separate from /admin: this is the SaaS operator's cockpit, not
+// a store back-office. Access is enforced twice:
+//   1. middleware.ts — a session whose JWT role is not SUPER_ADMIN is sent
+//      back to its own portal before the page renders.
+//   2. /api/super-admin/* — requireSuperAdmin() re-reads the DB role.
+// ============================================================
+
+const NAVIGATION = [
+  {
+    name: "Ringkasan Aplikasi",
+    href: "/super-admin",
+    icon: LayoutDashboard,
+    exact: true,
+  },
+  {
+    name: "Pemilik Usaha & Toko",
+    href: "/super-admin/tenants",
+    icon: Store,
+    exact: false,
+  },
+  {
+    name: "Pengaturan Aplikasi",
+    href: "/super-admin/settings",
+    icon: Settings,
+    exact: false,
+  },
+] as const;
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    await performLogout();
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-4">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500 text-white">
+          <ShieldCheck className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-sm font-bold text-white">{APP_NAME}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-300">
+            Pengelola Aplikasi
+          </p>
+        </div>
+      </div>
+
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
+        {NAVIGATION.map((item) => {
+          const active = item.exact
+            ? pathname === item.href
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                active
+                  ? "bg-indigo-500 text-white"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white"
+              )}
+            >
+              <item.icon className="h-4.5 w-4.5 shrink-0" />
+              {item.name}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-white/10 p-3">
+        <p className="px-2 pb-2 text-[10px] leading-relaxed text-slate-500">
+          Akun ini mengelola seluruh toko di aplikasi. Tidak terikat pada satu
+          usaha.
+        </p>
+        <Button
+          variant="ghost"
+          className="w-full justify-start text-slate-300 hover:bg-white/5 hover:text-white"
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          aria-busy={isLoggingOut}
+        >
+          {isLoggingOut ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <LogOut className="mr-2 h-4 w-4" />
+          )}
+          {isLoggingOut ? "Mengeluarkan…" : "Keluar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function SuperAdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 bg-slate-950 lg:block">
+        <SidebarContent />
+      </aside>
+
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
+        <Button
+          variant="ghost"
+          className="h-10 w-10 shrink-0 px-0"
+          onClick={() => setOpen(true)}
+          aria-label="Buka menu navigasi"
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+        <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
+          <ShieldCheck className="h-4 w-4 text-indigo-600" />
+          Pengelola Aplikasi
+        </span>
+      </header>
+
+      <div
+        aria-hidden
+        onClick={() => setOpen(false)}
+        className={cn(
+          "fixed inset-0 z-50 bg-black/40 transition-opacity lg:hidden",
+          open ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+      />
+
+      <aside
+        aria-label="Menu navigasi pengelola aplikasi"
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 w-64 bg-slate-950 shadow-xl transition-transform duration-200 lg:hidden",
+          open ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <Button
+          variant="ghost"
+          className="absolute top-3 right-3 z-10 h-10 w-10 px-0 text-white hover:bg-white/10"
+          onClick={() => setOpen(false)}
+          aria-label="Tutup menu navigasi"
+        >
+          <X className="h-5 w-5" />
+        </Button>
+        <SidebarContent onNavigate={() => setOpen(false)} />
+      </aside>
+
+      <main className="lg:ml-64">
+        <div className="p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-8">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}

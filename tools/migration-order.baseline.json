@@ -44,7 +44,8 @@
     "20261129000000_add_merchant_wallet",
     "20261130000000_self_service_payout_kitchen_role",
     "20261201000000_add_wallet_owner_kyc",
-    "20261202000000_add_user_session_version"
+    "20261202000000_add_user_session_version",
+    "20261203000000_add_super_admin"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -78,6 +79,7 @@
     "20261129000000_add_merchant_wallet": "3b327abc425b88f83c08aa8da4d4bf2d718c437218ba7d6be6b2cb71d428cb17",
     "20261130000000_self_service_payout_kitchen_role": "5e3cbfe8bc10cd0b8f826f5401f09380124ea547e0552ffa782feeb474d9cfea",
     "20261201000000_add_wallet_owner_kyc": "1354730629e31c1210f769937d68b0e07018eb68472061946a71edcf21aedc06",
-    "20261202000000_add_user_session_version": "726a462fa53ab9ad21f04a124c6bcf31d951ef82f2669788fc1ab9c72f26e02b"
+    "20261202000000_add_user_session_version": "726a462fa53ab9ad21f04a124c6bcf31d951ef82f2669788fc1ab9c72f26e02b",
+    "20261203000000_add_super_admin": "5aba5b909d6588ac8003d97caf4de89643c9ea8fd27297ae9e3d4a2b3d90d304"
   }
 }

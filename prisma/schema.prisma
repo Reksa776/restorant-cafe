@@ -19,6 +19,9 @@ enum Role {
   // Kitchen crew: operational (non-financial) staff. Treated as CASHIER by
   // the auth guard for route access, but never allowed into ADMIN routes.
   KITCHEN
+  // Platform owner (Pengelola Aplikasi). Cross-tenant role with NO restaurant
+  // binding (User.restaurantId = null); only reachable through /super-admin.
+  SUPER_ADMIN
 }
 
 enum ShiftStatus {
@@ -185,7 +188,8 @@ enum NotificationType {
 
 model User {
   id             String   @id @default(cuid())
-  restaurantId   String
+  // Null ONLY for SUPER_ADMIN (platform owner, not bound to one tenant).
+  restaurantId   String?
   name           String
   email          String   @unique
   password       String
@@ -201,7 +205,7 @@ model User {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  restaurant               Restaurant                @relation(fields: [restaurantId], references: [id])
+  restaurant               Restaurant?               @relation(fields: [restaurantId], references: [id])
   orderHistory             OrderStatusHistory[]
   cashierShifts            CashierShift[]
   auditLogs                AuditLog[]
@@ -220,6 +224,19 @@ model User {
   expensesCreated          Expense[]                 @relation("ExpenseCreator")
 
   @@map("user")
+}
+
+/// Platform-wide SaaS settings (ONE row, id = "platform"). Managed from
+/// /super-admin/settings; public registration reads `registrationOpen`.
+model PlatformSetting {
+  id               String   @id @default("platform")
+  appName          String   @default("RestoPOS Cloud")
+  supportContact   String?
+  registrationOpen Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("platformsetting")
 }
 
 model Restaurant {

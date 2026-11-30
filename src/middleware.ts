@@ -34,8 +34,10 @@ const CLEARED_EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT";
 const OWNER_HOME_PATH = "/admin/dashboard";
 const CASHIER_HOME_PATH = "/admin/orders/new";
 const KITCHEN_HOME_PATH = "/admin/kitchen";
+const SUPER_ADMIN_HOME_PATH = "/super-admin";
 
 function homeForRole(role: string | null | undefined): string {
+  if (role === "SUPER_ADMIN") return SUPER_ADMIN_HOME_PATH;
   if (role === "ADMIN") return OWNER_HOME_PATH;
   if (role === "KITCHEN") return KITCHEN_HOME_PATH;
   return CASHIER_HOME_PATH;
@@ -193,6 +195,31 @@ function signedOutLanding(req: NextRequest): URL {
   return url;
 }
 
+/** Absolute `/super-admin` URL on the platform ROOT host. */
+function superAdminDestination(req: NextRequest): URL {
+  const origin = rootOrigin(req);
+  return origin
+    ? new URL(`${origin}${SUPER_ADMIN_HOME_PATH}`)
+    : new URL(SUPER_ADMIN_HOME_PATH, req.url);
+}
+
+/**
+ * Where a signed-in NON-super-admin goes when it touches a platform-owner
+ * route: back to its own portal (owner dashboard / staff store) — never into
+ * `/super-admin`, never to another store's host.
+ */
+function roleHomeDestination(
+  req: NextRequest,
+  role: string | null,
+  sessionSlug: string | null
+): URL {
+  if (role === "ADMIN") return new URL(OWNER_HOME_PATH, req.url);
+  if ((role === "CASHIER" || role === "KITCHEN") && sessionSlug) {
+    return staffStoreDestination(req, sessionSlug, role);
+  }
+  return signedOutLanding(req);
+}
+
 /**
  * Delete EVERY Auth.js session cookie the browser could be holding, right in
  * the current response.
@@ -292,6 +319,12 @@ export default auth((req) => {
   const isApiAuth = pathname.startsWith("/api/auth");
   const isPublicApi = pathname.startsWith("/api/webhooks");
   const isAdminRoute = pathname.startsWith("/admin");
+  const isSuperAdminRoute =
+    pathname === SUPER_ADMIN_HOME_PATH ||
+    pathname.startsWith(`${SUPER_ADMIN_HOME_PATH}/`);
+  // The Node route handlers re-check the DB role (requireSuperAdmin); this
+  // edge check stops a non-platform session before any handler runs.
+  const isSuperAdminApi = pathname.startsWith("/api/super-admin");
 
   // The user arrived on /login because a cookie was JUST removed:
   //   • `signedOut=1` — explicit logout (POST /api/auth/logout)
@@ -321,6 +354,7 @@ export default auth((req) => {
   // portal, so an EXISTING session must never bounce the visitor away.
   const isStaffRole = role === "CASHIER" || role === "KITCHEN";
   const isOwnerSession = isLoggedIn && role === "ADMIN";
+  const isSuperAdmin = isLoggedIn && role === "SUPER_ADMIN";
 
   // An ADMIN session on a store host belongs to the OWNER portal. Send it to
   // the root dashboard rather than letting it touch the store's /admin pages.
@@ -352,6 +386,37 @@ export default auth((req) => {
   if (isApiAuth || isPublicApi) {
     // Allow auth API and webhook routes.
     response = NextResponse.next({ request: { headers: requestHeaders } });
+  } else if (isSuperAdminApi) {
+    // Platform API: SUPER_ADMIN only. 401 for anonymous, 403 for every other
+    // authenticated role (the Node guard re-checks the DB role).
+    if (!isLoggedIn) {
+      response = NextResponse.json(
+        { success: false, message: "Silakan masuk sebagai Pengelola Aplikasi.", error: "UNAUTHORIZED" },
+        { status: 401 }
+      );
+    } else if (!isSuperAdmin) {
+      response = NextResponse.json(
+        { success: false, message: "Akses ditolak. Halaman ini khusus Pengelola Aplikasi.", error: "FORBIDDEN" },
+        { status: 403 }
+      );
+    } else {
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+    }
+  } else if (isSuperAdmin && subdomainSlug) {
+    // The platform owner never operates a store's portal. Send it to the
+    // root-domain dashboard, whichever store host it landed on.
+    response = NextResponse.redirect(superAdminDestination(req));
+  } else if (isSuperAdminRoute) {
+    if (!isLoggedIn) {
+      response = NextResponse.redirect(new URL("/login", req.url));
+    } else if (!isSuperAdmin) {
+      // ADMIN / CASHIER / KITCHEN can never open /super-admin.
+      response = NextResponse.redirect(
+        roleHomeDestination(req, role, sessionSlug)
+      );
+    } else {
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+    }
   } else if (isStorefrontRoot) {
     // Tenant subdomain root → that tenant's public catalogue.
     //
@@ -421,6 +486,9 @@ export default auth((req) => {
         response = NextResponse.redirect(url);
         clearSessionCookies(response, req);
       }
+    } else if (isSuperAdmin) {
+      // ROOT host + platform owner → the Super Admin dashboard.
+      response = NextResponse.redirect(superAdminDestination(req));
     } else if (isOwnerSession) {
       // ROOT host + Owner session → the owner portal.
       response = NextResponse.redirect(new URL(OWNER_HOME_PATH, req.url));
@@ -451,6 +519,9 @@ export default auth((req) => {
       } else {
         response = NextResponse.next({ request: { headers: requestHeaders } });
       }
+    } else if (role === "SUPER_ADMIN") {
+      // The platform owner has its own dashboard; /admin/* is not for it.
+      response = NextResponse.redirect(superAdminDestination(req));
     } else if (role === "ADMIN") {
       // Owner on the root domain → manage the business in place. Owners are
       // NEVER redirected to a store subdomain.
@@ -477,7 +548,7 @@ export default auth((req) => {
   // was still valid carries the 307 to `/admin/dashboard`, which is what made
   // "Masuk" bounce back into the dashboard after a logout. Applies to the
   // redirects above too.
-  if (isAuthPage || isAdminRoute) {
+  if (isAuthPage || isAdminRoute || isSuperAdminRoute || isSuperAdminApi) {
     response.headers.set(
       "Cache-Control",
       "no-store, no-cache, must-revalidate, max-age=0"

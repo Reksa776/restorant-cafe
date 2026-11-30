@@ -17,6 +17,7 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "seed:superadmin": "tsx prisma/seed-superadmin.ts",
     "db:studio": "prisma studio"
   },
   "engines": {

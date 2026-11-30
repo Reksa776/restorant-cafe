@@ -4,7 +4,12 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { createdResponse, errorResponse } from "@/lib/api-response";
-import { AppError, ConflictError, ValidationError } from "@/lib/errors";
+import {
+  AppError,
+  ConflictError,
+  ForbiddenError,
+  ValidationError,
+} from "@/lib/errors";
 import { assertRateLimit, rateLimitKey } from "@/lib/rate-limit";
 import { generateUniqueSlug, setTenantCookie } from "@/lib/tenant";
 import { buildTenantPublicUrl } from "@/lib/tenant-url";
@@ -192,6 +197,19 @@ export async function POST(request: NextRequest) {
     const parsed = RegisterMerchantSchema.safeParse(body);
     if (!parsed.success) {
       throw new ValidationError(parsed.error.message);
+    }
+
+    // Platform switch from /super-admin/settings. Fail-open when the row does
+    // not exist yet (fresh install) so onboarding is never blocked by a
+    // missing settings row.
+    const platform = await prisma.platformSetting.findUnique({
+      where: { id: "platform" },
+      select: { registrationOpen: true },
+    });
+    if (platform && !platform.registrationOpen) {
+      throw new ForbiddenError(
+        "Pendaftaran toko baru sedang ditutup. Silakan hubungi Pengelola Aplikasi."
+      );
     }
 
     let created: Awaited<ReturnType<typeof createTenant>>;

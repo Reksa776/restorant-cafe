@@ -118,12 +118,26 @@ export async function requireRestaurantContext(
       role: true,
       isActive: true,
       sessionVersion: true,
-      restaurant: { select: { slug: true } },
+      restaurant: { select: { slug: true, isActive: true } },
     },
   });
 
   if (!user || !user.isActive) {
     throw new UnauthorizedError("User not found or inactive");
+  }
+
+  // SUPER_ADMIN is the platform owner: it has no restaurant context, so it can
+  // never use the tenant API surface. /super-admin has its own guard.
+  if (user.role === "SUPER_ADMIN" || !user.restaurantId || !user.restaurant) {
+    throw new ForbiddenError(
+      "Akun ini tidak terhubung ke toko. Gunakan Dashboard Pengelola Aplikasi."
+    );
+  }
+
+  if (!user.restaurant.isActive) {
+    throw new ForbiddenError(
+      "Toko ini sedang tidak aktif. Hubungi Pengelola Aplikasi."
+    );
   }
 
   // Session revocation (M3): a password change or account deactivation bumps
@@ -188,7 +202,7 @@ export async function requireRestaurantContext(
  * access so kitchen crew can read/process orders and the kitchen board, while
  * every ADMIN-only route (finance, billing, staff) stays blocked.
  */
-export type StaffRole = "ADMIN" | "CASHIER" | "KITCHEN";
+export type StaffRole = "ADMIN" | "CASHIER" | "KITCHEN" | "SUPER_ADMIN";
 
 const ROLE_ALIASES: Record<string, StaffRole[]> = {
   KITCHEN: ["CASHIER"],

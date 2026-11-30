@@ -3,26 +3,29 @@ import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 
 // ============================================================
-// SUPER ADMIN (SaaS owner) GUARD
+// SUPER ADMIN (Pengelola Aplikasi) GUARD
 //
-// The platform owner is NOT a restaurant role: the same `User` row still
-// belongs to one restaurant, but a small allow-list of emails
-// (SUPERADMIN_EMAILS, comma separated) may operate cross-tenant payout
-// actions. The list is server-only and read on every request — it is never
-// sent to the browser as configuration (only a boolean flag is exposed for
-// navigation, see /api/auth/session).
+// Two independent ways to be the platform owner:
+//   1. User.role = SUPER_ADMIN  — the canonical platform role. This account is
+//      NOT bound to a restaurant (restaurantId = null) and only exists for
+//      /super-admin + /api/super-admin.
+//   2. SUPERADMIN_EMAILS allow-list — legacy cross-tenant payout access for a
+//      normal ADMIN account. Kept so existing deployments do not break.
 //
 // SECURITY NOTES
-// - The email is taken from the AUTHENTICATED session/DB row, never from a
-//   header or body, so a client cannot claim to be the SaaS owner.
-// - Matching is case-insensitive and trims whitespace around entries.
-// - An empty/unset list fails CLOSED: nobody is a super admin.
+// - The user is resolved from the AUTHENTICATED session/DB row, never from a
+//   header or body, so a client cannot claim to be the platform owner.
+// - The DB row is re-read on every request: role changes and session
+//   revocation (sessionVersion) take effect immediately.
+// - An inactive account is always rejected.
 // ============================================================
 
 export interface SuperAdminContext {
   userId: string;
-  restaurantId: string;
+  /** null for the platform role — a SUPER_ADMIN belongs to no tenant. */
+  restaurantId: string | null;
   email: string;
+  role: string;
 }
 
 /** Parsed allow-list of super admin emails (lower-case, no blanks). */
@@ -38,10 +41,15 @@ export function isSuperAdminEmail(email?: string | null): boolean {
   return getSuperAdminEmails().includes(email.trim().toLowerCase());
 }
 
+/** True when the DB role grants the platform dashboard. */
+export function isSuperAdminRole(role?: string | null): boolean {
+  return role === "SUPER_ADMIN";
+}
+
 /**
- * Resolve the authenticated user and require their email to be on the
- * SUPERADMIN_EMAILS allow-list. Throws UnauthorizedError (401) when there is
- * no session and ForbiddenError (403) when the email is not allowed.
+ * Resolve the authenticated user and require platform-owner access.
+ * Throws UnauthorizedError (401) when there is no session and ForbiddenError
+ * (403) when the account is neither SUPER_ADMIN nor on SUPERADMIN_EMAILS.
  */
 export async function requireSuperAdmin(): Promise<SuperAdminContext> {
   const session = await requireAuth();
@@ -54,6 +62,7 @@ export async function requireSuperAdmin(): Promise<SuperAdminContext> {
     select: {
       id: true,
       email: true,
+      role: true,
       restaurantId: true,
       isActive: true,
       sessionVersion: true,
@@ -68,9 +77,9 @@ export async function requireSuperAdmin(): Promise<SuperAdminContext> {
     throw new UnauthorizedError("Sesi sudah berakhir, silakan masuk kembali");
   }
 
-  if (!isSuperAdminEmail(user.email)) {
+  if (!isSuperAdminRole(user.role) && !isSuperAdminEmail(user.email)) {
     throw new ForbiddenError(
-      "Akun Anda tidak terdaftar sebagai Super Admin SaaS"
+      "Akun Anda tidak memiliki akses ke Dashboard Pengelola Aplikasi"
     );
   }
 
@@ -78,5 +87,6 @@ export async function requireSuperAdmin(): Promise<SuperAdminContext> {
     userId: user.id,
     restaurantId: user.restaurantId,
     email: user.email,
+    role: user.role,
   };
 }
