@@ -87,7 +87,9 @@ export default function KitchenPage() {
     return (
       <div className="flex flex-col items-center justify-center h-[calc(100dvh-4rem)] gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Memuat dapur…</p>
+        <p className="text-sm text-muted-foreground">
+          Memuat pesanan dapur…
+        </p>
       </div>
     );
   }
@@ -120,7 +122,7 @@ export default function KitchenPage() {
       {/* Header */}
       <div className="flex items-center justify-between shrink-0">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dapur</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Layar Dapur</h1>
           <p className="text-sm text-muted-foreground">
             {orders.length} pesanan aktif
           </p>

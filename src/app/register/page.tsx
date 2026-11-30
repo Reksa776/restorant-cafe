@@ -206,9 +206,12 @@ export default function RegisterPage() {
   // ===== Success hand-off =====
   if (registered) {
     const storefrontUrl = registered.subdomainUrl || registered.storeUrl;
+    // `store` lets the owner login page pre-fill the "Salin Link Masuk
+    // Karyawan" card with this brand-new store, so the owner can hand the
+    // staff link out immediately after registering.
     const loginHref = `/login?registered=1&email=${encodeURIComponent(
       registered.email
-    )}`;
+    )}${registered.restaurant?.slug ? `&store=${encodeURIComponent(registered.restaurant.slug)}` : ""}`;
 
     return (
       <AuthSplitLayout>
@@ -279,10 +282,12 @@ export default function RegisterPage() {
             Langkah pertama Anda
           </p>
           <p className="mt-3 text-xs leading-relaxed text-slate-600">
-            Anda masuk sebagai <span className="font-semibold">Owner</span>.
-            Dari dashboard, buat akun <span className="font-semibold">Kasir</span>{" "}
-            dan <span className="font-semibold">Dapur</span> di menu Pengguna,
-            lalu cairkan pendapatan QRIS/VA kapan saja di menu{" "}
+            Anda masuk sebagai{" "}
+            <span className="font-semibold">Pemilik Usaha</span>. Dari
+            dashboard, buat akun{" "}
+            <span className="font-semibold">Kasir</span> dan{" "}
+            <span className="font-semibold">Dapur</span> di menu Karyawan &amp;
+            Akses, lalu cairkan pendapatan QRIS/VA kapan saja di menu{" "}
             <span className="font-semibold">Saldo &amp; Pencairan</span> tanpa
             menunggu persetujuan manual.
           </p>
@@ -481,7 +486,7 @@ export default function RegisterPage() {
               <SectionHeading
                 step={2}
                 icon={User}
-                title="Akun Owner"
+                title="Akun Pemilik Usaha"
                 description="Satu akun utama pemilik. Akun Kasir & Dapur dibuat setelah masuk dashboard."
               />
             </div>

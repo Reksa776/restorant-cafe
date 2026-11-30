@@ -6,19 +6,19 @@ const STEPS = [
   {
     icon: Store,
     title: "Daftar Gratis (1 Menit)",
-    description: `Isi nama resto, email, dan password. Subdomain toko online Anda dibuat otomatis beserta ${STARTER_TRIAL_DAYS} hari Free Trial paket ${PLAN_CATALOG.STARTER.name}.`,
+    description: `Isi nama resto, email, dan password. Link toko online Anda dibuat otomatis beserta ${STARTER_TRIAL_DAYS} hari Free Trial paket ${PLAN_CATALOG.STARTER.name}.`,
   },
   {
     icon: Receipt,
     title: "Atur Menu & Mulai Transaksi",
     description:
-      "Tambahkan menu dan harga, lalu langsung jualan lewat kasir POS. Pembayaran QRIS/VA dan laporan harian sudah aktif sejak hari pertama.",
+      "Tambahkan menu dan harga, lalu langsung jualan lewat kasir. Pembayaran QRIS/VA dan laporan harian sudah aktif sejak hari pertama.",
   },
   {
     icon: TrendingUp,
     title: "Upgrade Paket / Tambah Cabang",
     description:
-      "Butuh QR meja, resep & HPP, atau cabang baru? Aktifkan sendiri dari menu Paket & Billing — fitur langsung terbuka tanpa downtime.",
+      "Butuh QR meja, resep & modal bahan (HPP), atau cabang baru? Aktifkan sendiri dari menu Paket & Tagihan — fitur langsung terbuka tanpa menunggu.",
   },
 ];
 

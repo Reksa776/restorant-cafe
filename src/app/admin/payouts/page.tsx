@@ -483,7 +483,7 @@ export default function PayoutsPage() {
               <section className="space-y-3">
                 <SectionHeading
                   step="A"
-                  title="Data Diri Pemilik (Owner)"
+                  title="Data Diri Pemilik Usaha"
                   description="Wajib sesuai KTP/identitas resmi pemilik kafe."
                 />
                 <div className="grid gap-3 sm:grid-cols-2">

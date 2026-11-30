@@ -15,7 +15,7 @@ import {
 } from "./landing-data";
 
 const TRUST_POINTS = [
-  "POS & shift kasir",
+  "Kasir & shift karyawan",
   "QRIS + Virtual Account",
   "Stok bahan baku otomatis",
 ];

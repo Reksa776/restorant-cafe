@@ -56,11 +56,11 @@ export function isStaffRole(role: string | null | undefined): boolean {
 /** Messages surfaced verbatim by the login API / login page. */
 export const LOGIN_MESSAGES = {
   tenantNotFound:
-    "Toko tidak ditemukan. Periksa kembali alamat subdomain toko Anda.",
-  tenantInactive: "Toko ini sedang tidak aktif. Hubungi pemilik bisnis.",
+    "Toko tidak ditemukan. Periksa kembali link toko dari pemilik usaha Anda.",
+  tenantInactive: "Toko ini sedang tidak aktif. Hubungi pemilik usaha.",
   wrongTenant: "Akun Anda tidak terdaftar di toko ini.",
   staffOnRoot:
-    "Akun Kasir & Dapur wajib login melalui subdomain toko masing-masing.",
+    "Akun Kasir & Dapur masuk melalui link toko yang diberikan pemilik usaha.",
   invalidCredentials: "Email atau password salah.",
   missingFields: "Email dan password wajib diisi.",
 } as const;
@@ -71,8 +71,8 @@ export const LOGIN_MESSAGES = {
  */
 export function ownerOnTenantMessage(rootDomain: string | null): string {
   const root = normalizeRootDomain(rootDomain);
-  const portal = root ? `${root}/login` : "Portal Utama";
-  return `Akun Owner wajib login melalui Portal Utama (${portal}). Halaman ini khusus untuk Kasir & Dapur.`;
+  const portal = root ? `${root}/login` : "Halaman Pemilik Usaha";
+  return `Akun Pemilik Usaha masuk melalui Halaman Pemilik Usaha (${portal}). Halaman ini khusus untuk Kasir & Dapur.`;
 }
 
 export type LoginScopeKind = "tenant" | "root" | "unscoped";

@@ -23,7 +23,9 @@ import { branchService } from "@/services/branch/branch.service";
  */
 export async function GET() {
   try {
-    const ctx = await requireRoles(["ADMIN", "CASHIER"]);
+    // KITCHEN is included so the kitchen screen can resolve its own role for a
+  // staff-only navigation (no owner menus).
+  const ctx = await requireRoles(["ADMIN", "CASHIER", "KITCHEN"]);
 
     const branchResult = await branchService.listBranches(
       ctx.restaurantId,

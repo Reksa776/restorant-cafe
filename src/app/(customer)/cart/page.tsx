@@ -127,7 +127,7 @@ export default function CartPage() {
                   </p>
                 ) : overStock ? (
                   <p className="mt-1 inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
-                    Stok tidak mencukupi{stock != null ? ` (tersisa ${stock})` : ""}
+                    Stok bahan habis{stock != null ? ` (tersisa ${stock})` : ""}
                   </p>
                 ) : null}
 
@@ -244,8 +244,8 @@ export default function CartPage() {
       {/* Stock issue warning (advisory — server is authoritative) */}
       {hasStockIssue && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-700">
-          Ada item yang sudah habis atau stoknya tidak mencukupi. Silakan
-          kurangi jumlah item sebelum checkout.
+          Ada menu yang stoknya sudah habis. Kurangi jumlahnya dulu, lalu lanjut
+          memesan.
         </div>
       )}
 
@@ -254,7 +254,7 @@ export default function CartPage() {
         href="/checkout"
         className="block w-full bg-brand-primary text-brand-primary-foreground text-center py-3 rounded-xl font-medium hover:bg-brand-primary/90 transition-colors"
       >
-        Checkout
+        Lanjut ke Pembayaran
       </Link>
     </div>
   );

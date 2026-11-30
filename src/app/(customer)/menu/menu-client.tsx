@@ -796,9 +796,9 @@ function ProductCard({
                 <button
                   onClick={onAdd}
                   aria-label={`Tambah ${product.name} ke keranjang`}
-                  className={`${cardActionBase} w-full min-h-10 bg-brand-primary text-brand-primary-foreground hover:bg-brand-primary/90 text-xs sm:text-sm px-3`}
+                  className={`${cardActionBase} w-full min-h-11 bg-brand-primary text-brand-primary-foreground hover:bg-brand-primary/90 text-sm px-3`}
                 >
-                  + Tambah
+                  Tambah
                 </button>
               )
             ) : needsCustomization ? (
@@ -2002,8 +2002,8 @@ function MenuContent() {
                 <span className="text-sm font-bold tabular-nums">
                   Rp{totalCartPrice.toLocaleString("id-ID")}
                 </span>
-                <span className="bg-white text-gray-900 text-xs font-bold px-3 py-1.5 rounded-lg">
-                  Lihat
+                <span className="bg-white text-gray-900 text-xs font-bold px-3 py-2 rounded-lg">
+                  Lihat Keranjang &amp; Pesan
                 </span>
               </Link>
             </div>

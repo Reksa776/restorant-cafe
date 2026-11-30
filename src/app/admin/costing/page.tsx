@@ -260,7 +260,7 @@ function CostingDetailPage({
                 <div className="mt-3 space-y-2">
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="space-y-1">
-                      <label className="text-xs text-gray-500">HPP dasar per porsi (Rp)</label>
+                      <label className="text-xs text-gray-500">Modal bahan per porsi (Rp)</label>
                       <Input
                         type="number"
                         min={0}
@@ -931,9 +931,10 @@ function CostingPageContent() {
   return (
     <div className="space-y-4">
       <div>
-      <h1 className="text-xl font-bold">HPP Menu</h1>
+      <h1 className="text-xl font-bold">Modal Bahan (HPP)</h1>
         <p className="text-sm text-gray-500">
-          Lihat perkiraan biaya membuat satu porsi menu di cabang yang dipilih. HPP tidak wajib diisi agar menu bisa dipesan.
+          HPP adalah perkiraan biaya bahan untuk membuat satu porsi menu di
+          cabang yang dipilih. Menu tetap bisa dipesan meski HPP belum diisi.
         </p>
       </div>
 
@@ -942,7 +943,7 @@ function CostingPageContent() {
           <div><p className="font-semibold">1. Catat bahan baku</p><p className="text-gray-600">Tambahkan nama bahan dan satuan yang dipakai.</p><a className="text-blue-700 underline" href="/admin/ingredients">Buka daftar bahan baku</a></div>
           <div><p className="font-semibold">2. Masukkan biaya bahan</p><p className="text-gray-600">Catat pembelian atau isi biaya stok awal di cabang.</p><a className="text-blue-700 underline" href="/admin/purchasing/purchases/new">Catat pembelian</a></div>
           <div><p className="font-semibold">3. Isi bahan dalam menu</p><p className="text-gray-600">Pilih menu, lalu tulis bahan dan jumlah yang dipakai.</p><a className="text-blue-700 underline" href="/admin/menu">Buka daftar menu</a></div>
-          <p className="text-xs text-gray-500 md:col-span-3">Menu tetap bisa dipesan meski HPP belum diisi. Stok menu dan stok bahan baku dicatat terpisah.</p>
+          <p className="text-xs text-gray-500 md:col-span-3">Stok menu dan stok bahan baku dicatat terpisah, jadi keduanya bisa habis sendiri-sendiri.</p>
         </CardContent>
       </Card>
 

@@ -93,7 +93,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
   if (status === 401) {
     return {
       status: 401,
-      message: "Sesi login sudah berakhir. Silakan login kembali.",
+      message: "Sesi masuk Anda telah berakhir, silakan masuk kembali.",
       retryable: false,
       kind: "auth",
     };
@@ -131,7 +131,8 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
   if (status !== null && status >= 500) {
     return {
       status,
-      message: "Server sedang mengalami gangguan. Silakan coba lagi.",
+      message:
+        "Terjadi gangguan sementara, silakan coba beberapa saat lagi.",
       retryable: true,
       kind: "server",
     };
@@ -140,7 +141,8 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
   // Network error (no response) or anything else.
   return {
     status: status ?? null,
-    message: "Koneksi bermasalah. Silakan periksa internet Anda dan coba lagi.",
+    message:
+      "Terjadi gangguan sementara, silakan coba beberapa saat lagi.",
     retryable: true,
     kind: "network",
   };

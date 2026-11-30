@@ -28,7 +28,6 @@ import {
   Container,
   ClipboardList,
   ChefHat,
-  Leaf,
   Calculator,
   TrendingUp,
   PieChart,
@@ -62,7 +61,7 @@ interface NavItem {
   /**
    * Exact-match only. Required when one href is a prefix of another item's
    * href, so a sub-route does not activate two items at once:
-   *   - `/admin/reports` must not light up on `/admin/reports/products`
+   *   - `/admin/orders/new` (Kasir) vs `/admin/orders` (Daftar Pesanan)
    *   - `/admin/settings` must not light up on `/admin/settings/branches`
    */
   exact?: boolean;
@@ -82,116 +81,99 @@ function isNavGroup(entry: NavEntry): entry is NavGroup {
 }
 
 /**
- * Single source of truth for the admin sidebar.
+ * Single source of truth for the owner sidebar.
  *
- * Only routes that actually exist are listed here — no placeholders. Some
- * features are tabs/dialogs inside a page (Recipes = the "Komposisi" tab of
- * /admin/menu, What-If Simulation = a dialog inside /admin/costing) and are
- * intentionally not separate entries.
+ * Grouped by the owner's day-to-day mental model — not by module/technology:
+ *   1. Operasional Harian  — what happens today
+ *   2. Menu & Bahan Baku    — what we sell and what it is made of
+ *   3. Keuangan & Laporan   — money in, money out
+ *   4. Pengaturan Toko      — profile, staff, WhatsApp
+ *   5. Pengaturan Lanjutan  — rarely used / technical settings
  *
  * `roles` controls UI visibility only. Server-side API guards remain the real
- * authorization boundary.
+ * authorization boundary. Staff (CASHIER/KITCHEN) never see this list — they
+ * get the small work-only navigation below.
  */
 const navigation: NavEntry[] = [
-  { name: "Ringkasan", href: "/admin/dashboard", icon: LayoutDashboard, roles: ["ADMIN", "CASHIER", "KITCHEN"] },
-  // Phase 4 — subscription plans, branch add-ons and invoices (ADMIN only).
-  { name: "Paket & Billing", href: "/admin/billing", icon: CreditCard, roles: ["ADMIN"] },
   {
-    name: "Operasional",
+    name: "Operasional Harian",
     icon: ClipboardList,
     children: [
-      { name: "Pesanan", href: "/admin/orders", icon: ShoppingCart, roles: ["ADMIN", "CASHIER", "KITCHEN"] },
-      { name: "Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["ADMIN", "CASHIER", "KITCHEN"] },
-      { name: "Meja", href: "/admin/tables", icon: TableProperties, roles: ["ADMIN", "CASHIER"], exact: true },
-      { name: "Layout Cafe", href: "/admin/tables/layout", icon: LayoutGrid, roles: ["ADMIN", "CASHIER"] },
-      { name: "Reservasi", href: "/admin/reservations", icon: CalendarDays, roles: ["ADMIN", "CASHIER"] },
+      { name: "Ringkasan Hari Ini", href: "/admin/dashboard", icon: LayoutDashboard, roles: ["ADMIN"] },
+      { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["ADMIN", "CASHIER"], exact: true },
+      { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["ADMIN", "CASHIER", "KITCHEN"], exact: true },
+      { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["ADMIN", "CASHIER", "KITCHEN"], exact: true },
+      { name: "Meja & QR Meja", href: "/admin/tables", icon: TableProperties, roles: ["ADMIN", "CASHIER"], exact: true },
+      { name: "Denah Meja", href: "/admin/tables/layout", icon: LayoutGrid, roles: ["ADMIN", "CASHIER"] },
+      { name: "Reservasi Meja", href: "/admin/reservations", icon: CalendarDays, roles: ["ADMIN", "CASHIER"] },
       { name: "Pelanggan", href: "/admin/customers", icon: Users, roles: ["ADMIN"] },
       { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["ADMIN", "CASHIER"] },
     ],
   },
   {
-    name: "Menu",
+    name: "Menu & Bahan Baku",
     icon: UtensilsCrossed,
     children: [
-      { name: "Menu", href: "/admin/menu", icon: UtensilsCrossed, roles: ["ADMIN"] },
-      { name: "Perhitungan HPP", href: "/admin/costing", icon: Calculator, roles: ["ADMIN"] },
-    ],
-  },
-  // G.3 — Inventory separates BAHAN BAKU stock (BranchIngredient) from
-  // PRODUK stock (BranchProduct) as distinct entries, so the two ledgers are
-  // never mixed in the UI. Both stock screens reuse /admin/stock, opened on
-  // the matching tab via the dedicated routes below.
-  {
-    name: "Persediaan",
-    icon: Boxes,
-    children: [
-      { name: "Bahan Baku", href: "/admin/ingredients", icon: Leaf, roles: ["ADMIN"] },
-      { name: "Stok Bahan Baku", href: "/admin/stock/ingredients", icon: Boxes, roles: ["ADMIN", "CASHIER"] },
+      { name: "Daftar Menu", href: "/admin/menu", icon: UtensilsCrossed, roles: ["ADMIN"] },
+      { name: "Stok & Bahan Baku", href: "/admin/stock/ingredients", icon: Boxes, roles: ["ADMIN", "CASHIER"] },
       { name: "Stok Produk", href: "/admin/stock/products", icon: Package, roles: ["ADMIN", "CASHIER"] },
-      { name: "Perubahan Stok", href: "/admin/inventory", icon: ClipboardList, roles: ["ADMIN", "CASHIER"] },
-      { name: "Pembelian", href: "/admin/purchasing/purchases", icon: Container, roles: ["ADMIN"] },
-      { name: "Pemasok", href: "/admin/purchasing/suppliers", icon: Truck, roles: ["ADMIN"] },
+      { name: "Pembelian Bahan", href: "/admin/purchasing/purchases", icon: Container, roles: ["ADMIN"] },
+      { name: "Daftar Pemasok", href: "/admin/purchasing/suppliers", icon: Truck, roles: ["ADMIN"] },
+      { name: "Modal Bahan (HPP)", href: "/admin/costing", icon: Calculator, roles: ["ADMIN"] },
+      { name: "Promosi & Diskon", href: "/admin/marketing", icon: Megaphone, roles: ["ADMIN"] },
     ],
   },
   {
-    name: "Keuangan",
+    name: "Keuangan & Laporan",
     icon: Wallet,
-    children: [
-      { name: "Pembayaran", href: "/admin/payments", icon: CreditCard, roles: ["ADMIN", "CASHIER"] },
-      { name: "Riwayat Penjualan", href: "/admin/cashier/sales", icon: Receipt, roles: ["ADMIN", "CASHIER"] },
-      { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["ADMIN", "CASHIER"] },
-      // ACCOUNTING PHASE B — operational expense tracking (ADMIN only).
-      { name: "Pengeluaran", href: "/admin/accounting/expenses", icon: Wallet, roles: ["ADMIN"] },
-      // ACCOUNTING PHASE C — cashbook read-model (ADMIN only).
-      { name: "Buku Kas", href: "/admin/accounting/cashbook", icon: BookOpen, roles: ["ADMIN"] },
-      // ACCOUNTING PHASE D — profit & loss read-model (ADMIN only).
-      { name: "Laba Rugi", href: "/admin/accounting/pnl", icon: TrendingUp, roles: ["ADMIN"] },
-      // MERCHANT WALLET — online revenue balance and bank payouts (ADMIN only).
-      { name: "Saldo & Pencairan", href: "/admin/payouts", icon: Landmark, roles: ["ADMIN"] },
-    ],
-  },
-  {
-    name: "Laporan",
-    icon: BarChart3,
     children: [
       { name: "Laporan Penjualan", href: "/admin/reports", icon: BarChart3, roles: ["ADMIN", "CASHIER"], exact: true },
       { name: "Produk Terlaris", href: "/admin/reports/products", icon: TrendingUp, roles: ["ADMIN", "CASHIER"] },
-      { name: "Pembelian", href: "/admin/reports/purchases", icon: Container, roles: ["ADMIN"] },
-      { name: "Persediaan", href: "/admin/reports/inventory", icon: ClipboardList, roles: ["ADMIN", "CASHIER"] },
-      { name: "Pembayaran", href: "/admin/reports/payments", icon: CreditCard, roles: ["ADMIN", "CASHIER"] },
-      { name: "Penjualan per Shift", href: "/admin/reports/shift-sales", icon: Clock, roles: ["ADMIN", "CASHIER"] },
-      { name: "Antarcabang", href: "/admin/reports/multi-outlet", icon: Store, roles: ["ADMIN"] },
-      { name: "Profitabilitas", href: "/admin/profitability", icon: TrendingUp, roles: ["ADMIN"] },
-      { name: "Analisis Performa Menu", href: "/admin/menu-engineering", icon: PieChart, roles: ["ADMIN"] },
+      { name: "Laba Rugi", href: "/admin/accounting/pnl", icon: PieChart, roles: ["ADMIN"] },
+      { name: "Buku Kas", href: "/admin/accounting/cashbook", icon: BookOpen, roles: ["ADMIN"] },
+      { name: "Pengeluaran", href: "/admin/accounting/expenses", icon: Wallet, roles: ["ADMIN"] },
+      { name: "Pembayaran", href: "/admin/payments", icon: CreditCard, roles: ["ADMIN", "CASHIER"] },
+      { name: "Riwayat Penjualan", href: "/admin/cashier/sales", icon: Receipt, roles: ["ADMIN", "CASHIER"] },
+      { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["ADMIN", "CASHIER"] },
+      { name: "Rekening & Pencairan Dana", href: "/admin/payouts", icon: Landmark, roles: ["ADMIN"] },
     ],
   },
   {
-    name: "Marketing",
-    icon: Megaphone,
-    children: [
-      { name: "Promosi", href: "/admin/marketing", icon: Megaphone, roles: ["ADMIN"] },
-    ],
-  },
-  {
-    name: "Outlet",
+    name: "Pengaturan Toko",
     icon: Store,
     children: [
-      { name: "Cabang", href: "/admin/settings/branches", icon: Store, roles: ["ADMIN"] },
+      { name: "Profil Toko", href: "/admin/settings", icon: Store, roles: ["ADMIN"], exact: true },
+      { name: "Karyawan & Akses", href: "/admin/users", icon: Users, roles: ["ADMIN"] },
+      { name: "Notifikasi WhatsApp", href: "/admin/whatsapp", icon: MessageSquare, roles: ["ADMIN"] },
     ],
   },
   {
-    name: "Pengaturan",
+    name: "Pengaturan Lanjutan",
     icon: Settings,
     children: [
-      { name: "Tampilan Website", href: "/admin/settings", icon: Settings, roles: ["ADMIN"], exact: true },
-      // DESKTOP CASHIER — installer download + store code for the Electron app.
+      { name: "Cabang", href: "/admin/settings/branches", icon: Settings, roles: ["ADMIN"] },
+      { name: "Riwayat Aktivitas Karyawan", href: "/admin/audit-logs", icon: ClipboardList, roles: ["ADMIN"] },
       { name: "Aplikasi Kasir Desktop", href: "/admin/desktop-app", icon: Monitor, roles: ["ADMIN"] },
-      { name: "Pengguna", href: "/admin/users", icon: Users, roles: ["ADMIN"] },
-      { name: "Riwayat Aktivitas", href: "/admin/audit-logs", icon: ClipboardList, roles: ["ADMIN"] },
-      { name: "WhatsApp", href: "/admin/whatsapp", icon: MessageSquare, roles: ["ADMIN"] },
+      { name: "Paket & Tagihan", href: "/admin/billing", icon: CreditCard, roles: ["ADMIN"] },
     ],
   },
 ];
+
+/**
+ * Staff navigation — deliberately tiny. A cashier or kitchen worker only needs
+ * the screens they work in all day plus "Keluar"; every owner menu is hidden.
+ */
+const staffNavigation: Record<"CASHIER" | "KITCHEN", NavItem[]> = {
+  CASHIER: [
+    { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["CASHIER"], exact: true },
+    { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["CASHIER"] },
+    { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["CASHIER"] },
+  ],
+  KITCHEN: [
+    { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["KITCHEN"] },
+    { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["KITCHEN"] },
+  ],
+};
 
 /** Brand logo with graceful fallback — same behavior as the customer header. */
 function AdminBrandLogo({ url, alt }: { url?: string | null; alt: string }) {
@@ -220,25 +202,30 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { role } = useUserRole();
   const { branding } = useBranding();
 
-  // Role-aware navigation (UI layer). Server-side API guards are the real
-  // enforcement — hiding items here is UX only.
-  const visibleNavigation: NavEntry[] = navigation
-    .map((entry) =>
-      isNavGroup(entry)
-        ? {
-            ...entry,
-            children: entry.children.filter(
-              (child) => !role || child.roles.includes(role)
-            ),
-          }
-        : entry
-    )
-    // A group with no role-visible children is hidden entirely.
-    .filter((entry) =>
-      isNavGroup(entry)
-        ? entry.children.length > 0
-        : !role || entry.roles.includes(role)
-    );
+  const isStaff = role === "CASHIER" || role === "KITCHEN";
+
+  // Owners get the grouped menu, filtered by role. Staff get ONLY their work
+  // screens. Server-side API guards are the real enforcement — hiding items
+  // here is UX only.
+  const visibleNavigation: NavEntry[] = isStaff
+    ? staffNavigation[role as "CASHIER" | "KITCHEN"]
+    : navigation
+        .map((entry) =>
+          isNavGroup(entry)
+            ? {
+                ...entry,
+                children: entry.children.filter(
+                  (child) => !role || child.roles.includes(role)
+                ),
+              }
+            : entry
+        )
+        // A group with no role-visible children is hidden entirely.
+        .filter((entry) =>
+          isNavGroup(entry)
+            ? entry.children.length > 0
+            : !role || entry.roles.includes(role)
+        );
 
   // Logout disables the button while the cookie purge + hard navigation run,
   // so a double click cannot fire two sign-outs.
@@ -273,6 +260,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       {/* Navigation — only this area scrolls; brand header and the
           role chip / logout footer stay pinned. */}
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-4">
+        {isStaff && (
+          <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            Menu Kerja
+          </p>
+        )}
         {visibleNavigation.map((entry) => {
           if (!isNavGroup(entry)) {
             const active = isActive(entry);
@@ -363,7 +355,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {role && (
           <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-medium text-gray-600">
             <Wallet className="h-3 w-3 mr-1" />
-            {role === "ADMIN" ? "Admin" : role === "KITCHEN" ? "Dapur" : "Kasir"}
+            {role === "ADMIN"
+              ? "Pemilik Usaha"
+              : role === "KITCHEN"
+                ? "Staf Dapur"
+                : "Kasir"}
           </span>
         )}
       </div>

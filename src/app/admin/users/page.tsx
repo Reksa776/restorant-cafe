@@ -70,7 +70,7 @@ const ROLE_META: Record<
     label: "Co-Admin",
     short: "Admin",
     description:
-      "Akses penuh seperti Owner: laporan, keuangan, pengaturan, dan staf.",
+      "Akses penuh seperti pemilik usaha: laporan, keuangan, pengaturan, dan staf.",
     icon: ShieldCheck,
     badge: "bg-blue-100 text-blue-700 border-blue-200",
   },
@@ -78,7 +78,7 @@ const ROLE_META: Record<
     label: "Kasir",
     short: "Kasir",
     description:
-      "Transaksi POS, buka/tutup shift, dan terima pembayaran pelanggan.",
+      "Transaksi kasir, buka/tutup shift, dan terima pembayaran pelanggan.",
     icon: CreditCard,
     badge: "bg-emerald-100 text-emerald-700 border-emerald-200",
   },

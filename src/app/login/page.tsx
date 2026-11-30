@@ -8,9 +8,11 @@ import {
   ArrowRight,
   BarChart3,
   Calculator,
+  Check,
   CheckCircle2,
   ChefHat,
   Clock,
+  Copy,
   Eye,
   EyeOff,
   Info,
@@ -22,6 +24,7 @@ import {
   ShoppingCart,
   Sparkles,
   Store,
+  Users,
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
@@ -336,23 +339,136 @@ function TenantNotFoundScreen() {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
           Alamat{" "}
-          <span className="break-all font-mono text-slate-300">
-            {host || "subdomain ini"}
+          <span className="break-all font-semibold text-slate-300">
+            {host || "toko ini"}
           </span>{" "}
-          belum terdaftar sebagai toko pada platform ini, atau tokonya sudah
-          tidak aktif.
+          belum terdaftar, atau tokonya sudah tidak aktif.
         </p>
         <p className="mt-3 text-xs leading-relaxed text-slate-500">
-          Periksa kembali link subdomain dari pemilik toko Anda.
+          Periksa kembali link toko dari pemilik usaha Anda.
         </p>
         <a
           href={rootPortalUrl()}
           className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200"
         >
           <ArrowLeft className="h-4 w-4" />
-          Kembali ke Portal Utama
+          Kembali ke Halaman Pemilik Usaha
         </a>
       </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------
+// Staff sign-in link (owner portal)
+// ------------------------------------------------------------
+
+const STAFF_SLUG_STORAGE_KEY = "resto:staff-store-slug";
+
+/**
+ * "Punya karyawan Kasir atau Dapur?" card.
+ *
+ * The owner portal cannot know the store address before the owner signs in, so
+ * it is taken from (in order):
+ *   1. `?store=` handed off by the registration success screen,
+ *   2. the last address copied from this browser,
+ *   3. what the owner types here (only the store name).
+ */
+function StaffLinkCard({ rootDomain }: { rootDomain: string }) {
+  const [storeSlug, setStoreSlug] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get("store") ?? "").trim();
+    let candidate = fromQuery;
+    if (fromQuery) {
+      // Accept a full storefront URL or a bare store name.
+      candidate = fromQuery
+        .replace(/^[a-z]+:\/\//i, "")
+        .split(/[/?#]/)[0] ?? "";
+    } else {
+      try {
+        candidate = window.localStorage.getItem(STAFF_SLUG_STORAGE_KEY) ?? "";
+      } catch {
+        candidate = "";
+      }
+    }
+    // Keep only the store-name label (drop the domain suffix / invalid chars).
+    const slug = candidate
+      .toLowerCase()
+      .replace(/\..*$/, "")
+      .replace(/[^a-z0-9-]/g, "");
+    setStoreSlug(slug);
+  }, []);
+
+  const slug = storeSlug.trim().toLowerCase();
+  const staffLink = slug ? `https://${slug}.${rootDomain}/login` : "";
+
+  const copyStaffLink = async () => {
+    if (!staffLink) return;
+    try {
+      await navigator.clipboard.writeText(staffLink);
+      try {
+        window.localStorage.setItem(STAFF_SLUG_STORAGE_KEY, slug);
+      } catch {
+        // Storage unavailable — the copied link still works.
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+      toast.success("Link masuk karyawan disalin");
+    } catch {
+      toast.error("Gagal menyalin. Salin manual dari alamat di atas.");
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+      <div className="flex items-start gap-2.5">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+          <Users className="h-4 w-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900">
+            Punya karyawan Kasir atau Dapur?
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+            Bagikan link ini ke HP atau tablet kasir &amp; dapur Anda.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs">
+        <span className="shrink-0 text-slate-400">https://</span>
+        <input
+          value={storeSlug}
+          onChange={(event) =>
+            setStoreSlug(
+              event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")
+            )
+          }
+          placeholder="alamat-toko"
+          aria-label="Alamat toko"
+          className="min-w-0 flex-1 bg-transparent px-1 font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400"
+        />
+        <span className="shrink-0 truncate text-slate-400">
+          .{rootDomain}/login
+        </span>
+      </div>
+
+      <button
+        type="button"
+        onClick={copyStaffLink}
+        disabled={!staffLink}
+        className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+      >
+        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+        {copied ? "Link Tersalin" : "Salin Link Masuk Karyawan"}
+      </button>
+
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+        Alamat toko bisa dilihat di menu Profil Toko setelah Anda masuk.
+      </p>
     </div>
   );
 }
@@ -370,9 +486,9 @@ const OWNER_FEATURES = [
   },
   {
     icon: Calculator,
-    title: "Laporan akuntansi & HPP",
+    title: "Laporan keuangan & modal bahan",
     description:
-      "Laba rugi, arus kas, dan HPP per menu terhitung otomatis dari transaksi kasir.",
+      "Laba rugi, arus kas, dan modal bahan (HPP) per menu dihitung otomatis dari transaksi kasir.",
   },
   {
     icon: Wallet,
@@ -410,7 +526,7 @@ function OwnerPortal({
                 {APP_NAME}
               </p>
               <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-indigo-300">
-                Business Control Platform
+                Aplikasi Restoran
               </p>
             </div>
           </div>
@@ -418,7 +534,7 @@ function OwnerPortal({
           <div className="mt-12 max-w-md">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-200">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Portal Pemilik Bisnis / Owner
+              Halaman Pemilik Usaha
             </span>
             <h1 className="mt-4 text-3xl font-bold leading-[1.15] tracking-tight text-white xl:text-[2.35rem]">
               Satu portal untuk{" "}
@@ -451,11 +567,11 @@ function OwnerPortal({
         <div className="relative mt-10 max-w-md rounded-2xl border border-white/10 bg-white/[0.04] p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold text-indigo-200">
             <BarChart3 className="h-3.5 w-3.5" />
-            Data setiap toko terisolasi
+            Semua data toko Anda di satu tempat
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-            Tiap cabang berjalan di subdomain tokonya sendiri. Portal ini hanya
-            untuk pemilik bisnis — staf operasional masuk lewat subdomain toko.
+            Menu, stok bahan, karyawan, dan laporan penjualan hanya bisa dibuka
+            oleh akun pemilik usaha.
           </p>
         </div>
       </aside>
@@ -471,7 +587,7 @@ function OwnerPortal({
             Kembali ke Beranda
           </Link>
           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-indigo-700">
-            Owner
+            Pemilik Usaha
           </span>
         </div>
 
@@ -479,46 +595,21 @@ function OwnerPortal({
           <div className="w-full max-w-md">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
               <Sparkles className="h-3.5 w-3.5" />
-              Portal Pemilik Bisnis
+              Halaman Pemilik Usaha
             </span>
 
             <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.75rem]">
-              Masuk sebagai Owner
+              Masuk sebagai Pemilik Usaha
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-500">
-              Kelola seluruh cabang, laporan keuangan, dan pencairan dana bisnis
+              Kelola menu, stok bahan, karyawan, dan laporan penjualan toko
               Anda.
             </p>
-
-            <div className="mt-5 space-y-3">
-              <div className="flex items-start gap-2.5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                <p className="text-xs leading-relaxed text-indigo-900">
-                  Portal ini{" "}
-                  <span className="font-semibold">
-                    khusus Pemilik Bisnis (Owner)
-                  </span>
-                  . Akun Kasir &amp; Dapur tidak dapat login di sini.
-                </p>
-              </div>
-              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-                <Store className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <div className="text-xs leading-relaxed text-amber-900">
-                  <p className="font-semibold">Bagikan portal staf ke tim Anda</p>
-                  <p className="mt-1">
-                    Kasir &amp; Dapur masuk lewat subdomain toko masing-masing:
-                  </p>
-                  <p className="mt-1 break-all font-mono text-[11px] text-amber-800">
-                    https://&lt;slug&gt;.{ROOT_DOMAIN}/login
-                  </p>
-                </div>
-              </div>
-            </div>
 
             <div className="mt-6">
               <LoginForm
                 tone="owner"
-                buttonLabel="Masuk sebagai Owner"
+                buttonLabel="Masuk sebagai Pemilik Usaha"
                 initialEmail={initialEmail}
                 notice={justRegistered ? <RegisteredNotice /> : null}
                 demo={
@@ -527,6 +618,10 @@ function OwnerPortal({
                     : undefined
                 }
               />
+            </div>
+
+            <div className="mt-5">
+              <StaffLinkCard rootDomain={ROOT_DOMAIN} />
             </div>
 
             <p className="mt-6 text-center text-xs text-slate-500">
@@ -557,12 +652,12 @@ function OwnerPortal({
 const STORE_ROLES = [
   {
     icon: ShoppingCart,
-    title: "Kasir POS",
+    title: "Kasir",
     description: "Buat pesanan, terima pembayaran, cetak struk.",
   },
   {
     icon: ChefHat,
-    title: "Layar Dapur / KDS",
+    title: "Layar Dapur",
     description: "Pantau dan proses antrean pesanan dapur.",
   },
 ] as const;
@@ -659,7 +754,7 @@ function StorePortal({
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">
-                Portal Operasional Toko
+                Halaman Karyawan Toko
               </p>
               <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">
                 {tenant.name}
@@ -675,7 +770,7 @@ function StorePortal({
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-800">
             <Store className="h-3.5 w-3.5" />
-            Portal Login Kasir &amp; Dapur
+            Khusus Kasir &amp; Dapur
           </span>
         </header>
 
@@ -746,11 +841,11 @@ function StorePortal({
             <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-100 bg-white/70 p-3.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <p className="text-xs leading-relaxed text-slate-600">
-                Halaman ini khusus Kasir &amp; Layar Dapur (KDS){" "}
+                Halaman ini untuk akun Kasir dan Dapur{" "}
                 <span className="font-semibold text-slate-800">
                   {tenant.name}
                 </span>
-                . Akun owner dan akun toko lain tidak dapat digunakan di sini.
+                .
               </p>
             </div>
           </section>
@@ -759,15 +854,18 @@ function StorePortal({
           <section className="rounded-3xl border border-emerald-100 bg-white p-6 shadow-xl shadow-emerald-900/5 sm:p-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Akses Staf Toko
+              Akses Karyawan
             </span>
 
             <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
-              Masuk sebagai Kasir / Dapur
+              Masuk Karyawan Toko
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-              Gunakan akun kasir atau akun dapur yang diberikan oleh pemilik{" "}
-              {tenant.name}.
+              Pilih akses Kasir untuk mencatat pesanan atau Layar Dapur untuk
+              menyiapkan makanan.
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              Gunakan email dan password dari pemilik {tenant.name}.
             </p>
 
             {ownerSessionActive ? (
@@ -778,10 +876,8 @@ function StorePortal({
               >
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <p className="text-xs leading-relaxed text-amber-900">
-                  Anda masih memiliki sesi{" "}
-                  <span className="font-semibold">Owner</span> di portal utama.
-                  Form ini khusus Kasir &amp; Dapur — masuk di sini tidak
-                  mengubah atau mengakhiri sesi Owner Anda di tab lain.
+                  Anda sedang masuk sebagai Pemilik di tab lain. Halaman ini
+                  khusus untuk akun Kasir atau Dapur.
                 </p>
               </div>
             ) : null}
@@ -789,44 +885,38 @@ function StorePortal({
             <div className="mt-6">
               <LoginForm
                 tone="store"
-                buttonLabel="Masuk ke Dashboard Toko"
+                buttonLabel="Masuk"
                 initialEmail={initialEmail}
               />
             </div>
 
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
               <p className="text-xs font-semibold text-amber-900">
-                Pemilik bisnis (Owner)?
+                Pemilik usaha?
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
-                Portal ini khusus Kasir &amp; Dapur. Owner masuk melalui Portal
-                Utama di domain utama, bukan di subdomain toko.
+                Halaman ini khusus Kasir &amp; Dapur. Pemilik usaha masuk lewat
+                Halaman Pemilik Usaha.
               </p>
               <a
                 href={`${rootPortalUrl()}/login`}
                 className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 hover:underline"
               >
-                Buka Portal Owner
+                Buka Halaman Pemilik Usaha
                 <ArrowRight className="h-3 w-3" />
               </a>
             </div>
 
             <p className="mt-5 text-[11px] leading-relaxed text-slate-400">
-              Lupa password? Hubungi pemilik toko Anda — reset akun dilakukan
-              dari Portal Owner.
+              Lupa password? Hubungi pemilik usaha Anda untuk mengatur ulang
+              akun.
             </p>
           </section>
         </div>
 
         <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-emerald-100 pt-5 text-[11px] text-slate-400 sm:flex-row">
-          <span>
-            {tenant.name} · Portal operasional kasir &amp; layar dapur (KDS)
-          </span>
-          <span className="font-mono">
-            {process.env.NEXT_PUBLIC_ROOT_DOMAIN
-              ? `${tenant.slug}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN}`
-              : tenant.slug}
-          </span>
+          <span>{tenant.name} · Halaman karyawan</span>
+          <span>Butuh bantuan? Hubungi pemilik usaha Anda.</span>
         </footer>
       </div>
     </div>

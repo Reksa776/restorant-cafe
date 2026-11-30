@@ -20,7 +20,7 @@ const REPORTS = [
   { href: "/admin/reports/payments", label: "Pembayaran" },
   // PHASE 9B (C13) — customer & reservation reports are ADMIN-only.
   { href: "/admin/reports/customers", label: "Pelanggan", adminOnly: true },
-  { href: "/admin/reports/reservations", label: "Reservations", adminOnly: true },
+  { href: "/admin/reports/reservations", label: "Reservasi", adminOnly: true },
   { href: "/admin/reports/multi-outlet", label: "Antarcabang", adminOnly: true },
   { href: "/admin/profitability", label: "Untung Produk", adminOnly: true },
   { href: "/admin/menu-engineering", label: "Analisis Performa Menu", adminOnly: true },

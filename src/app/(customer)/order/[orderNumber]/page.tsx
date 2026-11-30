@@ -119,9 +119,9 @@ const SHIPMENT_STATUS_META: Record<
 
 const STATUS_STEPS = [
   { key: "PENDING", label: "Pesanan Diterima", icon: Clock },
-  { key: "CONFIRMED", label: "Dikonfirmasi", icon: Check },
-  { key: "PROCESSING", label: "Sedang Dibuat", icon: ChefHat },
-  { key: "READY", label: "Siap", icon: Package },
+  { key: "CONFIRMED", label: "Pesanan Diproses", icon: Check },
+  { key: "PROCESSING", label: "Sedang Dimasak", icon: ChefHat },
+  { key: "READY", label: "Siap Disajikan / Diambil", icon: Package },
   { key: "COMPLETED", label: "Selesai", icon: CheckCircle },
 ];
 
@@ -455,13 +455,13 @@ export default function OrderTrackingPage({
   const showPaymentChoices =
     isDineIn && !isPaid && !latestPayment;
 
-  let paymentMessage = "Pembayaran belum selesai";
+  let paymentMessage = "Menunggu Pembayaran";
   if (isPaid) {
     paymentMessage = "✓ Pembayaran berhasil";
   } else if (isPaymentFailed) {
     paymentMessage = "Pembayaran gagal";
   } else if (isPaymentPending) {
-    paymentMessage = "Menunggu pembayaran...";
+    paymentMessage = "Menunggu Pembayaran";
   } else if (isCashierPayment) {
     paymentMessage = "Silakan lakukan pembayaran di kasir.";
   }

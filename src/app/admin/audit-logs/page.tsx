@@ -227,10 +227,11 @@ export default function AuditLogsPage() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <ClipboardList className="h-7 w-7 text-brand-primary" />
-            Riwayat Aktivitas
+            Riwayat Aktivitas Karyawan
           </h1>
           <p className="text-gray-500">
-            Riwayat aktivitas sensitif — hanya dapat dilihat oleh Admin
+            Catatan siapa mengubah data penting di toko Anda. Hanya pemilik
+            usaha yang dapat melihat halaman ini.
           </p>
         </div>
         <Button

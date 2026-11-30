@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { orderService, type Order } from "@/services/order.service";
+import { ingredientService } from "@/services/ingredient.service";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import { useBranchContext } from "@/hooks/use-branch-context";
@@ -20,6 +22,10 @@ import {
   AlertCircle,
   RefreshCw,
   Plus,
+  UtensilsCrossed,
+  BarChart3,
+  Boxes,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,10 +46,10 @@ interface DashboardStats {
 }
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
-  PENDING: "Menunggu",
-  CONFIRMED: "Dikonfirmasi",
-  PROCESSING: "Sedang dibuat",
-  READY: "Siap diambil",
+  PENDING: "Pesanan Diterima",
+  CONFIRMED: "Pesanan Diproses",
+  PROCESSING: "Sedang Dimasak",
+  READY: "Siap Disajikan / Diambil",
   COMPLETED: "Selesai",
   CANCELLED: "Dibatalkan",
 };
@@ -53,6 +59,7 @@ export default function DashboardPage() {
   const { isLoading: branchCtxLoading } = useBranchContext();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
+  const [stockAlertCount, setStockAlertCount] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [statsError, setStatsError] = useState<NormalizedApiError | null>(null);
   const [ordersError, setOrdersError] = useState<NormalizedApiError | null>(null);
@@ -85,9 +92,25 @@ export default function DashboardPage() {
     }
   };
 
+  // "Bahan hampir habis" — counts ingredient stock rows that are already
+  // empty at the branches this account can see. The product data model has no
+  // minimum-stock field, so an empty shelf is the only reliable signal.
+  const loadStockAlert = async () => {
+    try {
+      const { items } = await ingredientService.getStock();
+      setStockAlertCount(
+        items.filter((row) => Number(row.stock) <= 0).length
+      );
+    } catch (error) {
+      if (isUnauthorized(error)) return;
+      console.error("Failed to load ingredient stock:", error);
+      setStockAlertCount(null);
+    }
+  };
+
   const loadDashboardData = async () => {
     setIsLoading(true);
-    await Promise.allSettled([loadStats(), loadRecentOrders()]);
+    await Promise.allSettled([loadStats(), loadRecentOrders(), loadStockAlert()]);
     setIsLoading(false);
   };
 
@@ -127,115 +150,175 @@ export default function DashboardPage() {
     );
   }
 
+  const revenue = Number(stats?.todayRevenue || 0);
+  const inProgress =
+    (stats?.pendingOrders || 0) + (stats?.processingOrders || 0);
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Ringkasan</h1>
-          <p className="text-gray-500">Pantau pesanan, penjualan, dan kegiatan restoran</p>
+          <h1 className="text-3xl font-bold">Ringkasan Hari Ini</h1>
+          <p className="text-gray-500">
+            Penjualan, pesanan, dan stok bahan toko Anda hari ini.
+          </p>
         </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <OrderScanner
-            onScan={(num) => router.push(`/admin/orders/${num}`)}
-            triggerLabel="Scan QR Pesanan"
-          />
-          <Button
-            variant="default"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => router.push("/admin/orders/new")}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Buat Pesanan
-          </Button>
-        </div>
+        <OrderScanner
+          onScan={(num) => router.push(`/admin/orders/${num}`)}
+          triggerLabel="Scan QR Pesanan"
+        />
       </div>
 
-      {/* Stats Grid */}
+      {/* Quick actions — the three things an owner does most often. */}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => router.push("/admin/orders/new")}>
+          <Plus className="mr-2 h-4 w-4" />
+          Buat Pesanan Kasir
+        </Button>
+        <Button variant="outline" onClick={() => router.push("/admin/menu")}>
+          <UtensilsCrossed className="mr-2 h-4 w-4" />
+          Tambah Menu Baru
+        </Button>
+        <Button variant="outline" onClick={() => router.push("/admin/reports")}>
+          <BarChart3 className="mr-2 h-4 w-4" />
+          Lihat Laporan
+        </Button>
+      </div>
+
       {statsError && (
         <DashboardErrorBanner error={statsError} onRetry={loadStats} />
       )}
 
+      {/* The four numbers an owner checks first. */}
       {!statsError && (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pesanan Hari Ini</CardTitle>
-            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.todayOrders || 0}</div>
-          </CardContent>
-        </Card>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Penjualan Hari Ini
+              </CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold tabular-nums">
+                Rp{revenue.toLocaleString("id-ID")}
+              </div>
+              <p className="mt-1 text-xs text-gray-500">
+                {stats?.completedOrders || 0} pesanan selesai
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Perlu Dikonfirmasi</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.pendingOrders || 0}</div>
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Jumlah Pesanan Hari Ini
+              </CardTitle>
+              <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold tabular-nums">
+                {stats?.todayOrders || 0}
+              </div>
+              <p className="mt-1 text-xs text-gray-500">
+                {stats?.paidOrders || 0} sudah dibayar
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Sedang Disiapkan</CardTitle>
-            <ChefHat className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.processingOrders || 0}</div>
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                Pesanan Sedang Diproses
+              </CardTitle>
+              <ChefHat className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold tabular-nums text-orange-600">
+                {inProgress}
+              </div>
+              <p className="mt-1 text-xs text-gray-500">
+                Menunggu konfirmasi atau sedang dimasak
+              </p>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Siap Diambil</CardTitle>
-            <Package className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{stats?.readyOrders || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Selesai Hari Ini</CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.completedOrders || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            {/* PHASE 8B (B4) — this card is the canonical GROSS sales
-                (`todayRevenue` = Σ order.grandTotal over `revenueWhere`); the
-                accounting net (after refunds) lives in the Sales Report. */}
-            <CardTitle className="text-sm font-medium">Penjualan Hari Ini</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              Rp{Number(stats?.todayRevenue || 0).toLocaleString("id-ID")}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Belum Dibayar</CardTitle>
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats?.pendingPayments || 0}</div>
-          </CardContent>
-        </Card>
-      </div>
+          <Link
+            href="/admin/stock/ingredients"
+            className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
+          >
+            <Card className="h-full transition-colors group-hover:border-gray-300">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  Bahan yang Hampir Habis
+                </CardTitle>
+                <Boxes className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold tabular-nums text-red-600">
+                  {stockAlertCount ?? "—"}
+                </div>
+                <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
+                  Stok sudah kosong — klik untuk melihat daftar bahan
+                  <ArrowRight className="h-3 w-3" />
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        </div>
       )}
 
-      {/* Analytics — role-aware (kasir tidak melihat COGS/pembelian) */}
+      {/* Secondary numbers — available without competing with the four above. */}
+      {!statsError && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs text-gray-500">Perlu Dikonfirmasi</p>
+                <p className="text-xl font-semibold tabular-nums">
+                  {stats?.pendingOrders || 0}
+                </p>
+              </div>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs text-gray-500">Siap Disajikan</p>
+                <p className="text-xl font-semibold tabular-nums">
+                  {stats?.readyOrders || 0}
+                </p>
+              </div>
+              <Package className="h-4 w-4 text-muted-foreground" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs text-gray-500">Selesai Hari Ini</p>
+                <p className="text-xl font-semibold tabular-nums">
+                  {stats?.completedOrders || 0}
+                </p>
+              </div>
+              <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-xs text-gray-500">Belum Dibayar</p>
+                <p className="text-xl font-semibold tabular-nums">
+                  {stats?.pendingPayments || 0}
+                </p>
+              </div>
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Analytics — role-aware (kasir tidak melihat modal bahan/pembelian) */}
       <DashboardAnalytics />
 
       {/* Recent Orders */}
@@ -256,7 +339,8 @@ export default function DashboardPage() {
               <p className="text-sm text-gray-600">{ordersError.message}</p>
               {!ordersError.retryable && (
                 <p className="text-xs text-gray-400">
-                  Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi admin.
+                  Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi
+                  pemilik usaha.
                 </p>
               )}
               {ordersError.retryable && (
@@ -327,7 +411,8 @@ function DashboardErrorBanner({
         </Button>
       ) : (
         <p className="text-xs text-gray-400">
-          Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi admin.
+          Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi pemilik
+          usaha.
         </p>
       )}
     </div>

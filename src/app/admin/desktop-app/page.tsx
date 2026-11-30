@@ -59,7 +59,7 @@ const FEATURES = [
     icon: Monitor,
     title: "Satu Aplikasi, Semua Toko",
     description:
-      "Ganti kode subdomain untuk berpindah outlet. Cocok untuk operasional multi-cabang.",
+      "Ganti kode toko untuk berpindah outlet. Cocok untuk operasional banyak cabang.",
   },
 ];
 

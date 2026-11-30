@@ -597,7 +597,7 @@ export default function SettingsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="profile-slug">URL Subdomain Toko</Label>
+              <Label htmlFor="profile-slug">Alamat Toko (Link Toko)</Label>
               <div className="flex gap-2">
                 <Input
                   id="profile-slug"
@@ -633,10 +633,10 @@ export default function SettingsPage() {
               <p className="text-[11px] text-gray-500">
                 {profile?.subdomainEnabled && profile.subdomainUrl ? (
                   <>
-                    Link alternatif: <code>/r/{profile.slug}</code>.{" "}
+                    Link cadangan: <code>/r/{profile.slug}</code>.{" "}
                   </>
                 ) : null}
-                Slug bersifat permanen agar QR meja dan link yang sudah
+                Alamat toko bersifat permanen agar QR meja dan link yang sudah
                 dibagikan tetap berlaku.
               </p>
             </div>

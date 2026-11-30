@@ -5,21 +5,21 @@ const FAQS = [
   {
     question: "Apakah bisa dipakai di HP atau tablet?",
     answer:
-      "Bisa. Dashboard admin, kasir POS, dan halaman pelanggan dibuat responsif untuk HP maupun tablet. Pelanggan juga tidak perlu install aplikasi — cukup pindai QR meja atau buka link toko dari browser.",
+      "Bisa. Halaman pemilik usaha, kasir, dan halaman pelanggan dibuat pas untuk HP maupun tablet. Pelanggan juga tidak perlu memasang aplikasi — cukup pindai QR meja atau buka link toko dari browser.",
   },
   {
     question: "Bagaimana cara kerja pembayaran QRIS?",
     answer:
-      "Setiap pesanan yang dibayar online membuat tagihan lewat gateway iPaymu, yang menampilkan QRIS dan Virtual Account. Setelah pelanggan membayar, status pembayaran diperbarui otomatis lewat webhook — kasir tidak perlu mencocokkan mutasi satu per satu. Untuk uji coba, pembayaran tunai/manual tetap tersedia.",
+      "Setiap pesanan yang dibayar online membuat tagihan QRIS atau Virtual Account. Setelah pelanggan membayar, status pembayaran diperbarui otomatis — kasir tidak perlu mencocokkan mutasi satu per satu. Pembayaran tunai/manual juga tetap tersedia.",
   },
   {
     question: "Bagaimana cara menambah cabang baru?",
-    answer: `Setiap paket sudah termasuk 1 cabang utama. Untuk cabang tambahan, beli Add-On Cabang di menu Paket & Billing (tersedia pada paket ${PLAN_CATALOG.BASIC.name}, ${PLAN_CATALOG.PRO.name}, dan ${PLAN_CATALOG.ENTERPRISE.name}), lalu buat cabangnya di Pengaturan → Cabang. Paket ${PLAN_CATALOG.STARTER.name} perlu di-upgrade terlebih dahulu.`,
+    answer: `Setiap paket sudah termasuk 1 cabang utama. Untuk cabang tambahan, beli tambahan cabang di menu Paket & Tagihan (tersedia pada paket ${PLAN_CATALOG.BASIC.name}, ${PLAN_CATALOG.PRO.name}, dan ${PLAN_CATALOG.ENTERPRISE.name}), lalu buat cabangnya di Pengaturan Toko → Cabang. Paket ${PLAN_CATALOG.STARTER.name} perlu ditingkatkan dulu.`,
   },
   {
     question: "Apakah data setiap kafe aman dan terpisah?",
     answer:
-      "Ya. Setiap merchant adalah tenant tersendiri dengan ID restoran dan subdomain sendiri. Seluruh data admin, pesanan, stok, dan laporan difilter berdasarkan restoran dari sesi login, sehingga satu kafe tidak bisa melihat atau mengubah data kafe lain.",
+      "Ya. Setiap toko punya halaman dan datanya sendiri. Menu, pesanan, stok, dan laporan hanya bisa dibuka oleh akun toko tersebut, jadi satu kafe tidak bisa melihat atau mengubah data kafe lain.",
   },
   {
     question: `Apa yang terjadi setelah ${STARTER_TRIAL_DAYS} hari Free Trial berakhir?`,
