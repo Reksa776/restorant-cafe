@@ -285,8 +285,10 @@ function loggedInDestination(
  *   5. ROLE/PORTAL ISOLATION: ADMIN sessions are pinned to the root owner
  *      portal, CASHIER/KITCHEN sessions to their store portal; staff can
  *      never render an ADMIN-only `/admin/*` page.
- *   6. Sync the `tenant_slug` cookie when it differs from the subdomain.
- *   7. Rewrite the storefront root `/` to `/menu` (URL stays clean).
+ *   6. Serve the PUBLIC storefront at `/` on a tenant host (internal rewrite
+ *      to `/menu`, so the URL stays `/`) BEFORE any session rule — the
+ *      catalogue is public, so no session may hijack it.
+ *   7. Sync the `tenant_slug` cookie when it differs from the subdomain.
  */
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -314,20 +316,33 @@ export default auth((req) => {
   const sessionSlug = claims?.user?.restaurantSlug?.trim().toLowerCase() || null;
   const role = claims?.user?.role ?? null;
 
+  // Session→host rules only apply to PORTAL pages (`/admin/*`, `/login`).
+  // Everything else on a store host is the customer-facing storefront
+  // (`/`, `/menu`, `/cart`, `/t/…`, `/order/…`) and must stay public: an
+  // owner previewing their own store gets the catalogue, and a staff session
+  // from another store is treated as an ordinary customer.
+  const isPortalRoute = isAdminRoute || isAuthPage;
+
   // An ADMIN session on a store host belongs to the OWNER portal. Send it to
   // the root dashboard instead of letting it touch the store's /admin pages.
   const isOwnerOnTenantHost = Boolean(
-    subdomainSlug && isLoggedIn && role === "ADMIN"
+    isPortalRoute && subdomainSlug && isLoggedIn && role === "ADMIN"
   );
 
   // A logged-in STAFF session belongs to exactly ONE tenant. When the browser
-  // is on a different store subdomain, the shared cookie is unusable there.
+  // is on a different store's PORTAL, the shared cookie is unusable there.
   const isCrossTenantSession = Boolean(
-    subdomainSlug &&
+    isPortalRoute &&
+      subdomainSlug &&
       isLoggedIn &&
       role !== "ADMIN" &&
       sessionSlug !== subdomainSlug
   );
+
+  // `/` on `<slug>.<ROOT_DOMAIN>` is the tenant's PUBLIC storefront. It is
+  // resolved before every session rule below, so a logged-in owner/staff
+  // session can never turn the storefront root into a dashboard redirect.
+  const isStorefrontRoot = Boolean(subdomainSlug) && pathname === "/";
 
   // Never trust an inbound x-tenant-slug (only this middleware may set it).
   const requestHeaders = new Headers(req.headers);
@@ -341,6 +356,20 @@ export default auth((req) => {
   if (isApiAuth || isPublicApi) {
     // Allow auth API and webhook routes.
     response = NextResponse.next({ request: { headers: requestHeaders } });
+  } else if (isStorefrontRoot) {
+    // Tenant subdomain root → that tenant's public catalogue.
+    //
+    // REWRITE (not redirect): the browser keeps the clean `/` URL while the
+    // `(customer)` layout renders `/menu` for the tenant in the host. Public
+    // by design — no login required, and no session-based redirect may run
+    // before this branch. An unknown/inactive slug resolves to the friendly
+    // "Toko / Kafe tidak ditemukan" page inside `/menu`.
+    const url = req.nextUrl.clone();
+    url.pathname = "/menu";
+    url.search = "";
+    response = NextResponse.rewrite(url, {
+      request: { headers: requestHeaders },
+    });
   } else if (isOwnerOnTenantHost) {
     // Owner on `<slug>.<ROOT_DOMAIN>` → root owner dashboard. If no root
     // domain is derivable, force a clean sign-out on the store host.
@@ -405,14 +434,6 @@ export default auth((req) => {
         clearSessionCookies(response, req);
       }
     }
-  } else if (subdomainSlug && pathname === "/") {
-    // Storefront root on a tenant subdomain → the tenant's menu.
-    const url = req.nextUrl.clone();
-    url.pathname = "/menu";
-    url.search = "";
-    response = NextResponse.rewrite(url, {
-      request: { headers: requestHeaders },
-    });
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } });
   }

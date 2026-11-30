@@ -157,6 +157,14 @@ export function normalizeRootDomain(raw: string | null | undefined): string | nu
 }
 
 /**
+ * Host of `NEXT_PUBLIC_APP_URL` (protocol/path stripped). Only a fallback root
+ * for `resolveRootDomain` when `NEXT_PUBLIC_ROOT_DOMAIN` is empty.
+ */
+function publicAppRoot(): string | null {
+  return normalizeRootDomain(process.env.NEXT_PUBLIC_APP_URL);
+}
+
+/**
  * Root domain of the current deployment.
  *
  * Explicit `NEXT_PUBLIC_ROOT_DOMAIN` always wins. Otherwise it is inferred
@@ -177,6 +185,23 @@ export function resolveRootDomain(
   if (!value) return null;
   const { hostname, port } = splitHost(value);
   if (!hostname || isIpHost(hostname)) return null;
+
+  // No explicit root configured (the docker-compose default leaves
+  // NEXT_PUBLIC_ROOT_DOMAIN empty): the app's own public origin is the next
+  // best source of truth, because production already sets it for payment
+  // webhooks and QR links. It is only used when the request host actually
+  // belongs to that origin, so an unrelated APP_URL can never swallow another
+  // deployment's subdomains — everything else still uses host inference.
+  const appRoot = publicAppRoot();
+  if (appRoot) {
+    const appHostname = splitHost(appRoot).hostname;
+    if (
+      appHostname &&
+      (hostname === appHostname || hostname.endsWith(`.${appHostname}`))
+    ) {
+      return appRoot;
+    }
+  }
 
   const guessed = guessRootHostname(hostname);
   if (!guessed) return null;
