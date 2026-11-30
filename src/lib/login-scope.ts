@@ -4,12 +4,14 @@
 // ONE place decides whether a set of credentials may sign in on the host the
 // request arrived on:
 //
-//   tenant.<root>  → the host names a tenant. The tenant must exist and be
-//                    active, and the user MUST belong to it. Applies to every
-//                    role (ADMIN / CASHIER / KITCHEN).
-//   <root>         → the owner portal. Only ADMIN may sign in; the response
-//                    carries the store subdomain to continue to. Staff are
-//                    told to use their own store link.
+//   tenant.<root>  → the STORE OPERATIONS portal. The tenant must exist and be
+//                    active, the account must be CASHIER or KITCHEN, and it
+//                    must belong to that tenant. Owners (ADMIN) are rejected
+//                    here and told to use the main portal.
+//   <root>         → the OWNER portal. Only ADMIN may sign in, and the owner
+//                    STAYS on the root host (`/admin/dashboard`); an owner is
+//                    never redirected to a store subdomain. Staff are rejected
+//                    and told to use their store subdomain.
 //   unscoped       → localhost / raw IP / no derivable root domain (single
 //                    host or path fallback). No subdomain isolation is
 //                    possible, so the legacy behaviour is kept (any role).
@@ -22,24 +24,56 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import {
-  buildTenantPublicUrl,
   extractSubdomainSlug,
   normalizeRootDomain,
   resolveRootDomain,
 } from "./tenant-url";
+
+/**
+ * Post-login landing pages. These are the routes that actually exist in this
+ * repo: the cashier POS is `/admin/orders/new` and the kitchen display (KDS)
+ * is `/admin/kitchen`. Keep in sync with `src/middleware.ts`.
+ */
+export const OWNER_HOME_PATH = "/admin/dashboard";
+export const CASHIER_HOME_PATH = "/admin/orders/new";
+export const KITCHEN_HOME_PATH = "/admin/kitchen";
+
+/** Operational home of a staff role (CASHIER → POS, KITCHEN → KDS). */
+export function operationalHomePath(role: string | null | undefined): string {
+  return role === "KITCHEN" ? KITCHEN_HOME_PATH : CASHIER_HOME_PATH;
+}
+
+/** Portal home after sign-in: owner dashboard, or the staff operational page. */
+export function portalHomePath(role: string | null | undefined): string {
+  return role === "ADMIN" ? OWNER_HOME_PATH : operationalHomePath(role);
+}
+
+/** True for the store-operational roles (the only roles a store portal serves). */
+export function isStaffRole(role: string | null | undefined): boolean {
+  return role === "CASHIER" || role === "KITCHEN";
+}
 
 /** Messages surfaced verbatim by the login API / login page. */
 export const LOGIN_MESSAGES = {
   tenantNotFound:
     "Toko tidak ditemukan. Periksa kembali alamat subdomain toko Anda.",
   tenantInactive: "Toko ini sedang tidak aktif. Hubungi pemilik bisnis.",
-  wrongTenant:
-    "Akun Anda tidak terdaftar di toko ini. Silakan login melalui subdomain toko Anda sendiri.",
+  wrongTenant: "Akun Anda tidak terdaftar di toko ini.",
   staffOnRoot:
-    "Akun Kasir & Dapur wajib login melalui link subdomain toko masing-masing.",
+    "Akun Kasir & Dapur wajib login melalui subdomain toko masing-masing.",
   invalidCredentials: "Email atau password salah.",
   missingFields: "Email dan password wajib diisi.",
 } as const;
+
+/**
+ * Rejection shown when an owner tries to sign in on a store subdomain. The
+ * main portal address is spelled out so the owner can act on it directly.
+ */
+export function ownerOnTenantMessage(rootDomain: string | null): string {
+  const root = normalizeRootDomain(rootDomain);
+  const portal = root ? `${root}/login` : "Portal Utama";
+  return `Akun Owner wajib login melalui Portal Utama (${portal}). Halaman ini khusus untuk Kasir & Dapur.`;
+}
 
 export type LoginScopeKind = "tenant" | "root" | "unscoped";
 
@@ -113,15 +147,6 @@ export function resolveLoginScope(headers: Headers): LoginScope {
   return { kind: "unscoped", host, rootDomain, tenantSlug: null };
 }
 
-/**
- * Absolute `/admin` URL of a tenant, built from the SAME request headers so
- * localhost keeps `http` and a proxied deployment keeps `https`.
- */
-export function tenantAdminUrl(slug: string, headers: Headers): string {
-  const base = buildTenantPublicUrl(slug, headers).replace(/\/+$/, "");
-  return `${base}/admin`;
-}
-
 export interface ScopedLoginUser {
   id: string;
   name: string;
@@ -140,7 +165,11 @@ interface AuthenticateInput {
   email: string;
   password: string;
   scope: LoginScope;
-  /** Request headers used to build the cross-subdomain redirect URL. */
+  /**
+   * Request headers of the original call (kept for callers that need to build
+   * host-relative URLs). Owner sign-in deliberately stays on the root host,
+   * so no cross-subdomain redirect is derived from them anymore.
+   */
   headers: Headers;
 }
 
@@ -148,12 +177,21 @@ interface AuthenticateInput {
  * Validate credentials AGAINST THE HOST. Password verification happens
  * before tenant/role rules so an attacker cannot enumerate accounts by
  * probing the tenant error messages.
+ *
+ * Portal matrix (the actual isolation boundary):
+ *
+ *   root host   ADMIN          → ok, redirect `/admin/dashboard` (same host)
+ *   root host   CASHIER/KITCHEN→ 403 "wajib login melalui subdomain toko"
+ *   store host  CASHIER/KITCHEN→ ok if restaurantId === tenant.id,
+ *                                 redirect `/admin/orders/new` or `/admin/kitchen`
+ *   store host  ADMIN          → 403 "wajib login melalui Portal Utama"
+ *   store host  other tenant   → 403 "tidak terdaftar di toko ini"
+ *   unscoped    any role       → ok, role home (single-host dev)
  */
 export async function authenticateLogin({
   email,
   password,
   scope,
-  headers,
 }: AuthenticateInput): Promise<LoginOutcome> {
   const normalizedEmail = email.trim();
   if (!normalizedEmail || !password) {
@@ -231,8 +269,18 @@ export async function authenticateLogin({
     restaurantSlug: user.restaurant.slug,
   };
 
-  // 3. Host ↔ tenant isolation (the actual boundary).
+  // 3. STORE SUBDOMAIN → staff operations only (CASHIER / KITCHEN of THIS
+  //    tenant). An owner is rejected first, regardless of which tenant they
+  //    belong to, so the message always points at the correct portal.
   if (tenant) {
+    if (!isStaffRole(user.role)) {
+      return {
+        ok: false,
+        status: 403,
+        code: "OWNER_ON_TENANT_DOMAIN",
+        message: ownerOnTenantMessage(scope.rootDomain),
+      };
+    }
     if (user.restaurantId !== tenant.id) {
       return {
         ok: false,
@@ -241,10 +289,15 @@ export async function authenticateLogin({
         message: LOGIN_MESSAGES.wrongTenant,
       };
     }
-    return { ok: true, user: scopedUser, redirectUrl: "/admin/dashboard" };
+    return {
+      ok: true,
+      user: scopedUser,
+      redirectUrl: operationalHomePath(user.role),
+    };
   }
 
-  // 4. Root domain = owner portal only.
+  // 4. ROOT DOMAIN → owner portal only. The owner STAYS on the root host:
+  //    the management dashboard lives at `<ROOT_DOMAIN>/admin/dashboard`.
   if (scope.kind === "root") {
     if (user.role !== "ADMIN") {
       return {
@@ -265,7 +318,7 @@ export async function authenticateLogin({
     return {
       ok: true,
       user: scopedUser,
-      redirectUrl: `${tenantAdminUrl(user.restaurant.slug, headers)}/dashboard`,
+      redirectUrl: OWNER_HOME_PATH,
     };
   }
 
@@ -278,5 +331,9 @@ export async function authenticateLogin({
       message: LOGIN_MESSAGES.tenantInactive,
     };
   }
-  return { ok: true, user: scopedUser, redirectUrl: "/admin/dashboard" };
+  return {
+    ok: true,
+    user: scopedUser,
+    redirectUrl: portalHomePath(user.role),
+  };
 }

@@ -30,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { APP_NAME } from "@/components/landing/landing-data";
+import { APP_NAME, ROOT_DOMAIN } from "@/components/landing/landing-data";
 
 // ============================================================
 // /login — TWO hosts, TWO experiences.
@@ -39,8 +39,10 @@ import { APP_NAME } from "@/components/landing/landing-data";
 //                      SaaS branding, /register link, staff are told to use
 //                      their store subdomain).
 //   Tenant subdomain → STORE PORTAL (light emerald/warm storefront, prominent
-//                      store identity, 3 staff-role cards, live clock, no SaaS
-//                      marketing and no self-service registration).
+//                      store identity, 2 staff-role cards — Kasir POS and
+//                      Layar Dapur/KDS — live clock, no SaaS marketing and no
+//                      self-service registration). It is deliberately NOT an
+//                      "Admin Toko" login: owners use the main portal.
 //
 // The host is resolved server-side by GET /api/public/tenant-by-host, because
 // the browser cannot reliably know whether it is on the root domain or a
@@ -488,12 +490,29 @@ function OwnerPortal({
               Anda.
             </p>
 
-            <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <p className="text-xs leading-relaxed text-amber-900">
-                Kasir &amp; Staf Dapur silakan masuk melalui alamat subdomain
-                toko masing-masing.
-              </p>
+            <div className="mt-5 space-y-3">
+              <div className="flex items-start gap-2.5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                <p className="text-xs leading-relaxed text-indigo-900">
+                  Portal ini{" "}
+                  <span className="font-semibold">
+                    khusus Pemilik Bisnis (Owner)
+                  </span>
+                  . Akun Kasir &amp; Dapur tidak dapat login di sini.
+                </p>
+              </div>
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
+                <Store className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div className="text-xs leading-relaxed text-amber-900">
+                  <p className="font-semibold">Bagikan portal staf ke tim Anda</p>
+                  <p className="mt-1">
+                    Kasir &amp; Dapur masuk lewat subdomain toko masing-masing:
+                  </p>
+                  <p className="mt-1 break-all font-mono text-[11px] text-amber-800">
+                    https://&lt;slug&gt;.{ROOT_DOMAIN}/login
+                  </p>
+                </div>
+              </div>
             </div>
 
             <div className="mt-6">
@@ -545,11 +564,6 @@ const STORE_ROLES = [
     icon: ChefHat,
     title: "Layar Dapur / KDS",
     description: "Pantau dan proses antrean pesanan dapur.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Admin Toko",
-    description: "Kelola menu, staf, stok, dan laporan cabang.",
   },
 ] as const;
 
@@ -654,7 +668,7 @@ function StorePortal({
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-emerald-800">
             <Store className="h-3.5 w-3.5" />
-            Portal Login Kasir, Dapur &amp; Admin Toko
+            Portal Login Kasir &amp; Dapur
           </span>
         </header>
 
@@ -703,7 +717,7 @@ function StorePortal({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {STORE_ROLES.map(({ icon: Icon, title, description }) => (
                 <div
                   key={title}
@@ -725,11 +739,11 @@ function StorePortal({
             <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-100 bg-white/70 p-3.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <p className="text-xs leading-relaxed text-slate-600">
-                Halaman ini khusus staf internal{" "}
+                Halaman ini khusus Kasir &amp; Layar Dapur (KDS){" "}
                 <span className="font-semibold text-slate-800">
                   {tenant.name}
                 </span>
-                . Akun toko lain tidak dapat digunakan di sini.
+                . Akun owner dan akun toko lain tidak dapat digunakan di sini.
               </p>
             </div>
           </section>
@@ -742,10 +756,10 @@ function StorePortal({
             </span>
 
             <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
-              Masuk ke Dashboard Toko
+              Masuk sebagai Kasir / Dapur
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-              Gunakan akun kasir, dapur, atau admin yang diberikan oleh pemilik{" "}
+              Gunakan akun kasir atau akun dapur yang diberikan oleh pemilik{" "}
               {tenant.name}.
             </p>
 
@@ -757,16 +771,33 @@ function StorePortal({
               />
             </div>
 
+            <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
+              <p className="text-xs font-semibold text-amber-900">
+                Pemilik bisnis (Owner)?
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
+                Portal ini khusus Kasir &amp; Dapur. Owner masuk melalui Portal
+                Utama di domain utama, bukan di subdomain toko.
+              </p>
+              <a
+                href={`${rootPortalUrl()}/login`}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 hover:underline"
+              >
+                Buka Portal Owner
+                <ArrowRight className="h-3 w-3" />
+              </a>
+            </div>
+
             <p className="mt-5 text-[11px] leading-relaxed text-slate-400">
-              Lupa password? Hubungi admin atau pemilik toko Anda — reset akun
-              dilakukan dari dalam dashboard toko.
+              Lupa password? Hubungi pemilik toko Anda — reset akun dilakukan
+              dari Portal Owner.
             </p>
           </section>
         </div>
 
         <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-emerald-100 pt-5 text-[11px] text-slate-400 sm:flex-row">
           <span>
-            {tenant.name} · Portal operasional kasir, dapur &amp; admin toko
+            {tenant.name} · Portal operasional kasir &amp; layar dapur (KDS)
           </span>
           <span className="font-mono">
             {process.env.NEXT_PUBLIC_ROOT_DOMAIN

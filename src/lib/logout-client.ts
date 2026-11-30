@@ -28,8 +28,10 @@ import { signOut } from "next-auth/react";
  *      is only honoured when the ROOT host writes it. Without this step the
  *      browser stays signed in on `ROOT_DOMAIN` and "Masuk" on the landing
  *      page bounces straight back to `/admin/dashboard`.
- *   6. `window.location.replace("/login?signedOut=1")` — a hard navigation
- *      that ALSO evicts the dashboard entry from the history stack, so the
+ *   6. `window.location.replace(origin + "/login?signedOut=1")` — a hard
+ *      navigation on the SAME origin the user is already on (the root host
+ *      returns to the owner portal, a store subdomain returns to its staff
+ *      portal) that ALSO evicts the dashboard entry from the history stack, so the
  *      back button cannot restore a cached `/admin/*` document. A full page
  *      load rebuilds React state, the Next.js router cache and `req.auth` from
  *      scratch; the `signedOut` marker tells the middleware not to bounce a
@@ -199,5 +201,9 @@ export async function performLogout(): Promise<void> {
   clearDocumentCookies();
 
   // `replace`, not `assign`: the signed-in dashboard must not stay in history.
-  window.location.replace("/login?signedOut=1");
+  // Absolute origin on purpose — logout must NEVER hop between the owner
+  // portal and a store portal:
+  //   root host       → https://<ROOT_DOMAIN>/login?signedOut=1
+  //   store subdomain → https://<slug>.<ROOT_DOMAIN>/login?signedOut=1
+  window.location.replace(`${origin}/login?signedOut=1`);
 }

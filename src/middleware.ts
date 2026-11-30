@@ -10,8 +10,8 @@ import {
 import {
   buildTenantPublicUrl,
   extractSubdomainSlug,
-  isPathTenantUrl,
   normalizeRootDomain,
+  resolveRootDomain,
 } from "@/lib/tenant-url";
 
 const { auth } = NextAuth(authConfig);
@@ -21,10 +21,62 @@ const TENANT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 /** Session claims read from the JWT (see `auth.config.ts`). */
 interface SessionClaims {
-  user?: { restaurantSlug?: string | null };
+  user?: { role?: string | null; restaurantSlug?: string | null };
 }
 
 const CLEARED_EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT";
+
+/**
+ * Post-login landing pages — the routes that actually exist in this repo.
+ * Keep in sync with `src/lib/login-scope.ts` (this file runs on the Edge
+ * runtime and must not import the Prisma/bcrypt login module).
+ */
+const OWNER_HOME_PATH = "/admin/dashboard";
+const CASHIER_HOME_PATH = "/admin/orders/new";
+const KITCHEN_HOME_PATH = "/admin/kitchen";
+
+function homeForRole(role: string | null | undefined): string {
+  if (role === "ADMIN") return OWNER_HOME_PATH;
+  if (role === "KITCHEN") return KITCHEN_HOME_PATH;
+  return CASHIER_HOME_PATH;
+}
+
+/**
+ * `/admin/*` pages that belong to the business OWNER only. A CASHIER or
+ * KITCHEN session is bounced back to its operational page before the page
+ * shell is even rendered. Operational routes (`/admin/dashboard`,
+ * `/admin/orders*`, `/admin/kitchen`, `/admin/tables`, `/admin/shifts`,
+ * `/admin/payments`, `/admin/cashier/*`, `/admin/refunds`, `/admin/reports`,
+ * `/admin/stock/*`, `/admin/inventory`, `/admin/reservations`) stay open to
+ * staff — they are what the staff portal is for.
+ */
+const ADMIN_ONLY_PATHS: readonly string[] = [
+  "/admin/billing",
+  "/admin/customers",
+  "/admin/menu",
+  "/admin/menu-engineering",
+  "/admin/costing",
+  "/admin/ingredients",
+  "/admin/purchasing",
+  "/admin/accounting",
+  "/admin/payouts",
+  "/admin/reports/purchases",
+  "/admin/reports/multi-outlet",
+  "/admin/profitability",
+  "/admin/marketing",
+  "/admin/settings",
+  "/admin/desktop-app",
+  "/admin/users",
+  "/admin/audit-logs",
+  "/admin/whatsapp",
+];
+
+function isAdminOnlyPath(pathname: string): boolean {
+  if (pathname === "/admin") return true;
+  return ADMIN_ONLY_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+}
 
 /**
  * Every Auth.js / NextAuth session cookie BASE name this deployment may have
@@ -56,6 +108,68 @@ function requestIsSecure(req: NextRequest): boolean {
   if (forwarded === "https") return true;
   if (forwarded === "http") return false;
   return req.nextUrl.protocol === "https:";
+}
+
+/** Request host (`x-forwarded-host` wins behind a proxy). */
+function requestHost(req: NextRequest): string | null {
+  return req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? null;
+}
+
+/**
+ * Origin of the platform ROOT domain (`https://<ROOT_DOMAIN>`), built from the
+ * same request headers so localhost keeps `http` and a proxied deployment
+ * keeps `https`. Null when no root domain is derivable (raw IP / path mode).
+ */
+function rootOrigin(req: NextRequest): string | null {
+  const rootDomain = resolveRootDomain(
+    requestHost(req),
+    process.env.NEXT_PUBLIC_ROOT_DOMAIN
+  );
+  const root = normalizeRootDomain(rootDomain);
+  if (!root) return null;
+  const forwarded = req.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const protocol =
+    forwarded === "http" || forwarded === "https"
+      ? forwarded
+      : req.nextUrl.protocol === "http:"
+        ? "http"
+        : "https";
+  return `${protocol}://${root}`;
+}
+
+/** Absolute URL of the Owner dashboard on the root domain. */
+function ownerPortalDestination(req: NextRequest): URL | null {
+  const origin = rootOrigin(req);
+  if (!origin) return null;
+  return new URL(`${origin}${OWNER_HOME_PATH}`);
+}
+
+/**
+ * Absolute URL of a staff session's own store, at its operational home
+ * (`/admin/orders/new` for CASHIER, `/admin/kitchen` for KITCHEN). Falls back
+ * to the `/r/<slug>` path URL when no root domain is available.
+ */
+function staffStoreDestination(
+  req: NextRequest,
+  slug: string,
+  role: string | null | undefined
+): URL {
+  const base = buildTenantPublicUrl(slug, req.headers);
+  const home = homeForRole(role);
+  if (base.startsWith("/")) return new URL(`${base}${home}`, req.url);
+  return new URL(`${base.replace(/\/+$/, "")}${home}`);
+}
+
+/** `/login?signedOut=1` on the CURRENT host — the portal of that host. */
+function signedOutLanding(req: NextRequest): URL {
+  const url = new URL("/login", req.url);
+  url.search = "";
+  url.searchParams.set("signedOut", "1");
+  return url;
 }
 
 /**
@@ -124,31 +238,35 @@ function clearSessionCookies(response: NextResponse, req: NextRequest) {
 }
 
 /**
- * Where an authenticated user continues when they open `/login` again.
+ * Where an already authenticated user continues when they open `/login`.
  *
- * An owner session (or any tenant session) seen on the ROOT domain is sent to
- * its own store subdomain — the root is the owner portal, not an admin
- * surface. A tenant session already on its own subdomain goes to /admin.
+ *   ADMIN      → `<ROOT_DOMAIN>/admin/dashboard`, always. An owner session
+ *                seen on a store host is sent back to the owner portal.
+ *   CASHIER /
+ *   KITCHEN    → their operational page on THIS store host. A staff session
+ *                seen on the root host is sent back to their own store.
+ *   no host    → a clean `/login?signedOut=1` (cannot establish a safe host).
  */
-function loggedInDestination(req: NextRequest & { auth?: unknown }): URL {
-  const host =
-    req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? null;
+function loggedInDestination(
+  req: NextRequest & { auth?: unknown },
+  role: string | null,
+  sessionSlug: string | null
+): URL {
   const currentSlug = extractSubdomainSlug(
-    host,
+    requestHost(req),
     process.env.NEXT_PUBLIC_ROOT_DOMAIN
   );
-  const sessionSlug =
-    (req.auth as SessionClaims | null | undefined)?.user?.restaurantSlug
-      ?.trim()
-      .toLowerCase() || null;
 
-  if (sessionSlug && !currentSlug) {
-    const base = buildTenantPublicUrl(sessionSlug, req.headers);
-    if (!isPathTenantUrl(base, sessionSlug)) {
-      return new URL(`${base.replace(/\/+$/, "")}/admin/dashboard`);
+  if (role === "ADMIN") {
+    if (currentSlug) {
+      return ownerPortalDestination(req) ?? signedOutLanding(req);
     }
+    return new URL(OWNER_HOME_PATH, req.url);
   }
-  return new URL("/admin/dashboard", req.url);
+
+  if (currentSlug) return new URL(homeForRole(role), req.url);
+  if (sessionSlug) return staffStoreDestination(req, sessionSlug, role);
+  return signedOutLanding(req);
 }
 
 /**
@@ -164,8 +282,11 @@ function loggedInDestination(req: NextRequest & { auth?: unknown }): URL {
  *   4. STRICT SESSION ISOLATION: a session whose `restaurantSlug` claim does
  *      not match the subdomain is rejected (cookie cleared → /login), so a
  *      cookie shared with the root domain can never mix tenants.
- *   5. Sync the `tenant_slug` cookie when it differs from the subdomain.
- *   6. Rewrite the storefront root `/` to `/menu` (URL stays clean).
+ *   5. ROLE/PORTAL ISOLATION: ADMIN sessions are pinned to the root owner
+ *      portal, CASHIER/KITCHEN sessions to their store portal; staff can
+ *      never render an ADMIN-only `/admin/*` page.
+ *   6. Sync the `tenant_slug` cookie when it differs from the subdomain.
+ *   7. Rewrite the storefront root `/` to `/menu` (URL stays clean).
  */
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -185,21 +306,27 @@ export default auth((req) => {
     (req.nextUrl.searchParams.get("signedOut") === "1" ||
       req.nextUrl.searchParams.get("switch") === "1");
 
-  const host =
-    req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? null;
+  const claims = req.auth as unknown as SessionClaims | null;
   const subdomainSlug = extractSubdomainSlug(
-    host,
+    requestHost(req),
     process.env.NEXT_PUBLIC_ROOT_DOMAIN
   );
-  const sessionSlug =
-    (req.auth as unknown as SessionClaims | null)?.user?.restaurantSlug
-      ?.trim()
-      .toLowerCase() || null;
+  const sessionSlug = claims?.user?.restaurantSlug?.trim().toLowerCase() || null;
+  const role = claims?.user?.role ?? null;
 
-  // A logged-in session belongs to exactly ONE tenant. When the browser is on
-  // a different store subdomain, the shared cookie is unusable there.
+  // An ADMIN session on a store host belongs to the OWNER portal. Send it to
+  // the root dashboard instead of letting it touch the store's /admin pages.
+  const isOwnerOnTenantHost = Boolean(
+    subdomainSlug && isLoggedIn && role === "ADMIN"
+  );
+
+  // A logged-in STAFF session belongs to exactly ONE tenant. When the browser
+  // is on a different store subdomain, the shared cookie is unusable there.
   const isCrossTenantSession = Boolean(
-    subdomainSlug && isLoggedIn && sessionSlug !== subdomainSlug
+    subdomainSlug &&
+      isLoggedIn &&
+      role !== "ADMIN" &&
+      sessionSlug !== subdomainSlug
   );
 
   // Never trust an inbound x-tenant-slug (only this middleware may set it).
@@ -214,6 +341,12 @@ export default auth((req) => {
   if (isApiAuth || isPublicApi) {
     // Allow auth API and webhook routes.
     response = NextResponse.next({ request: { headers: requestHeaders } });
+  } else if (isOwnerOnTenantHost) {
+    // Owner on `<slug>.<ROOT_DOMAIN>` → root owner dashboard. If no root
+    // domain is derivable, force a clean sign-out on the store host.
+    const destination = ownerPortalDestination(req) ?? signedOutLanding(req);
+    response = NextResponse.redirect(destination);
+    if (destination.pathname === "/login") clearSessionCookies(response, req);
   } else if (isCrossTenantSession) {
     // Force a clean re-login on THIS host: clear the foreign session cookie.
     const url = new URL("/login", req.url);
@@ -235,11 +368,43 @@ export default auth((req) => {
     response = NextResponse.next({ request: { headers: requestHeaders } });
     clearSessionCookies(response, req);
   } else if (isAuthPage && isLoggedIn) {
-    // Already signed in (and on the right host) → straight to the dashboard.
-    response = NextResponse.redirect(loggedInDestination(req));
+    // Already signed in → the portal THIS ROLE belongs to.
+    const destination = loggedInDestination(req, role, sessionSlug);
+    response = NextResponse.redirect(destination);
+    if (
+      destination.pathname === "/login" &&
+      destination.searchParams.get("signedOut") === "1"
+    ) {
+      clearSessionCookies(response, req);
+    }
   } else if (isAdminRoute && !isLoggedIn) {
     // If trying to access admin without login.
     response = NextResponse.redirect(new URL("/login", req.url));
+  } else if (isAdminRoute && isLoggedIn) {
+    if (subdomainSlug) {
+      // On a store host the only possible session here is staff (owners were
+      // redirected above). Management pages are owner-only.
+      if (isAdminOnlyPath(pathname)) {
+        response = NextResponse.redirect(new URL(homeForRole(role), req.url));
+      } else {
+        response = NextResponse.next({ request: { headers: requestHeaders } });
+      }
+    } else if (role === "ADMIN") {
+      // Owner on the root domain → manage the business in place. Owners are
+      // NEVER redirected to a store subdomain.
+      response = NextResponse.next({ request: { headers: requestHeaders } });
+    } else {
+      // Root host: only the OWNER may see /admin/*. A staff session is sent
+      // back to its own store portal (or signed out cleanly if the store is
+      // unknown), so the owner portal can never be used by staff.
+      const destination = sessionSlug
+        ? staffStoreDestination(req, sessionSlug, role)
+        : signedOutLanding(req);
+      response = NextResponse.redirect(destination);
+      if (destination.pathname === "/login") {
+        clearSessionCookies(response, req);
+      }
+    }
   } else if (subdomainSlug && pathname === "/") {
     // Storefront root on a tenant subdomain → the tenant's menu.
     const url = req.nextUrl.clone();

@@ -17,8 +17,14 @@ import {
  *   200 { success: true, data: { role, restaurantSlug, redirectUrl, scope } }
  *   400 missing email/password
  *   401 wrong credentials
- *   403 wrong tenant / inactive tenant / staff on the root domain
+ *   403 wrong tenant / inactive tenant / staff on the root domain /
+ *       owner on a store subdomain
  *   404 unknown store subdomain
+ *
+ * Portal matrix enforced by `authenticateLogin`:
+ *   root host  → ADMIN only, redirect `/admin/dashboard` (stays on root)
+ *   store host → CASHIER/KITCHEN of that tenant only,
+ *                redirect `/admin/orders/new` (POS) or `/admin/kitchen` (KDS)
  *
  * The Auth.js callback (`authorize()` in `@/lib/auth`) runs the SAME policy,
  * so posting to /api/auth/callback/credentials directly cannot bypass these
