@@ -47,7 +47,8 @@
     "20261202000000_add_user_session_version",
     "20261203000000_add_super_admin",
     "20261204000000_add_saas_management",
-    "20261205000000_add_tenant_marketing_profile"
+    "20261205000000_add_tenant_marketing_profile",
+    "20261206000000_add_supplier_ingredient"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -84,6 +85,7 @@
     "20261202000000_add_user_session_version": "726a462fa53ab9ad21f04a124c6bcf31d951ef82f2669788fc1ab9c72f26e02b",
     "20261203000000_add_super_admin": "5aba5b909d6588ac8003d97caf4de89643c9ea8fd27297ae9e3d4a2b3d90d304",
     "20261204000000_add_saas_management": "dc877b71584e037d024212426550afc35a87eff48c7dbc580c8ec83b0a49ca53",
-    "20261205000000_add_tenant_marketing_profile": "8559cd325ac770cd553351b125a96689d7759d7c4f099e210dd3e89b3e1c75e6"
+    "20261205000000_add_tenant_marketing_profile": "8559cd325ac770cd553351b125a96689d7759d7c4f099e210dd3e89b3e1c75e6",
+    "20261206000000_add_supplier_ingredient": "bef48d68ce4d64c0e2b2727f1814f525e982adbe85c22b02bdba03b730f2aa26"
   }
 }

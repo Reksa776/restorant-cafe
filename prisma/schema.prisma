@@ -1609,8 +1609,9 @@ model Supplier {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
-  purchases  Purchase[]
+  restaurant  Restaurant           @relation(fields: [restaurantId], references: [id])
+  purchases   Purchase[]
+  ingredients SupplierIngredient[]
 
   // Idempotency within a tenant: two different restaurants may each have a
   // supplier named the same; within ONE restaurant the name is unique.
@@ -1618,6 +1619,28 @@ model Supplier {
   @@index([restaurantId])
   @@index([restaurantId, isActive])
   @@map("supplier")
+}
+
+// Pemasok ↔ Bahan Baku (many-to-many).
+//
+// Bahan baku adalah master tersendiri yang dibuat manual oleh pemilik di
+// halaman Stok & Bahan Baku; tabel ini HANYA menautkan pemasok ke bahan baku
+// yang memang disuplainya. Pembelian memakai tautan ini untuk menyaring
+// pilihan bahan baku sesuai pemasok yang dipilih. Tidak ada pembuatan master
+// bahan baku otomatis dari sini.
+model SupplierIngredient {
+  id           String   @id @default(cuid())
+  supplierId   String
+  ingredientId String
+  createdAt    DateTime @default(now())
+
+  supplier   Supplier   @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([supplierId, ingredientId])
+  @@index([supplierId])
+  @@index([ingredientId])
+  @@map("supplieringredient")
 }
 
 // A goods-delivery/order transaction: which branch received items from which
@@ -1748,6 +1771,7 @@ model Ingredient {
   branchIngredients        BranchIngredient[]
   ingredientStockMovements IngredientStockMovement[]
   purchaseIngredients      PurchaseIngredient[]
+  suppliers                SupplierIngredient[]
   recipeItems              RecipeItem[]
   addonIngredients         AddonIngredient[]
   optionIngredients        OptionIngredient[]

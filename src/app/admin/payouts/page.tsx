@@ -6,10 +6,10 @@ import {
   Building2,
   CheckCircle2,
   Copy,
-  History,
-  Info,
+  CreditCard,
   Landmark,
   Loader2,
+  Pencil,
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
@@ -22,6 +22,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   walletService,
   type WalletLedgerEntry,
   type WalletOverview,
@@ -31,12 +39,13 @@ import {
 import { cn } from "@/lib/utils";
 
 // ============================================================
-// /admin/payouts — merchant wallet, owner KYC, bank account and withdrawals.
+// REKENING & PENCAIRAN DANA — bahasa pemilik usaha, bukan bahasa bank.
 //
-// Payouts are locked until the owner completes Data Diri Pemilik (KTP/WA/
-// Alamat) AND the destination bank account. The server is the source of truth
-// (`wallet.profileComplete`) and re-validates on every withdrawal; this page
-// only mirrors that state in the UI.
+// Tidak ada istilah teknis (Disbursement / Settlement Batch / Webhook /
+// Payload / Gateway Reference). Pemilik hanya melihat:
+//   - Saldo yang bisa dicairkan
+//   - Rekening tujuan (seperti kartu ATM)
+//   - Riwayat pencairan: nominal, biaya admin, dana diterima bersih, status
 // ============================================================
 
 const BANKS = [
@@ -53,36 +62,37 @@ const BANKS = [
 
 const STATUS_META: Record<
   WithdrawalStatus,
-  { label: string; className: string }
+  { label: string; className: string; dot: string }
 > = {
   PENDING: {
-    label: "Menunggu",
-    className: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
+    label: "Menunggu Diproses",
+    className: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
+    dot: "bg-amber-500",
   },
   PROCESSING: {
-    label: "Diproses",
-    className: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
+    label: "Sedang Diproses Bank",
+    className: "bg-sky-50 text-sky-800 ring-1 ring-sky-200",
+    dot: "bg-sky-500",
   },
   COMPLETED: {
-    label: "Selesai",
-    className: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+    label: "Sudah Masuk Rekening",
+    className: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200",
+    dot: "bg-emerald-500",
   },
   REJECTED: {
-    label: "Ditolak",
-    className: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
+    label: "Gagal — Periksa Rekening",
+    className: "bg-rose-50 text-rose-800 ring-1 ring-rose-200",
+    dot: "bg-rose-500",
   },
 };
 
-const LEDGER_META: Record<
-  WalletLedgerEntry["type"],
-  { label: string; tone: string }
-> = {
-  ORDER_CREDIT: { label: "Pesanan lunas", tone: "text-emerald-600" },
-  PLATFORM_FEE: { label: "Biaya platform", tone: "text-amber-600" },
-  WITHDRAWAL_HOLD: { label: "Penarikan ditahan", tone: "text-slate-600" },
-  WITHDRAWAL_RELEASE: { label: "Dana dikembalikan", tone: "text-sky-600" },
-  WITHDRAWAL_DISBURSED: { label: "Dana dicairkan", tone: "text-slate-600" },
-  ADJUSTMENT: { label: "Penyesuaian", tone: "text-slate-600" },
+const LEDGER_LABEL: Record<WalletLedgerEntry["type"], string> = {
+  ORDER_CREDIT: "Pesanan masuk",
+  PLATFORM_FEE: "Biaya layanan",
+  WITHDRAWAL_HOLD: "Dana pencairan ditahan",
+  WITHDRAWAL_RELEASE: "Dana pencairan dikembalikan",
+  WITHDRAWAL_DISBURSED: "Dana sudah dicairkan",
+  ADJUSTMENT: "Penyesuaian saldo",
 };
 
 function rupiah(value: number): string {
@@ -90,7 +100,7 @@ function rupiah(value: number): string {
 }
 
 function formatDateTime(value: string | null): string {
-  if (!value) return "-";
+  if (!value) return "—";
   return new Date(value).toLocaleString("id-ID", {
     day: "2-digit",
     month: "short",
@@ -100,13 +110,6 @@ function formatDateTime(value: string | null): string {
   });
 }
 
-function maskNik(nik: string | null): string | null {
-  if (!nik) return null;
-  const digits = nik.replace(/\D/g, "");
-  if (digits.length < 4) return nik;
-  return `•••• •••• •••• ${digits.slice(-4)}`;
-}
-
 function errorMessage(error: unknown, fallback: string): string {
   return (
     (error as { response?: { data?: { message?: string } } })?.response?.data
@@ -114,84 +117,25 @@ function errorMessage(error: unknown, fallback: string): string {
   );
 }
 
-function BalanceCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  accent,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  icon: typeof Wallet;
-  accent: string;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-start gap-3">
-        <span
-          className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-            accent
-          )}
-        >
-          <Icon className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
-          <p className="mt-0.5 truncate text-2xl font-bold tracking-tight text-gray-900">
-            {value}
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StatusBadge({ status }: { status: WithdrawalStatus }) {
+function StatusPill({ status }: { status: WithdrawalStatus }) {
   const meta = STATUS_META[status];
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
         meta.className
       )}
     >
+      <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
       {meta.label}
     </span>
-  );
-}
-
-function SectionHeading({
-  step,
-  title,
-  description,
-}: {
-  step: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-900 text-[11px] font-bold text-white">
-        {step}
-      </span>
-      <div>
-        <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-    </div>
   );
 }
 
 export default function PayoutsPage() {
   const [data, setData] = useState<WalletOverview | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [tab, setTab] = useState<"withdrawals" | "ledger">("withdrawals");
+  const [editingBank, setEditingBank] = useState(false);
 
   const [ownerName, setOwnerName] = useState("");
   const [ownerNik, setOwnerNik] = useState("");
@@ -206,8 +150,8 @@ export default function PayoutsPage() {
   const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const profileRef = useRef<HTMLDivElement>(null);
-  const ownerNameRef = useRef<HTMLInputElement>(null);
+  const bankSectionRef = useRef<HTMLDivElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -223,21 +167,14 @@ export default function PayoutsPage() {
         setAccountHolder(overview.wallet.bankAccountHolder ?? "");
       }
     } catch (error) {
-      toast.error(errorMessage(error, "Gagal memuat data saldo"));
+      toast.error(errorMessage(error, "Gagal memuat saldo"));
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      await Promise.resolve();
-      if (!cancelled) void load();
-    })();
-    return () => {
-      cancelled = true;
-    };
+    void load();
   }, [load]);
 
   const wallet = data?.wallet;
@@ -264,12 +201,9 @@ export default function PayoutsPage() {
     accountNumber.replace(/\D/g, "").length >= 6 &&
     accountHolder.trim().length >= 3;
 
-  const focusProfile = () => {
-    profileRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-    ownerNameRef.current?.focus({ preventScroll: true });
+  const goToBankForm = () => {
+    setEditingBank(true);
+    bankSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const saveProfile = async () => {
@@ -284,10 +218,11 @@ export default function PayoutsPage() {
         bankAccountNumber: accountNumber,
         bankAccountHolder: accountHolder,
       });
-      toast.success("Data diri pemilik & rekening pencairan tersimpan");
+      toast.success("Rekening tujuan berhasil disimpan");
+      setEditingBank(false);
       await load();
     } catch (error) {
-      toast.error(errorMessage(error, "Gagal menyimpan profil pencairan"));
+      toast.error(errorMessage(error, "Gagal menyimpan rekening"));
     } finally {
       setSavingProfile(false);
     }
@@ -296,41 +231,35 @@ export default function PayoutsPage() {
   const withdraw = async () => {
     if (!config) return;
     if (!isProfileComplete) {
-      toast.error(
-        "Lengkapi Data Diri Pemilik (KTP/WA/Alamat) dan Rekening Bank terlebih dahulu."
-      );
-      focusProfile();
+      toast.error("Lengkapi rekening tujuan terlebih dahulu.");
+      goToBankForm();
       return;
     }
     if (numericAmount < config.minWithdrawal) {
-      toast.error(`Minimal penarikan ${rupiah(config.minWithdrawal)}`);
+      toast.error(`Minimal pencairan ${rupiah(config.minWithdrawal)}`);
       return;
     }
     if (numericAmount > (wallet?.availableBalance ?? 0)) {
-      toast.error("Nominal melebihi saldo siap tarik");
+      toast.error("Nominal melebihi saldo yang bisa dicairkan");
       return;
     }
 
     setSubmitting(true);
     try {
       const result = await walletService.withdraw(numericAmount);
-      const reference =
-        result.withdrawal.transferReference || result.disbursement.reference;
       if (result.disbursement.success) {
         toast.success(
-          `Pencairan ${rupiah(result.withdrawal.netAmount)} berhasil dikirim ke ${result.withdrawal.bankName} ${result.withdrawal.bankAccountNumber}` +
-            (reference ? ` · ${reference}` : "")
+          `Pencairan ${rupiah(result.withdrawal.netAmount)} sedang dikirim ke ${result.withdrawal.bankName} ${result.withdrawal.bankAccountNumber}`
         );
       } else {
         toast.warning(
-          result.disbursement.message ||
-            "Saldo sudah dipotong. Transfer otomatis sedang diproses."
+          "Pengajuan pencairan sudah dicatat. Dana akan masuk ke rekening Anda setelah diproses bank."
         );
       }
       setAmount("");
       await load();
     } catch (error) {
-      toast.error(errorMessage(error, "Gagal mencairkan saldo"));
+      toast.error(errorMessage(error, "Gagal mengajukan pencairan"));
     } finally {
       setSubmitting(false);
     }
@@ -341,7 +270,7 @@ export default function PayoutsPage() {
       await navigator.clipboard.writeText(value);
       toast.success("Nomor rekening disalin");
     } catch {
-      toast.error("Gagal menyalin — salin manual dari kartu rekening");
+      toast.error("Gagal menyalin nomor rekening");
     }
   };
 
@@ -349,7 +278,7 @@ export default function PayoutsPage() {
     return (
       <div className="flex h-64 items-center justify-center text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-        Memuat data saldo…
+        Memuat saldo…
       </div>
     );
   }
@@ -359,7 +288,7 @@ export default function PayoutsPage() {
       <Card>
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
           <p className="text-sm text-muted-foreground">
-            Data saldo belum bisa dimuat.
+            Saldo belum bisa dimuat.
           </p>
           <Button variant="outline" onClick={() => void load()}>
             <RefreshCw className="mr-2 h-4 w-4" />
@@ -375,11 +304,11 @@ export default function PayoutsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-            Saldo &amp; Pencairan
+            Rekening &amp; Pencairan Dana
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pencairan mandiri langsung ke rekening bank kafe Anda — tanpa
-            menunggu persetujuan manual.
+            Uang dari penjualan online bisa Anda cairkan sendiri ke rekening
+            bank kapan saja.
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()}>
@@ -388,263 +317,56 @@ export default function PayoutsPage() {
         </Button>
       </div>
 
-      {/* Completeness badge */}
-      {isProfileComplete ? (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+      {/* ===== Kartu saldo utama ===== */}
+      <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 text-white shadow-lg">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="text-sm font-semibold text-emerald-900">
-              Profil Pemilik &amp; Rekening Terverifikasi
+            <p className="flex items-center gap-2 text-sm font-medium text-emerald-50/90">
+              <Wallet className="h-4 w-4" />
+              Saldo Siap Dicairkan
             </p>
-            <p className="text-sm leading-relaxed text-emerald-800">
-              Data diri pemilik dan rekening tujuan sudah lengkap. Pencairan
-              dana dapat dilakukan kapan saja
-              {wallet.kycUpdatedAt
-                ? ` (terakhir diperbarui ${formatDateTime(wallet.kycUpdatedAt)})`
-                : ""}
-              .
+            <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums">
+              {rupiah(wallet.availableBalance)}
             </p>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            <div>
-              <p className="text-sm font-semibold text-amber-900">
-                Profil &amp; Rekening Belum Lengkap
-              </p>
-              <p className="text-sm leading-relaxed text-amber-800">
-                Lengkapi Data Diri Pemilik (KTP/WA/Alamat) dan Rekening Bank
-                terlebih dahulu sebelum melakukan pencairan.
-              </p>
+            <p className="mt-1 text-sm text-emerald-50/80">
+              {wallet.pendingBalance > 0
+                ? `${rupiah(wallet.pendingBalance)} masih dalam proses pengiriman`
+                : "Seluruh saldo bisa dicairkan sekarang"}
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-emerald-50/80">
+              <span>Total pendapatan bersih: {rupiah(wallet.totalEarned)}</span>
+              <span>Sudah dicairkan: {rupiah(wallet.totalWithdrawn)}</span>
             </div>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="shrink-0 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
-            onClick={focusProfile}
-          >
-            Lengkapi Sekarang
-          </Button>
-        </div>
-      )}
 
-      <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-        <p className="text-sm leading-relaxed text-emerald-900">
-          Dana transaksi QRIS &amp; Virtual Account pelanggan otomatis masuk ke
-          saldo toko Anda dan dapat dicairkan langsung ke rekening bank
-          terdaftar kapan saja.
-        </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <BalanceCard
-          label="Saldo Siap Tarik"
-          value={rupiah(wallet.availableBalance)}
-          hint={
-            wallet.pendingBalance > 0
-              ? `${rupiah(wallet.pendingBalance)} sedang diproses transfer`
-              : "Bisa dicairkan sekarang"
-          }
-          icon={Wallet}
-          accent="bg-emerald-50 text-emerald-600"
-        />
-        <BalanceCard
-          label="Total Pendapatan Bersih"
-          value={rupiah(wallet.totalEarned)}
-          hint="Akumulasi pendapatan setelah biaya platform"
-          icon={Landmark}
-          accent="bg-sky-50 text-sky-600"
-        />
-        <BalanceCard
-          label="Total Sudah Dicairkan"
-          value={rupiah(wallet.totalWithdrawn)}
-          hint="Dana yang sudah masuk rekening bank Anda"
-          icon={CheckCircle2}
-          accent="bg-indigo-50 text-indigo-600"
-        />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-3">
-        {/* Unified payout profile: owner KYC + bank destination */}
-        <div ref={profileRef} className="xl:col-span-2">
-          <Card>
-            <CardHeader className="border-b">
-              <CardTitle className="flex items-center gap-2">
-                <UserRound className="h-4 w-4 text-muted-foreground" />
-                Profil Pencairan — Data Diri Pemilik &amp; Rekening Bank
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Section A — owner identity */}
-              <section className="space-y-3">
-                <SectionHeading
-                  step="A"
-                  title="Data Diri Pemilik Usaha"
-                  description="Wajib sesuai KTP/identitas resmi pemilik kafe."
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-2">
-                    <Label htmlFor="ownerName">Nama Lengkap sesuai KTP</Label>
-                    <Input
-                      id="ownerName"
-                      ref={ownerNameRef}
-                      placeholder="Contoh: Budi Santoso"
-                      value={ownerName}
-                      onChange={(event) => setOwnerName(event.target.value)}
-                      className="h-10"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ownerNik">Nomor KTP (NIK 16 digit)</Label>
-                    <Input
-                      id="ownerNik"
-                      inputMode="numeric"
-                      maxLength={16}
-                      placeholder="16 digit angka"
-                      value={ownerNik}
-                      onChange={(event) => setOwnerNik(event.target.value)}
-                      className="h-10 font-mono"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ownerPhone">Nomor WhatsApp Pemilik</Label>
-                    <Input
-                      id="ownerPhone"
-                      inputMode="tel"
-                      placeholder="Contoh: 081234567890"
-                      value={ownerPhone}
-                      onChange={(event) => setOwnerPhone(event.target.value)}
-                      className="h-10"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="ownerAddress">Alamat Domisili</Label>
-                    <Input
-                      id="ownerAddress"
-                      placeholder="Alamat sesuai KTP"
-                      value={ownerAddress}
-                      onChange={(event) => setOwnerAddress(event.target.value)}
-                      className="h-10"
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <div className="h-px bg-gray-100" />
-
-              {/* Section B — destination bank account */}
-              <section className="space-y-3">
-                <SectionHeading
-                  step="B"
-                  title="Rekening Bank Tujuan"
-                  description="Dana pencairan hanya ditransfer ke rekening ini."
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-2">
-                    <Label htmlFor="bankName">Bank</Label>
-                    <select
-                      id="bankName"
-                      value={bankName}
-                      onChange={(event) => setBankName(event.target.value)}
-                      className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      {BANKS.map((bank) => (
-                        <option key={bank} value={bank}>
-                          {bank}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="accountNumber">Nomor Rekening</Label>
-                    <Input
-                      id="accountNumber"
-                      inputMode="numeric"
-                      placeholder="Contoh: 1234567890"
-                      value={accountNumber}
-                      onChange={(event) => setAccountNumber(event.target.value)}
-                      className="h-10"
-                    />
-                  </div>
-                  <div className="grid gap-2 sm:col-span-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label htmlFor="accountHolder">
-                        Nama Pemilik Rekening
-                      </Label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        disabled={ownerName.trim().length < 3}
-                        onClick={() => setAccountHolder(ownerName.trim())}
-                      >
-                        <Copy className="mr-1.5 h-3.5 w-3.5" />
-                        Samakan dengan Nama KTP
-                      </Button>
-                    </div>
-                    <Input
-                      id="accountHolder"
-                      placeholder="Sesuai buku tabungan"
-                      value={accountHolder}
-                      onChange={(event) => setAccountHolder(event.target.value)}
-                      className="h-10"
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
-                <Button
-                  onClick={() => void saveProfile()}
-                  disabled={savingProfile || !canSaveProfile}
-                >
-                  {savingProfile && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  )}
-                  Simpan Profil &amp; Rekening
-                </Button>
-                {hasBank && (
-                  <Button
-                    variant="ghost"
-                    onClick={() =>
-                      void copyAccount(wallet.bankAccountNumber ?? "")
-                    }
-                  >
-                    <Copy className="mr-2 h-4 w-4" />
-                    Salin No. Rekening
-                  </Button>
-                )}
-              </div>
-
-              {!isProfileComplete && (
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 ring-1 ring-amber-200">
-                  Nama lengkap (min. 3 karakter), NIK 16 digit, WhatsApp aktif,
-                  alamat domisili, serta rekening bank wajib lengkap sebelum
-                  saldo bisa dicairkan.
+            <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm ring-1 ring-white/20">
+              <p className="flex items-center gap-2 font-medium">
+                <CreditCard className="h-4 w-4" />
+                Rekening tujuan
+              </p>
+              {hasBank ? (
+                <p className="mt-1 text-emerald-50">
+                  {wallet.bankName} · {wallet.bankAccountNumber} · a.n.{" "}
+                  {wallet.bankAccountHolder}
+                </p>
+              ) : (
+                <p className="mt-1 text-amber-100">
+                  Belum ada rekening. Atur dulu di bagian Rekening Bank Tujuan.
                 </p>
               )}
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </div>
 
-        {/* Withdraw */}
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="flex items-center gap-2">
-              <ArrowDownToLine className="h-4 w-4 text-muted-foreground" />
-              Tarik Saldo
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="amount">Nominal Penarikan</Label>
+          {/* Form pencairan */}
+          <div className="w-full max-w-sm rounded-xl bg-white p-4 text-gray-900 shadow-sm">
+            <p className="text-sm font-semibold">Ajukan Pencairan Dana</p>
+            <div className="mt-3 space-y-2">
+              <Label htmlFor="amount" className="text-xs text-gray-500">
+                Nominal yang ingin dicairkan
+              </Label>
               <Input
                 id="amount"
+                ref={amountRef}
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -657,7 +379,7 @@ export default function PayoutsPage() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-2 flex gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -678,58 +400,30 @@ export default function PayoutsPage() {
                 size="sm"
                 onClick={() => setAmount(String(wallet.availableBalance))}
                 disabled={
-                  !isProfileComplete ||
-                  wallet.availableBalance < config.minWithdrawal
+                  !isProfileComplete || wallet.availableBalance < config.minWithdrawal
                 }
               >
-                Tarik Semua
+                Semua saldo
               </Button>
             </div>
 
-            <div className="space-y-1 rounded-lg bg-gray-50 p-3 text-sm ring-1 ring-gray-200">
+            <div className="mt-3 space-y-1 rounded-lg bg-gray-50 p-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Nominal diajukan</span>
+                <span className="text-gray-500">Nominal diajukan</span>
                 <span className="font-medium">{rupiah(numericAmount)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">
-                  Biaya transfer
-                </span>
-                <span className="font-medium">
-                  −{rupiah(config.payoutFlatFee)}
-                </span>
+                <span className="text-gray-500">Biaya admin</span>
+                <span className="font-medium">−{rupiah(config.payoutFlatFee)}</span>
               </div>
               <div className="flex justify-between border-t border-gray-200 pt-1">
-                <span className="font-medium text-gray-700">
-                  Estimasi diterima
-                </span>
-                <span className="font-bold text-emerald-700">
-                  {rupiah(netEstimate)}
-                </span>
+                <span className="font-medium text-gray-700">Dana diterima bersih</span>
+                <span className="font-bold text-emerald-700">{rupiah(netEstimate)}</span>
               </div>
             </div>
 
-            {!isProfileComplete && (
-              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
-                <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-800">
-                  <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  Form tarik dana terkunci. Lengkapi Data Diri Pemilik dan
-                  Rekening Bank terlebih dahulu.
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="w-full border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
-                  onClick={focusProfile}
-                >
-                  Isi Data Diri &amp; Rekening
-                </Button>
-              </div>
-            )}
-
             <Button
-              className="h-11 w-full"
+              className="mt-3 h-11 w-full"
               onClick={() => void withdraw()}
               disabled={
                 submitting ||
@@ -738,193 +432,387 @@ export default function PayoutsPage() {
                 numericAmount > wallet.availableBalance
               }
             >
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Cairkan Dana Sekarang
+              {submitting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowDownToLine className="mr-2 h-4 w-4" />
+              )}
+              Ajukan Pencairan Dana
             </Button>
 
-            <p className="text-xs text-muted-foreground">
-              Minimal {rupiah(config.minWithdrawal)}. Saldo langsung dipotong
-              dan ditransfer ke rekening{" "}
-              {hasBank
-                ? `${wallet.bankName} ${wallet.bankAccountNumber} a.n. ${wallet.bankAccountHolder}`
-                : "yang Anda simpan"}
-              .
-            </p>
-          </CardContent>
-        </Card>
+            {!isProfileComplete && (
+              <button
+                type="button"
+                onClick={goToBankForm}
+                className="mt-2 flex w-full items-start gap-1.5 text-left text-xs text-amber-700 hover:underline"
+              >
+                <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Rekening belum lengkap. Klik untuk melengkapi.
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* History */}
+      {/* ===== 1. Rekening Bank Tujuan ===== */}
+      <div ref={bankSectionRef} className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold">Rekening Bank Tujuan</h2>
+            <p className="text-sm text-muted-foreground">
+              Dana pencairan hanya dikirim ke rekening ini.
+            </p>
+          </div>
+          {isProfileComplete && !editingBank && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Rekening Terverifikasi
+            </span>
+          )}
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-5">
+          {/* Kartu rekening seperti ATM */}
+          <div className="lg:col-span-2">
+            <div className="relative h-52 w-full overflow-hidden rounded-2xl bg-gradient-to-br from-slate-800 via-slate-900 to-gray-950 p-5 text-white shadow-lg">
+              <div className="absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/5" />
+              <div className="absolute -bottom-12 -left-6 h-36 w-36 rounded-full bg-white/5" />
+              <div className="relative flex h-full flex-col justify-between">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-widest text-white/60">
+                      Rekening Pencairan
+                    </p>
+                    <p className="mt-1 text-xl font-semibold">
+                      {hasBank ? wallet.bankName : "Belum diatur"}
+                    </p>
+                  </div>
+                  <Landmark className="h-7 w-7 text-white/70" />
+                </div>
+
+                <div>
+                  <p className="font-mono text-lg tracking-[0.2em]">
+                    {wallet.bankAccountNumber
+                      ? wallet.bankAccountNumber.replace(/(\d{4})(?=\d)/g, "$1 ")
+                      : "•••• •••• ••••"}
+                  </p>
+                  <div className="mt-3 flex items-end justify-between">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-white/50">
+                        Nama Pemilik Rekening
+                      </p>
+                      <p className="text-sm font-medium">
+                        {wallet.bankAccountHolder || "—"}
+                      </p>
+                    </div>
+                    {hasBank && (
+                      <button
+                        type="button"
+                        onClick={() => void copyAccount(wallet.bankAccountNumber ?? "")}
+                        className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-medium hover:bg-white/20"
+                      >
+                        <Copy className="h-3 w-3" />
+                        Salin
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              className="mt-3 w-full"
+              onClick={() => setEditingBank((v) => !v)}
+            >
+              <Pencil className="mr-2 h-4 w-4" />
+              {editingBank ? "Tutup Form Rekening" : "Ubah Rekening"}
+            </Button>
+          </div>
+
+          {/* Form rekening */}
+          <div className="lg:col-span-3">
+            {!editingBank ? (
+              <Card>
+                <CardContent className="space-y-3 pt-6 text-sm">
+                  <div className="flex justify-between border-b border-gray-100 pb-2">
+                    <span className="text-gray-500">Nama bank</span>
+                    <span className="font-medium">{wallet.bankName || "—"}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-gray-100 pb-2">
+                    <span className="text-gray-500">Nomor rekening</span>
+                    <span className="font-mono font-medium">
+                      {wallet.bankAccountNumber || "—"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-gray-100 pb-2">
+                    <span className="text-gray-500">Nama pemilik rekening</span>
+                    <span className="font-medium">{wallet.bankAccountHolder || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Nama pemilik usaha (sesuai KTP)</span>
+                    <span className="font-medium">{wallet.ownerFullName || "—"}</span>
+                  </div>
+                  {!isProfileComplete && (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
+                      Lengkapi data pemilik (nama, KTP 16 digit, WhatsApp, alamat)
+                      dan rekening agar pencairan bisa dilakukan.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardHeader className="border-b pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <UserRound className="h-4 w-4 text-muted-foreground" />
+                    Ubah Rekening &amp; Data Pemilik
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4 pt-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="ownerName">Nama Lengkap sesuai KTP</Label>
+                      <Input
+                        id="ownerName"
+                        placeholder="Contoh: Budi Santoso"
+                        value={ownerName}
+                        onChange={(event) => setOwnerName(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="ownerNik">Nomor KTP (16 digit)</Label>
+                      <Input
+                        id="ownerNik"
+                        inputMode="numeric"
+                        maxLength={16}
+                        placeholder="16 digit angka"
+                        value={ownerNik}
+                        onChange={(event) => setOwnerNik(event.target.value)}
+                        className="font-mono"
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="ownerPhone">Nomor WhatsApp</Label>
+                      <Input
+                        id="ownerPhone"
+                        inputMode="tel"
+                        placeholder="081234567890"
+                        value={ownerPhone}
+                        onChange={(event) => setOwnerPhone(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="ownerAddress">Alamat Domisili</Label>
+                      <Input
+                        id="ownerAddress"
+                        placeholder="Alamat sesuai KTP"
+                        value={ownerAddress}
+                        onChange={(event) => setOwnerAddress(event.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="h-px bg-gray-100" />
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="bankName">Bank</Label>
+                      <select
+                        id="bankName"
+                        value={bankName}
+                        onChange={(event) => setBankName(event.target.value)}
+                        className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        {BANKS.map((bank) => (
+                          <option key={bank} value={bank}>
+                            {bank}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="accountNumber">Nomor Rekening</Label>
+                      <Input
+                        id="accountNumber"
+                        inputMode="numeric"
+                        placeholder="1234567890"
+                        value={accountNumber}
+                        onChange={(event) => setAccountNumber(event.target.value)}
+                      />
+                    </div>
+                    <div className="grid gap-1.5 sm:col-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label htmlFor="accountHolder">Nama Pemilik Rekening</Label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs"
+                          disabled={ownerName.trim().length < 3}
+                          onClick={() => setAccountHolder(ownerName.trim())}
+                        >
+                          <Copy className="mr-1.5 h-3.5 w-3.5" />
+                          Samakan dengan Nama KTP
+                        </Button>
+                      </div>
+                      <Input
+                        id="accountHolder"
+                        placeholder="Sesuai buku tabungan"
+                        value={accountHolder}
+                        onChange={(event) => setAccountHolder(event.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+                    <Button
+                      onClick={() => void saveProfile()}
+                      disabled={savingProfile || !canSaveProfile}
+                    >
+                      {savingProfile && (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      )}
+                      Simpan Rekening
+                    </Button>
+                    <Button variant="ghost" onClick={() => setEditingBank(false)}>
+                      Batal
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ===== 2. Riwayat Pencairan ===== */}
       <Card>
         <CardHeader className="border-b">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2">
-              <History className="h-4 w-4 text-muted-foreground" />
-              Riwayat Pencairan &amp; Mutasi Saldo
-            </CardTitle>
-            <div className="inline-flex rounded-lg bg-gray-100 p-1">
-              <button
-                type="button"
-                onClick={() => setTab("withdrawals")}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                  tab === "withdrawals"
-                    ? "bg-white text-gray-900 shadow-sm"
-                    : "text-gray-500 hover:text-gray-700"
-                )}
-              >
-                Pencairan
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("ledger")}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                  tab === "ledger"
-                    ? "bg-white text-gray-900 shadow-sm"
-                    : "text-gray-500 hover:text-gray-700"
-                )}
-              >
-                Mutasi Saldo
-              </button>
-            </div>
-          </div>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Building2 className="h-4 w-4 text-muted-foreground" />
+            Riwayat Pencairan Dana ke Rekening
+          </CardTitle>
         </CardHeader>
-        <CardContent>
-          {tab === "withdrawals" ? (
-            data.withdrawals.length === 0 ? (
-              <EmptyState
-                icon={Landmark}
-                title="Belum ada pencairan"
-                description="Setiap pencairan saldo akan tampil di sini beserta status dan referensinya."
-              />
-            ) : (
-              <div className="divide-y divide-gray-100">
-                {data.withdrawals.map((item: WithdrawalRecord) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-gray-900">
+        <CardContent className="pt-0">
+          {data.withdrawals.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-10 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                <Landmark className="h-5 w-5" />
+              </span>
+              <p className="text-sm font-medium text-gray-900">Belum ada pencairan</p>
+              <p className="max-w-sm text-xs text-muted-foreground">
+                Setiap pencairan akan tampil di sini lengkap dengan biaya admin,
+                dana diterima bersih, dan statusnya.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tanggal Pengajuan</TableHead>
+                    <TableHead className="text-right">Nominal Dicairkan</TableHead>
+                    <TableHead className="text-right">Biaya Admin</TableHead>
+                    <TableHead className="text-right">Dana Diterima Bersih</TableHead>
+                    <TableHead>Rekening Tujuan</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.withdrawals.map((item: WithdrawalRecord) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="whitespace-nowrap text-xs text-gray-500">
+                        {formatDateTime(item.createdAt)}
+                        <span className="mt-0.5 block font-mono text-[10px] text-gray-400">
                           {item.withdrawalCode}
                         </span>
-                        <StatusBadge status={item.status} />
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {formatDateTime(item.createdAt)}
-                      </p>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-700">
-                        <Building2 className="h-3 w-3 shrink-0 text-gray-400" />
-                        <span>
-                          <span className="font-medium">Pemilik:</span>{" "}
-                          {item.ownerFullName ?? item.bankAccountHolder}
-                          {item.ownerNik
-                            ? ` · NIK ${maskNik(item.ownerNik)}`
-                            : ""}
-                        </span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Rekening tujuan: {item.bankName} ·{" "}
-                        {item.bankAccountNumber} · a.n. {item.bankAccountHolder}
-                      </p>
-                      {item.status === "COMPLETED" &&
-                        item.transferReference && (
-                          <p className="mt-1 text-xs text-emerald-700">
-                            Referensi transfer:{" "}
-                            <span className="font-mono">
-                              {item.transferReference}
-                            </span>
-                          </p>
-                        )}
-                      {item.status === "REJECTED" &&
-                        item.rejectionReason && (
-                          <p className="mt-1 text-xs text-rose-700">
-                            Alasan ditolak: {item.rejectionReason}
-                          </p>
-                        )}
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <p className="font-semibold text-gray-900">
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {rupiah(item.amount)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-gray-500">
+                        {item.feeAmount > 0 ? `−${rupiah(item.feeAmount)}` : "—"}
+                      </TableCell>
+                      <TableCell className="text-right font-bold tabular-nums text-emerald-700">
                         {rupiah(item.netAmount)}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        diajukan {rupiah(item.amount)} · fee{" "}
-                        {rupiah(item.feeAmount)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
-          ) : data.ledger.length === 0 ? (
-            <EmptyState
-              icon={Wallet}
-              title="Belum ada mutasi saldo"
-              description="Setiap pembayaran online yang lunas dan setiap penarikan akan tercatat di sini."
-            />
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {data.ledger.map((entry) => {
-                const meta = LEDGER_META[entry.type];
-                return (
-                  <div
-                    key={entry.id}
-                    className="flex items-start justify-between gap-3 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-900">
-                        {meta.label}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {entry.description}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {formatDateTime(entry.createdAt)}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p
-                        className={cn(
-                          "text-sm font-bold",
-                          entry.amount >= 0 ? "text-emerald-600" : meta.tone
+                      </TableCell>
+                      <TableCell className="text-sm text-gray-600">
+                        <p className="font-medium">
+                          {item.bankName} · {item.bankAccountNumber}
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          a.n. {item.bankAccountHolder}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <StatusPill status={item.status} />
+                        {item.status === "REJECTED" && item.rejectionReason && (
+                          <p className="mt-1 max-w-[200px] text-[11px] text-rose-700">
+                            {item.rejectionReason}
+                          </p>
                         )}
-                      >
-                        {entry.amount >= 0 ? "+" : "−"}
-                        {rupiah(Math.abs(entry.amount))}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        saldo {rupiah(entry.balanceAfter)}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>
       </Card>
-    </div>
-  );
-}
 
-function EmptyState({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: typeof Wallet;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-400">
-        <Icon className="h-5 w-5" />
-      </span>
-      <p className="text-sm font-medium text-gray-900">{title}</p>
-      <p className="max-w-sm text-xs text-muted-foreground">{description}</p>
+      {/* Riwayat saldo (sederhana, tanpa istilah teknis) */}
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+            Uang Masuk &amp; Keluar dari Saldo
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {data.ledger.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Belum ada pergerakan saldo.
+            </p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {data.ledger.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-start justify-between gap-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-gray-900">
+                      {LEDGER_LABEL[entry.type]}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {entry.description}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {formatDateTime(entry.createdAt)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p
+                      className={cn(
+                        "text-sm font-bold",
+                        entry.amount >= 0 ? "text-emerald-600" : "text-gray-600"
+                      )}
+                    >
+                      {entry.amount >= 0 ? "+" : "−"}
+                      {rupiah(Math.abs(entry.amount))}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      saldo menjadi {rupiah(entry.balanceAfter)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

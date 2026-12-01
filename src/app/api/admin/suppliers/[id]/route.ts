@@ -5,6 +5,8 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import {
   updateSupplier,
   setSupplierActive,
+  getSupplier,
+  toSupplierDto,
 } from "@/services/supplier/supplier.service";
 
 type Params = { params: Promise<{ id: string }> };
@@ -15,6 +17,7 @@ type SupplierPatch = {
   email?: string | null;
   address?: string | null;
   notes?: string | null;
+  ingredientIds?: string[];
 };
 
 /**
@@ -38,28 +41,29 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     if (body.address !== undefined) update.address = typeof body.address === "string" ? body.address : null;
     if (body.notes !== undefined) update.notes = typeof body.notes === "string" ? body.notes : null;
 
-    const hasFields = Object.values(update).some(
-      (v) => v !== undefined
-    );
+    // Tautan bahan baku: array kosong = lepaskan semua tautan.
+    const hasIngredientUpdate = Array.isArray(body.ingredientIds);
+    if (hasIngredientUpdate) {
+      update.ingredientIds = (body.ingredientIds as unknown[]).filter(
+        (v): v is string => typeof v === "string"
+      );
+    }
+
+    const hasFields = Object.values(update).some((v) => v !== undefined);
 
     if (!hasFields && typeof body.isActive !== "boolean") {
       return errorResponse("Tidak ada perubahan yang dikirim", "VALIDATION_ERROR", 400);
     }
 
     if (hasFields) {
-      const supplier = await updateSupplier(ctx.restaurantId, id, update);
-      if (typeof body.isActive === "boolean") {
-        const withActive = await setSupplierActive(ctx.restaurantId, id, body.isActive);
-        return successResponse(
-          { ...toPublic(withActive) },
-          "Supplier diperbarui"
-        );
-      }
-      return successResponse({ ...toPublic(supplier) }, "Supplier diperbarui");
+      await updateSupplier(ctx.restaurantId, id, update);
+    }
+    if (typeof body.isActive === "boolean") {
+      await setSupplierActive(ctx.restaurantId, id, body.isActive);
     }
 
-    const supplier = await setSupplierActive(ctx.restaurantId, id, body.isActive as boolean);
-    return successResponse({ ...toPublic(supplier) }, "Supplier diperbarui");
+    const supplier = await getSupplier(ctx.restaurantId, id);
+    return successResponse({ ...toSupplierDto(supplier) }, "Supplier diperbarui");
   } catch (error) {
     if (error instanceof AppError) {
       return errorResponse(error.message, error.code, error.statusCode);
@@ -69,24 +73,4 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   }
 }
 
-function toPublic(supplier: {
-  id: string;
-  name: string;
-  phone: string | null;
-  email: string | null;
-  address: string | null;
-  notes: string | null;
-  isActive: boolean;
-  updatedAt: Date;
-}) {
-  return {
-    id: supplier.id,
-    name: supplier.name,
-    phone: supplier.phone,
-    email: supplier.email,
-    address: supplier.address,
-    notes: supplier.notes,
-    isActive: supplier.isActive,
-    updatedAt: supplier.updatedAt,
-  };
-}
+

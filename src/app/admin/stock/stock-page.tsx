@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   branchService,
   type BranchProductRow,
@@ -11,12 +11,30 @@ import {
   ingredientService,
   type IngredientStockRow,
 } from "@/services/ingredient.service";
+import { supplierService } from "@/services/supplier.service";
+import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Minus, Plus, Store, Save, Lock } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Loader2, Minus, Plus, Store, Save, Lock, PackagePlus } from "lucide-react";
 import { toast } from "sonner";
 
 /**
@@ -158,6 +176,7 @@ export default function StockPage({
             Cabang: {workingBranch.name} ({workingBranch.code})
           </Badge>
         )}
+        <ReportBranchFilter />
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -326,11 +345,38 @@ function IngredientStockTab({
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
 
-  // ingredientService imported at top of file
+  // ===== Input master bahan baku (manual) =====
+  // Bahan baku HANYA dibuat di sini. Form pemasok tidak pernah membuat master
+  // bahan baku baru secara diam-diam.
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [suppliers, setSuppliers] = useState<{ id: string; name: string }[]>([]);
+  const [newIngredient, setNewIngredient] = useState({
+    name: "",
+    baseUnit: "GRAM",
+    openingStock: "",
+    openingCost: "",
+    supplierId: "__none__",
+  });
+
+  const loadItems = useCallback(async () => {
+    if (!workingBranchId) return;
+    try {
+      const result = await ingredientService.getStock({
+        branchId: workingBranchId,
+      });
+      setItems(result.items);
+    } catch {
+      // ignore — empty list already communicates the state
+    } finally {
+      setLoading(false);
+    }
+  }, [workingBranchId]);
 
   useEffect(() => {
     if (!workingBranchId) return;
     let alive = true;
+    setLoading(true);
     (async () => {
       try {
         const result = await ingredientService.getStock({
@@ -346,6 +392,80 @@ function IngredientStockTab({
     })();
     return () => { alive = false; };
   }, [workingBranchId]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    supplierService
+      .list()
+      .then((res) =>
+        setSuppliers(
+          res.items.filter((s) => s.isActive).map((s) => ({ id: s.id, name: s.name }))
+        )
+      )
+      .catch(() => {});
+  }, [isAdmin]);
+
+  const handleCreateIngredient = async () => {
+    const name = newIngredient.name.trim();
+    if (!name) {
+      toast.error("Nama bahan baku wajib diisi");
+      return;
+    }
+    const openingStock = newIngredient.openingStock.trim()
+      ? Number(newIngredient.openingStock)
+      : 0;
+    const openingCost = newIngredient.openingCost.trim()
+      ? Number(newIngredient.openingCost)
+      : null;
+
+    if (!Number.isFinite(openingStock) || openingStock < 0) {
+      toast.error("Stok awal tidak valid");
+      return;
+    }
+    if (openingStock > 0 && workingBranchId && (openingCost == null || !Number.isFinite(openingCost) || openingCost < 0)) {
+      toast.error("Isi harga beli satuan untuk menghitung modal stok awal");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const created = await ingredientService.create({
+        name,
+        baseUnit: newIngredient.baseUnit,
+        supplierIds:
+          newIngredient.supplierId === "__none__"
+            ? undefined
+            : [newIngredient.supplierId],
+      });
+
+      if (openingStock > 0 && workingBranchId) {
+        await ingredientService.adjustStock(created.id, {
+          branchId: workingBranchId,
+          targetStock: openingStock,
+          openingUnitCost: openingCost ?? undefined,
+          reason: "Stok awal saat bahan baku didaftarkan",
+        });
+      }
+
+      toast.success(`Bahan baku ${created.name} berhasil ditambahkan`);
+      setCreateOpen(false);
+      setNewIngredient({
+        name: "",
+        baseUnit: "GRAM",
+        openingStock: "",
+        openingCost: "",
+        supplierId: "__none__",
+      });
+      await loadItems();
+    } catch (error) {
+      const msg =
+        (error as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Gagal menambah bahan baku";
+      toast.error(msg);
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleAdjust = async (item: (typeof items)[number]) => {
     if (!workingBranchId) return;
@@ -403,16 +523,25 @@ function IngredientStockTab({
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Stok Bahan Baku</CardTitle>
-          {!isAdmin && (
-            <Badge variant="outline" className="gap-1 text-gray-500">
-              <Lock className="h-3 w-3" />
-              Hanya baca
-            </Badge>
-          )}
+          <div className="flex items-center gap-2">
+            {!isAdmin && (
+              <Badge variant="outline" className="gap-1 text-gray-500">
+                <Lock className="h-3 w-3" />
+                Hanya baca
+              </Badge>
+            )}
+            {isAdmin && (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <PackagePlus className="mr-1 h-4 w-4" />
+                Tambah Bahan Baku
+              </Button>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="pt-0">
@@ -546,5 +675,128 @@ function IngredientStockTab({
         )}
       </CardContent>
     </Card>
+
+    <Dialog open={createOpen} onOpenChange={(open) => !creating && setCreateOpen(open)}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Tambah Bahan Baku</DialogTitle>
+          <DialogDescription>
+            Daftarkan bahan baku baru secara manual. Data ini menjadi master
+            yang nantinya bisa ditautkan ke pemasok dan dipakai saat pembelian.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <Label htmlFor="ingName">Nama Bahan *</Label>
+            <Input
+              id="ingName"
+              value={newIngredient.name}
+              onChange={(e) =>
+                setNewIngredient((f) => ({ ...f, name: e.target.value }))
+              }
+              placeholder="Contoh: Beras Premium"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Satuan *</Label>
+            <Select
+              value={newIngredient.baseUnit}
+              onValueChange={(v) =>
+                setNewIngredient((f) => ({ ...f, baseUnit: v || "GRAM" }))
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue>
+                  {UNIT_LABELS[newIngredient.baseUnit] ?? newIngredient.baseUnit}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(UNIT_LABELS).map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="ingStock">Stok Awal</Label>
+              <Input
+                id="ingStock"
+                type="number"
+                min={0}
+                step="0.001"
+                value={newIngredient.openingStock}
+                onChange={(e) =>
+                  setNewIngredient((f) => ({ ...f, openingStock: e.target.value }))
+                }
+                placeholder="0"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ingCost">Harga Beli Satuan</Label>
+              <Input
+                id="ingCost"
+                type="number"
+                min={0}
+                step="0.01"
+                value={newIngredient.openingCost}
+                onChange={(e) =>
+                  setNewIngredient((f) => ({ ...f, openingCost: e.target.value }))
+                }
+                placeholder="Rp per satuan"
+              />
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label>Pemasok Utama (opsional)</Label>
+            <Select
+              value={newIngredient.supplierId}
+              onValueChange={(v) =>
+                setNewIngredient((f) => ({ ...f, supplierId: v || "__none__" }))
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue>
+                  {newIngredient.supplierId === "__none__"
+                    ? "Belum ditentukan"
+                    : suppliers.find((s) => s.id === newIngredient.supplierId)?.name ??
+                      "Belum ditentukan"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">Belum ditentukan</SelectItem>
+                {suppliers.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {!workingBranchId && newIngredient.openingStock.trim() !== "" && (
+            <p className="text-xs text-amber-600">
+              Pilih satu cabang di filter atas agar stok awal tersimpan ke cabang
+              yang benar.
+            </p>
+          )}
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setCreateOpen(false)}
+            disabled={creating}
+          >
+            Batal
+          </Button>
+          <Button onClick={handleCreateIngredient} disabled={creating}>
+            {creating && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+            Simpan Bahan Baku
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

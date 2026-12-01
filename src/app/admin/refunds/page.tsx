@@ -1,18 +1,40 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, RefreshCw, RotateCcw, Search, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  XCircle,
+  Wallet,
+  ReceiptText,
+  Clock,
+} from "lucide-react";
 import { orderService, type Order } from "@/services/order.service";
 import { shiftService, type RefundRequest } from "@/services/shift.service";
+import {
+  refundService,
+  type RefundReport,
+  type RefundStatus,
+} from "@/services/refund.service";
 import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
-import { useRealtimeListener } from "@/components/admin/realtime-provider";
-import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
+import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -22,32 +44,89 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+// ============================================================
+// PENGEMBALIAN DANA — bahasa sehari-hari.
+//
+// Pemilik melihat 3 angka penting (dana kembali, jumlah transaksi, yang masih
+// menunggu) dan tabel riwayat. Istilah teknis (Void / Chargeback / Partial
+// Refund / Settlement) diganti dengan kalimat yang langsung dipahami.
+// ============================================================
+
 const rupiah = (amount: number | string) =>
   `Rp${Number(amount).toLocaleString("id-ID")}`;
+
+const STATUS_META: Record<
+  RefundStatus,
+  { label: string; className: string }
+> = {
+  APPROVED: {
+    label: "Selesai Dikembalikan",
+    className: "bg-emerald-100 text-emerald-800 border border-emerald-200",
+  },
+  PENDING: {
+    label: "Menunggu Persetujuan",
+    className: "bg-amber-100 text-amber-800 border border-amber-200",
+  },
+  REJECTED: {
+    label: "Ditolak",
+    className: "bg-rose-100 text-rose-800 border border-rose-200",
+  },
+};
+
+const fmtDate = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 
 export default function RefundsPage() {
   const { isLoading: branchLoading } = useBranchContext();
   const { role, isLoading: roleLoading } = useUserRole();
   const isAdmin = role === "ADMIN";
-  const [query, setQuery] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [orders, setOrders] = useState<Order[]>([]);
+
+  // ===== Data pemilik =====
+  const [report, setReport] = useState<RefundReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [selected, setSelected] = useState<Order | null>(null);
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [requested, setRequested] = useState<Set<string>>(new Set());
-  const [myPendingRefunds, setMyPendingRefunds] = useState<RefundRequest[]>([]);
-  const [pendingRefunds, setPendingRefunds] = useState<RefundRequest[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | RefundStatus>("all");
+  const [search, setSearch] = useState("");
   const [decision, setDecision] = useState<{
-    refund: RefundRequest;
+    refundId: string;
+    orderNumber: string;
     approve: boolean;
+    amount: number;
   } | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [decisionNote, setDecisionNote] = useState("");
   const [deciding, setDeciding] = useState(false);
+
+  // ===== Data kasir =====
+  const [query, setQuery] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [selected, setSelected] = useState<Order | null>(null);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [myPendingRefunds, setMyPendingRefunds] = useState<RefundRequest[]>([]);
+
+  const loadReport = useCallback(async (refresh = false) => {
+    refresh ? setRefreshing(true) : setLoading(true);
+    try {
+      const data = await refundService.getReport();
+      setReport(data);
+    } catch {
+      toast.error("Gagal memuat laporan pengembalian dana");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   const loadOrders = useCallback(async (refresh = false) => {
     refresh ? setRefreshing(true) : setLoading(true);
@@ -70,35 +149,26 @@ export default function RefundsPage() {
     }
   }, [searchTerm]);
 
-  const loadRefunds = useCallback(async (refresh = false) => {
-    refresh ? setRefreshing(true) : setLoading(true);
-    try {
-      const approvals = await shiftService.listPendingApprovals();
-      setPendingRefunds(approvals.refunds ?? []);
-    } catch {
-      toast.error("Gagal memuat antrian refund");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (branchLoading || roleLoading || !role) return;
-    if (role === "ADMIN") void loadRefunds();
+    if (role === "ADMIN") void loadReport();
     else void loadOrders();
-  }, [branchLoading, roleLoading, role, loadOrders, loadRefunds]);
+  }, [branchLoading, roleLoading, role, loadReport, loadOrders]);
 
-  useRealtimeListener(
-    [REALTIME_EVENT_TYPES.REFUND_REQUESTED, REALTIME_EVENT_TYPES.REFUND_DECIDED],
-    (event) => {
-      if (isAdmin && event.type === REALTIME_EVENT_TYPES.REFUND_REQUESTED) {
-        void loadRefunds(true);
-      } else if (!isAdmin && event.type === REALTIME_EVENT_TYPES.REFUND_DECIDED) {
-        void loadOrders(true);
-      }
-    }
-  );
+  const filteredItems = useMemo(() => {
+    const items = report?.items ?? [];
+    const term = search.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (!term) return true;
+      return (
+        item.orderNumber.toLowerCase().includes(term) ||
+        (item.customerName ?? "").toLowerCase().includes(term) ||
+        (item.cashierName ?? "").toLowerCase().includes(term) ||
+        item.reason.toLowerCase().includes(term)
+      );
+    });
+  }, [report, statusFilter, search]);
 
   const openRequest = (order: Order) => {
     setSelected(order);
@@ -111,32 +181,26 @@ export default function RefundsPage() {
     if (!selected) return;
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
-      toast.error("Jumlah refund tidak valid");
+      toast.error("Jumlah dana yang dikembalikan belum benar");
       return;
     }
     if (reason.trim().length < 5) {
-      toast.error("Alasan refund minimal 5 karakter");
+      toast.error("Tuliskan alasan pengembalian (minimal 5 huruf)");
       return;
     }
     setSubmitting(true);
     try {
       await shiftService.requestRefund(selected.id, value, reason.trim());
-      setRequested((prev) => new Set(prev).add(selected.id));
-      toast.success("Permintaan refund dikirim ke admin untuk persetujuan");
+      toast.success("Pengajuan dikirim ke pemilik untuk disetujui");
       setSelected(null);
       await loadOrders(true);
     } catch (error) {
       const message = (error as { response?: { data?: { message?: string } } })
         ?.response?.data?.message;
-      toast.error(message || "Gagal mengirim permintaan refund");
+      toast.error(message || "Gagal mengirim pengajuan pengembalian dana");
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    setSearchTerm(query.trim());
   };
 
   const decideRefund = async (event: FormEvent) => {
@@ -145,31 +209,27 @@ export default function RefundsPage() {
     setDeciding(true);
     try {
       await shiftService.decideRefund(
-        decision.refund.id,
+        decision.refundId,
         decision.approve,
         adminPassword,
         decisionNote.trim() || undefined
       );
-      toast.success(decision.approve ? "Refund disetujui dan diproses" : "Refund ditolak");
+      toast.success(
+        decision.approve
+          ? "Dana berhasil dikembalikan ke pelanggan"
+          : "Pengajuan pengembalian dana ditolak"
+      );
       setDecision(null);
       setAdminPassword("");
       setDecisionNote("");
-      await loadRefunds(true);
+      await loadReport(true);
     } catch (error) {
       const message = (error as { response?: { data?: { message?: string } } })
         ?.response?.data?.message;
-      toast.error(message || "Gagal memproses keputusan refund");
+      toast.error(message || "Gagal menyimpan keputusan");
     } finally {
       setDeciding(false);
     }
-  };
-
-  const refresh = () => void (isAdmin ? loadRefunds(true) : loadOrders(true));
-  const closeDecision = () => {
-    if (deciding) return;
-    setDecision(null);
-    setAdminPassword("");
-    setDecisionNote("");
   };
 
   if (roleLoading || branchLoading || !role) {
@@ -180,29 +240,21 @@ export default function RefundsPage() {
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Pengembalian Dana</h1>
-        <p className="text-muted-foreground">
-          {isAdmin
-            ? "Tinjau permintaan refund dari kasir dan putuskan dengan konfirmasi password admin."
-            : "Cari pesanan lunas dan ajukan permintaan refund. Admin akan meninjau dan memutuskan."}
-        </p>
-      </div>
+  // ==========================================================
+  // TAMPILAN KASIR — ajukan pengembalian dana
+  // ==========================================================
+  if (!isAdmin) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold">Pengembalian Dana</h1>
+          <p className="text-muted-foreground">
+            Cari pesanan yang sudah dibayar, lalu ajukan pengembalian dana.
+            Pemilik toko yang akan menyetujuinya.
+          </p>
+        </div>
 
-      {isAdmin ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={refresh}
-          disabled={loading || refreshing}
-        >
-          <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          Refresh Antrian
-        </Button>
-      ) : (
-        <form onSubmit={submitSearch} className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={(e) => { e.preventDefault(); setSearchTerm(query.trim()); }} className="flex flex-col gap-2 sm:flex-row">
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -212,187 +264,448 @@ export default function RefundsPage() {
           <Button type="submit" disabled={loading || refreshing}>
             <Search className="mr-2 h-4 w-4" /> Cari
           </Button>
-          <Button type="button" variant="outline" onClick={refresh} disabled={loading || refreshing} aria-label="Muat ulang daftar pesanan">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void loadOrders(true)}
+            disabled={loading || refreshing}
+            aria-label="Muat ulang daftar pesanan"
+          >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
           </Button>
         </form>
-      )}
 
-      {!isAdmin && myPendingRefunds.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-semibold">Pengajuan Saya Menunggu Admin ({myPendingRefunds.length})</h2>
-          <div className="space-y-2">
-            {myPendingRefunds.map((refund) => (
-              <div key={refund.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-                <div>
-                  <span className="font-mono font-medium">#{refund.order?.orderNumber || refund.orderId}</span>
-                  <span className="ml-2 text-muted-foreground">{refund.reason}</span>
-                </div>
-                <span className="font-semibold">{rupiah(refund.amount)} · Menunggu</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {loading ? (
-        <div className="flex justify-center py-16 text-muted-foreground">
-          <Loader2 className="h-6 w-6 animate-spin" />
-        </div>
-      ) : isAdmin && pendingRefunds.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          Belum ada permintaan refund yang menunggu persetujuan.
-        </div>
-      ) : isAdmin ? (
-        <div className="space-y-3">
-          {pendingRefunds.map((refund) => (
-            <div key={refund.id} className="flex flex-col gap-3 rounded-xl border border-red-200 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-semibold">#{refund.order?.orderNumber || refund.orderId}</span>
-                  <Badge variant="secondary">Menunggu Persetujuan</Badge>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Diajukan kasir {refund.requester?.name || "kasir"} · {new Date(refund.requestedAt).toLocaleString("id-ID")}
-                </p>
-                <p className="text-sm">Alasan: {refund.reason}</p>
-                <p className="font-semibold text-red-700">{rupiah(refund.amount)}</p>
-              </div>
-              <div className="flex gap-2">
-                <Button className="bg-green-600 hover:bg-green-700" onClick={() => setDecision({ refund, approve: true })}>
-                  <CheckCircle2 className="mr-2 h-4 w-4" /> Setujui
-                </Button>
-                <Button variant="outline" className="text-red-600" onClick={() => setDecision({ refund, approve: false })}>
-                  <XCircle className="mr-2 h-4 w-4" /> Tolak
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : orders.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          Tidak ada pesanan lunas yang cocok dengan pencarian.
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {orders.map((order) => {
-            const alreadyRequested =
-              requested.has(order.id) ||
-              myPendingRefunds.some((refund) => refund.orderId === order.id);
-            return (
-              <div
-                key={order.id}
-                className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold">#{order.orderNumber}</span>
-                    <Badge variant="secondary">Lunas</Badge>
-                    <Badge variant="outline">
-                      {order.status === "COMPLETED" ? "Selesai" : order.status}
-                    </Badge>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {order.customer?.name || "Tamu"} · {new Date(order.createdAt).toLocaleString("id-ID")}
-                  </p>
-                  <p className="text-sm font-medium">Total {rupiah(order.grandTotal)}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  disabled={alreadyRequested}
-                  onClick={() => openRequest(order)}
+        {myPendingRefunds.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="font-semibold">
+              Pengajuan Saya Menunggu Persetujuan ({myPendingRefunds.length})
+            </h2>
+            <div className="space-y-2">
+              {myPendingRefunds.map((refund) => (
+                <div
+                  key={refund.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"
                 >
-                  <RotateCcw className="mr-2 h-4 w-4 text-red-600" />
-                  {alreadyRequested ? "Menunggu Persetujuan" : "Ajukan Refund"}
-                </Button>
+                  <div>
+                    <span className="font-mono font-medium">
+                      #{refund.order?.orderNumber || refund.orderId}
+                    </span>
+                    <span className="ml-2 text-muted-foreground">{refund.reason}</span>
+                  </div>
+                  <span className="font-semibold">
+                    {rupiah(refund.amount)} · Menunggu
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {loading ? (
+          <div className="flex justify-center py-16 text-muted-foreground">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+        ) : orders.length === 0 ? (
+          <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+            Tidak ada pesanan lunas yang cocok dengan pencarian.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {orders.map((order) => {
+              const alreadyRequested = myPendingRefunds.some(
+                (refund) => refund.orderId === order.id
+              );
+              return (
+                <div
+                  key={order.id}
+                  className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold">#{order.orderNumber}</span>
+                      <Badge variant="secondary">Sudah Dibayar</Badge>
+                      {order.branch && (
+                        <Badge variant="outline">{order.branch.name}</Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {order.customer?.name || "Tamu"} · {fmtDate(order.createdAt)}
+                    </p>
+                    <p className="text-sm font-medium">Total {rupiah(order.grandTotal)}</p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    disabled={alreadyRequested}
+                    onClick={() => openRequest(order)}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4 text-red-600" />
+                    {alreadyRequested ? "Menunggu Persetujuan" : "Ajukan Pengembalian"}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+          <DialogContent className="sm:max-w-md">
+            <form onSubmit={submitRequest} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>Ajukan Pengembalian Dana</DialogTitle>
+                <DialogDescription>
+                  Pengajuan untuk pesanan #{selected?.orderNumber} akan dikirim ke
+                  pemilik toko.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                <Label htmlFor="refund-amount">Jumlah yang dikembalikan (Rp)</Label>
+                <Input
+                  id="refund-amount"
+                  type="number"
+                  min="1"
+                  step="1"
+                  max={selected ? Math.floor(Number(selected.grandTotal)) : undefined}
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                  required
+                />
+                {selected && (
+                  <p className="text-xs text-muted-foreground">
+                    Maksimal {rupiah(selected.grandTotal)} sesuai total tagihan.
+                  </p>
+                )}
               </div>
-            );
-          })}
+              <div className="space-y-2">
+                <Label htmlFor="refund-reason">Alasan pengembalian</Label>
+                <Input
+                  id="refund-reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  minLength={5}
+                  placeholder="Contoh: pesanan salah, item habis"
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelected(null)}
+                  disabled={submitting}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submitting || reason.trim().length < 5}>
+                  {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Kirim Pengajuan
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
+  // ==========================================================
+  // TAMPILAN PEMILIK — ringkasan + riwayat
+  // ==========================================================
+  const summary = report?.summary;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Pengembalian Dana</h1>
+          <p className="text-muted-foreground">
+            Semua dana yang dikembalikan ke pelanggan, beserta pengajuan yang
+            masih menunggu keputusan Anda.
+          </p>
         </div>
-      )}
+        <div className="flex flex-wrap items-center gap-2">
+          <ReportBranchFilter />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadReport(true)}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            Muat Ulang
+          </Button>
+        </div>
+      </div>
 
-      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={submitRequest} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>Ajukan Refund</DialogTitle>
-              <DialogDescription>
-                Permintaan untuk order #{selected?.orderNumber} akan dikirim ke admin.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="refund-amount">Jumlah refund (Rp)</Label>
-              <Input
-                id="refund-amount"
-                type="number"
-                min="1"
-                step="1"
-                max={selected ? Math.floor(Number(selected.grandTotal)) : undefined}
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                required
-              />
-              {selected && (
-                <p className="text-xs text-muted-foreground">
-                  Maksimal sesuai tagihan {rupiah(selected.grandTotal)}. Sistem akan menolak jika sisa refund lebih kecil.
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="refund-reason">Alasan refund</Label>
-              <Input
-                id="refund-reason"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                minLength={5}
-                placeholder="Contoh: item tidak tersedia"
-                required
-              />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setSelected(null)} disabled={submitting}>
-                Batal
-              </Button>
-              <Button type="submit" disabled={submitting || reason.trim().length < 5}>
-                {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Kirim Permintaan
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-gray-700">Total Dana Dikembalikan</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <Wallet className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tabular-nums text-emerald-800">
+            {rupiah(summary?.totalRefunded ?? 0)}
+          </p>
+          <p className="mt-1 text-xs text-gray-600">
+            {summary?.approvedCount ?? 0} pengembalian sudah selesai
+          </p>
+        </div>
 
-      <Dialog open={!!decision} onOpenChange={(open) => {
-        if (!open) closeDecision();
-      }}>
+        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-gray-700">
+              Transaksi Dibatalkan / Refund
+            </p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-sky-700">
+              <ReceiptText className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tabular-nums text-sky-800">
+            {summary?.totalRecords ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-gray-600">
+            {summary?.rejectedCount ?? 0} pengajuan ditolak
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-gray-700">Menunggu Persetujuan</p>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+              <Clock className="h-4.5 w-4.5" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tabular-nums text-amber-800">
+            {summary?.pendingCount ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-gray-600">
+            Total {rupiah(summary?.pendingAmount ?? 0)} menunggu keputusan
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { key: "all", label: "Semua" },
+            { key: "PENDING", label: "Menunggu Persetujuan" },
+            { key: "APPROVED", label: "Selesai Dikembalikan" },
+            { key: "REJECTED", label: "Ditolak" },
+          ] as const
+        ).map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => setStatusFilter(f.key)}
+            className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+              statusFilter === f.key
+                ? "border-gray-900 bg-gray-900 text-white"
+                : "border-gray-300 text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari pesanan, pelanggan, atau alasan…"
+          className="h-9 w-full sm:ml-auto sm:w-64"
+        />
+      </div>
+
+      <div className="rounded-xl border bg-card">
+        <div className="flex items-center justify-between border-b px-4 py-3">
+          <p className="text-sm font-semibold">Riwayat Pengembalian Dana</p>
+          <Badge variant="secondary">{filteredItems.length} catatan</Badge>
+        </div>
+
+        {loading ? (
+          <div className="flex justify-center py-14">
+            <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="p-10 text-center text-sm text-muted-foreground">
+            Belum ada pengembalian dana pada filter ini.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tanggal</TableHead>
+                  <TableHead>No. Pesanan</TableHead>
+                  <TableHead>Cabang</TableHead>
+                  <TableHead>Pelanggan / Kasir</TableHead>
+                  <TableHead className="text-right">Nominal</TableHead>
+                  <TableHead>Alasan</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Tindakan</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredItems.map((item) => {
+                  const meta = STATUS_META[item.status];
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="whitespace-nowrap text-xs text-gray-500">
+                        {fmtDate(item.requestedAt)}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">
+                        #{item.orderNumber}
+                      </TableCell>
+                      <TableCell className="text-sm text-gray-600">
+                        {item.branchName ?? "—"}
+                        {item.branchCode ? ` (${item.branchCode})` : ""}
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        <p>{item.customerName || "Tamu"}</p>
+                        <p className="text-xs text-gray-400">
+                          Kasir: {item.cashierName ?? "—"}
+                        </p>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">
+                        {rupiah(item.amount)}
+                      </TableCell>
+                      <TableCell className="max-w-[220px] text-sm text-gray-600">
+                        {item.reason}
+                        {item.decisionNote && (
+                          <span className="mt-0.5 block text-xs text-gray-400">
+                            Catatan: {item.decisionNote}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${meta.className}`}
+                        >
+                          {meta.label}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {item.status === "PENDING" ? (
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              className="bg-green-600 hover:bg-green-700"
+                              onClick={() =>
+                                setDecision({
+                                  refundId: item.id,
+                                  orderNumber: item.orderNumber,
+                                  approve: true,
+                                  amount: item.amount,
+                                })
+                              }
+                            >
+                              Setujui
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-red-600"
+                              onClick={() =>
+                                setDecision({
+                                  refundId: item.id,
+                                  orderNumber: item.orderNumber,
+                                  approve: false,
+                                  amount: item.amount,
+                                })
+                              }
+                            >
+                              Tolak
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-gray-400">
+                            {fmtDate(item.decidedAt)}
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </div>
+
+      <Dialog
+        open={!!decision}
+        onOpenChange={(open) => {
+          if (!open && !deciding) {
+            setDecision(null);
+            setAdminPassword("");
+            setDecisionNote("");
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <form onSubmit={decideRefund} className="space-y-4">
             <DialogHeader>
-              <DialogTitle>{decision?.approve ? "Setujui Refund" : "Tolak Refund"}</DialogTitle>
+              <DialogTitle>
+                {decision?.approve
+                  ? "Setujui Pengembalian Dana"
+                  : "Tolak Pengembalian Dana"}
+              </DialogTitle>
               <DialogDescription>
-                Konfirmasi keputusan untuk order #{decision?.refund.order?.orderNumber || decision?.refund.orderId}.
+                Pesanan #{decision?.orderNumber} · {rupiah(decision?.amount ?? 0)}
               </DialogDescription>
             </DialogHeader>
-            {decision && (
-              <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm whitespace-pre-line">
-                <p>Jumlah: {rupiah(decision.refund.amount)}</p>
-                <p>Kasir: {decision.refund.requester?.name || "kasir"}</p>
-                <p>Alasan: {decision.refund.reason}</p>
-              </div>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="refund-admin-password">Password Admin</Label>
-              <Input id="refund-admin-password" type="password" autoFocus value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} required />
+            <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
+              {decision?.approve
+                ? "Dana akan dikembalikan ke pelanggan dan tercatat di Buku Kas sebagai uang keluar."
+                : "Pengajuan akan ditolak. Dana tetap di toko dan kasir akan melihat keputusan ini."}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="refund-decision-note">Catatan keputusan (opsional)</Label>
-              <Input id="refund-decision-note" value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} />
+              <Label htmlFor="refund-admin-password">Password Anda</Label>
+              <Input
+                id="refund-admin-password"
+                type="password"
+                autoFocus
+                value={adminPassword}
+                onChange={(event) => setAdminPassword(event.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="refund-decision-note">Catatan (opsional)</Label>
+              <Input
+                id="refund-decision-note"
+                value={decisionNote}
+                onChange={(event) => setDecisionNote(event.target.value)}
+                placeholder="Contoh: barang sudah dikembalikan"
+              />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeDecision} disabled={deciding}>Batal</Button>
-              <Button type="submit" disabled={deciding || !adminPassword} className={decision?.approve ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDecision(null)}
+                disabled={deciding}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={deciding || !adminPassword}
+                className={
+                  decision?.approve
+                    ? "bg-green-600 hover:bg-green-700"
+                    : "bg-red-600 hover:bg-red-700"
+                }
+              >
                 {deciding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {decision?.approve ? "Konfirmasi Setujui" : "Konfirmasi Tolak"}
+                {decision?.approve ? (
+                  <>
+                    <CheckCircle2 className="mr-2 h-4 w-4" /> Konfirmasi Setujui
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="mr-2 h-4 w-4" /> Konfirmasi Tolak
+                  </>
+                )}
               </Button>
             </DialogFooter>
           </form>

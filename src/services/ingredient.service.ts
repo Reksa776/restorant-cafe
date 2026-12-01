@@ -86,6 +86,8 @@ export const ingredientService = {
   async create(data: {
     name: string;
     baseUnit?: string;
+    /** Pemasok yang menyuplai bahan baku ini (opsional). */
+    supplierIds?: string[];
   }): Promise<Ingredient> {
     const response = await api.post("/admin/ingredients", data);
     return response.data.data;

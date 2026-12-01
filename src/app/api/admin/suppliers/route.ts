@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth-helpers";
 import {
   listSuppliers,
   createSupplier,
+  toSupplierDto,
 } from "@/services/supplier/supplier.service";
 
 function jsonBody(request: NextRequest) {
@@ -19,6 +20,8 @@ export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAdmin();
     const params = request.nextUrl.searchParams;
+    // Daftar pemasok menyertakan bahan baku yang ditautkan, sehingga halaman
+    // Pembelian bisa menyaring pilihan bahan baku per pemasok.
     const result = await listSuppliers(ctx.restaurantId, {
       search: params.get("search") ?? undefined,
       isActive:
@@ -49,8 +52,11 @@ export async function POST(request: NextRequest) {
       email: typeof body.email === "string" ? body.email : null,
       address: typeof body.address === "string" ? body.address : null,
       notes: typeof body.notes === "string" ? body.notes : null,
+      ingredientIds: Array.isArray(body.ingredientIds)
+        ? body.ingredientIds.filter((id): id is string => typeof id === "string")
+        : undefined,
     });
-    return createdResponse(supplier, "Supplier berhasil ditambahkan");
+    return createdResponse(toSupplierDto(supplier), "Supplier berhasil ditambahkan");
   } catch (error) {
     if (error instanceof AppError) {
       return errorResponse(error.message, error.code, error.statusCode);

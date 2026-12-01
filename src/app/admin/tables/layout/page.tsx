@@ -6,6 +6,7 @@ import { Building2, Loader2 } from "lucide-react";
 import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
 import { FloorLayoutEditor } from "@/components/admin/table-layout/floor-layout-editor";
+import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
 
 /**
  * Admin/Cashier floor layout editor — visual arrangement of tables per branch.
@@ -29,13 +30,16 @@ export default function TableLayoutPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Layout Cafe</h1>
-        <p className="text-gray-500">
-          {isAdminReview
-            ? "Review layout meja per cabang. Perubahan layout dilakukan kasir di lokasi cabang."
-            : "Susun meja dan buat zona area merokok, bebas asap rokok, atau teras di denah. Perubahan berlaku setelah disimpan."}
-        </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Layout Cafe</h1>
+          <p className="text-gray-500">
+            {isAdminReview
+              ? "Review layout meja per cabang. Perubahan layout dilakukan kasir di lokasi cabang."
+              : "Susun meja dan buat zona area merokok, bebas asap rokok, atau teras di denah. Perubahan berlaku setelah disimpan."}
+          </p>
+        </div>
+        <ReportBranchFilter />
       </div>
 
       {branchCtxLoading ? (

@@ -42,6 +42,7 @@ import {
   LifeBuoy,
   Mail,
   MessageCircle,
+  GitBranch,
 } from "lucide-react";
 import {
   buildSupportEmailUrl,
@@ -136,6 +137,7 @@ const navigation: NavEntry[] = [
     icon: Wallet,
     children: [
       { name: "Laporan Penjualan", href: "/admin/reports", icon: BarChart3, roles: ["ADMIN", "CASHIER"], exact: true },
+      { name: "Laporan Antar Cabang", href: "/admin/reports/multi-outlet", icon: GitBranch, roles: ["ADMIN"] },
       { name: "Produk Terlaris", href: "/admin/reports/products", icon: TrendingUp, roles: ["ADMIN", "CASHIER"] },
       { name: "Laba Rugi", href: "/admin/accounting/pnl", icon: PieChart, roles: ["ADMIN"] },
       { name: "Buku Kas", href: "/admin/accounting/cashbook", icon: BookOpen, roles: ["ADMIN"] },

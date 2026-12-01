@@ -4,6 +4,12 @@
 // ============================================================
 import api from "@/lib/axios";
 
+export interface SupplierIngredient {
+  id: string;
+  name: string;
+  baseUnit: string;
+}
+
 export interface Supplier {
   id: string;
   name: string;
@@ -14,6 +20,8 @@ export interface Supplier {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /** Bahan baku master yang ditautkan ke pemasok ini. */
+  ingredients: SupplierIngredient[];
 }
 
 export interface ListSuppliersResult {
@@ -33,6 +41,8 @@ export const supplierService = {
     email?: string | null;
     address?: string | null;
     notes?: string | null;
+    /** Tautkan ke bahan baku master yang sudah ada (tidak membuat master baru). */
+    ingredientIds?: string[];
   }): Promise<Supplier> {
     const response = await api.post("/admin/suppliers", data);
     return response.data.data;
@@ -47,6 +57,7 @@ export const supplierService = {
       address?: string | null;
       notes?: string | null;
       isActive?: boolean;
+      ingredientIds?: string[];
     }
   ): Promise<Supplier> {
     const response = await api.patch(`/admin/suppliers/${id}`, data);

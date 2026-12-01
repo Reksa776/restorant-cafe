@@ -13,7 +13,7 @@ import { normalizeApiError } from "@/lib/api-error-handler";
 import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -38,11 +38,21 @@ import {
   ArrowUpRight,
   Download,
   Loader2,
-  QrCode,
   RefreshCw,
   Scale,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
+
+// ============================================================
+// BUKU KAS — versi bahasa sehari-hari untuk pemilik usaha.
+//
+// Tidak ada istilah Debit/Kredit/Ledger/Journal/Balance. Tiga angka besar di
+// atas menjawab pertanyaan yang paling sering ditanyakan pemilik:
+//   1. Berapa uang yang masuk?
+//   2. Berapa uang yang keluar?
+//   3. Berapa selisih (saldo) kas pada periode ini?
+// ============================================================
 
 const METHOD_OPTIONS: Array<{ value: CashbookMethod; label: string }> = [
   { value: "KASIR", label: "Tunai dari Kasir" },
@@ -54,11 +64,22 @@ const METHOD_OPTIONS: Array<{ value: CashbookMethod; label: string }> = [
 ];
 
 const rupiah = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
-const todayStr = () => new Date().toISOString().slice(0, 10);
+const dateInput = (d: Date) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+const todayStr = () => dateInput(new Date());
+const daysAgoStr = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return dateInput(d);
+};
 const monthStartStr = () => {
   const d = new Date();
   d.setDate(1);
-  return d.toISOString().slice(0, 10);
+  return dateInput(d);
 };
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleString("id-ID", {
@@ -70,18 +91,27 @@ const fmtDate = (iso: string) =>
   });
 
 const SOURCE_LABEL: Record<string, string> = {
-  PAYMENT: "Pembayaran",
-  REFUND: "Uang Dikembalikan",
-  EXPENSE: "Pengeluaran",
+  PAYMENT: "Penjualan",
+  REFUND: "Pengembalian Dana",
+  EXPENSE: "Belanja / Pengeluaran",
 };
 const STATUS_LABEL: Record<string, string> = {
   PAID: "Lunas",
   APPROVED: "Disetujui",
-  REFUNDED: "Uang Dikembalikan",
+  REFUNDED: "Dana Dikembalikan",
   PENDING: "Menunggu",
   SETTLED: "Sudah Diterima",
   CANCELLED: "Dibatalkan",
 };
+
+type PeriodKey = "today" | "7d" | "month" | "custom";
+
+const PERIODS: Array<{ key: PeriodKey; label: string }> = [
+  { key: "today", label: "Hari Ini" },
+  { key: "7d", label: "7 Hari Terakhir" },
+  { key: "month", label: "Bulan Ini" },
+  { key: "custom", label: "Pilih Tanggal" },
+];
 
 export default function CashbookPage() {
   const { role, isLoading: roleLoading } = useUserRole();
@@ -99,6 +129,7 @@ export default function CashbookPage() {
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
+  const [period, setPeriod] = useState<PeriodKey>("month");
   const [dateFrom, setDateFrom] = useState(monthStartStr());
   const [dateTo, setDateTo] = useState(todayStr());
   const [typeFilter, setTypeFilter] = useState("all");
@@ -143,6 +174,21 @@ export default function CashbookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchCtxLoading, roleLoading, isAdmin, page, dateFrom, dateTo, typeFilter, methodFilter, search]);
 
+  const applyPeriod = (key: PeriodKey) => {
+    setPeriod(key);
+    setPage(1);
+    if (key === "today") {
+      setDateFrom(todayStr());
+      setDateTo(todayStr());
+    } else if (key === "7d") {
+      setDateFrom(daysAgoStr(6));
+      setDateTo(todayStr());
+    } else if (key === "month") {
+      setDateFrom(monthStartStr());
+      setDateTo(todayStr());
+    }
+  };
+
   const applySearch = () => {
     setSearch(searchInput.trim());
     setPage(1);
@@ -164,7 +210,7 @@ export default function CashbookPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        throw new Error(body?.message || "Gagal mengekspor buku kas");
+        throw new Error(body?.message || "Gagal mengunduh buku kas");
       }
       const blob = await res.blob();
       const objectUrl = URL.createObjectURL(blob);
@@ -177,122 +223,132 @@ export default function CashbookPage() {
       URL.revokeObjectURL(objectUrl);
     } catch (err) {
       console.error("Failed to export cashbook:", err);
-      toast.error(err instanceof Error ? err.message : "Gagal mengekspor buku kas");
+      toast.error(err instanceof Error ? err.message : "Gagal mengunduh buku kas");
     } finally {
       setIsExporting(false);
     }
   };
 
-  const cards = useMemo(() => {
+  const summaryCards = useMemo(() => {
     if (!summary) return [];
     return [
       {
-        label: "Total Kas Masuk",
+        label: "Total Uang Masuk",
         value: rupiah(summary.totalIn),
+        hint: "Dari penjualan tunai, QRIS, dan pemasukan lain",
         icon: ArrowDownLeft,
-        hint: "KASIR + QRIS",
+        card: "border-emerald-200 bg-emerald-50",
+        iconBox: "bg-emerald-100 text-emerald-700",
+        valueClass: "text-emerald-800",
       },
       {
-        label: "Total Kas Keluar",
+        label: "Total Uang Keluar",
         value: rupiah(summary.totalOut),
+        hint: "Belanja bahan, biaya operasional, dan pengembalian dana",
         icon: ArrowUpRight,
-        hint: "Uang dikembalikan + pengeluaran",
+        card: "border-rose-200 bg-rose-50",
+        iconBox: "bg-rose-100 text-rose-700",
+        valueClass: "text-rose-800",
       },
       {
-        label: "Perubahan Kas Selama Periode",
+        label: "Saldo Akhir Periode",
         value: rupiah(summary.netMovement),
+        hint: "Uang masuk dikurangi uang keluar pada periode ini",
         icon: Scale,
-        hint: "Bukan jumlah uang yang tersedia saat ini",
-      },
-      {
-        label: "Perubahan Uang Tunai",
-        value: rupiah(summary.attributableCash.net),
-        icon: Scale,
-        hint: "Uang tunai masuk dikurangi pengembalian dan pengeluaran tunai; belum termasuk saldo awal",
+        card: "border-sky-200 bg-sky-50",
+        iconBox: "bg-sky-100 text-sky-700",
+        valueClass:
+          summary.netMovement < 0 ? "text-rose-800" : "text-sky-800",
       },
     ];
   }, [summary]);
 
   if (!roleLoading && !isAdmin) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 space-y-3">
+      <div className="flex flex-col items-center justify-center space-y-3 py-20">
         <AlertCircle className="h-10 w-10 text-red-500" />
-        <p className="text-gray-600">Halaman ini hanya untuk admin.</p>
+        <p className="text-gray-600">Halaman ini hanya untuk pemilik usaha.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold">Buku Kas</h1>
           <p className="text-gray-500">
-            Uang yang masuk dan keluar dari pembayaran, pengembalian, dan pengeluaran
+            Semua uang yang masuk dan keluar dari toko Anda, dalam bahasa yang
+            mudah dibaca.
           </p>
         </div>
         <Button size="sm" onClick={handleExport} disabled={isExporting}>
           {isExporting ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="mr-2 h-4 w-4" />
           )}
           Unduh Laporan
         </Button>
       </div>
 
-      {/* Explicit, non-negotiable warnings */}
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 space-y-1">
-        <p>• Jumlah uang yang masuk atau keluar berbeda dari total penjualan.</p>
-        <p>• Saldo awal belum dicatat, jadi jumlah uang kas saat ini belum bisa dihitung.</p>
-        <p>• Belum ada bukti uang pembayaran QRIS sudah masuk ke rekening.</p>
-        <p>• Transaksi tanpa giliran kasir tidak bisa dicocokkan dengan uang di laci kasir.</p>
-        <p>
-          • Tanggal bertanda "perkiraan" memakai waktu transaksi dicatat,
-          bukan waktu uang benar-benar diterima.
-        </p>
-        <p>
-          • Transaksi lama yang belum memiliki cabang tidak ditampilkan
-          jika akun admin dibatasi ke cabang tertentu.
-        </p>
-      </div>
-
-      {truncated && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          Data melebihi batas tampilan — sebagian baris mungkin tidak
-          ditampilkan. Persempit rentang tanggal.
-        </div>
-      )}
-
+      {/* ===== Filter periode 1 klik + cabang ===== */}
       <Card>
-        <CardContent className="pt-6 space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
-              <span className="text-xs text-gray-500">Dari</span>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
-              />
+        <CardContent className="space-y-4 pt-6">
+          <div className="flex flex-wrap items-center gap-2">
+            {PERIODS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                onClick={() => applyPeriod(p.key)}
+                className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
+                  period === p.key
+                    ? "border-gray-900 bg-gray-900 text-white"
+                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+            <div className="ml-auto">
+              <ReportBranchFilter />
             </div>
-            <div className="space-y-1">
-              <span className="text-xs text-gray-500">Sampai</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(1);
-                }}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
-              />
+          </div>
+
+          {(period === "custom" || period === "month" || period === "7d") && (
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="space-y-1">
+                <span className="text-xs text-gray-500">Dari tanggal</span>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => {
+                    setPeriod("custom");
+                    setDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <span className="text-xs text-gray-500">Sampai tanggal</span>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => {
+                    setPeriod("custom");
+                    setDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                  className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+                />
+              </div>
             </div>
+          )}
+
+          <div className="flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Jenis Transaksi</span>
+              <span className="text-xs text-gray-500">Jenis</span>
               <Select
                 value={typeFilter}
                 onValueChange={(v) => {
@@ -302,24 +358,24 @@ export default function CashbookPage() {
                   }
                 }}
               >
-                <SelectTrigger className="w-[140px] h-9 text-sm">
+                <SelectTrigger className="h-9 w-[150px] text-sm">
                   <SelectValue>
                     {typeFilter === "all"
-                      ? "Semua"
+                      ? "Masuk & Keluar"
                       : typeFilter === "IN"
-                        ? "Masuk"
-                        : "Keluar"}
+                        ? "Uang Masuk"
+                        : "Uang Keluar"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua</SelectItem>
-                  <SelectItem value="IN">Masuk</SelectItem>
-                  <SelectItem value="OUT">Keluar</SelectItem>
+                  <SelectItem value="all">Masuk &amp; Keluar</SelectItem>
+                  <SelectItem value="IN">Uang Masuk</SelectItem>
+                  <SelectItem value="OUT">Uang Keluar</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Metode</span>
+              <span className="text-xs text-gray-500">Cara Bayar</span>
               <Select
                 value={methodFilter}
                 onValueChange={(v) => {
@@ -329,16 +385,16 @@ export default function CashbookPage() {
                   }
                 }}
               >
-                <SelectTrigger className="w-[170px] h-9 text-sm">
+                <SelectTrigger className="h-9 w-[180px] text-sm">
                   <SelectValue>
                     {methodFilter === "all"
-                      ? "Semua Metode"
+                      ? "Semua Cara Bayar"
                       : METHOD_OPTIONS.find((m) => m.value === methodFilter)
-                          ?.label ?? "Semua Metode"}
+                          ?.label ?? "Semua Cara Bayar"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua Metode</SelectItem>
+                  <SelectItem value="all">Semua Cara Bayar</SelectItem>
                   {METHOD_OPTIONS.map((m) => (
                     <SelectItem key={m.value} value={m.value}>
                       {m.label}
@@ -348,111 +404,115 @@ export default function CashbookPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Cari (pesanan atau catatan)</span>
+              <span className="text-xs text-gray-500">Cari</span>
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") applySearch();
                 }}
-                placeholder="Cari..."
-                className="h-9 w-[180px] text-sm"
+                placeholder="Nomor pesanan atau catatan…"
+                className="h-9 w-[220px] text-sm"
               />
             </div>
             <div className="ml-auto flex gap-2">
               <Button variant="outline" size="sm" onClick={applySearch}>
                 Cari
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => load()}
-                disabled={loading}
-              >
-                <RefreshCw
-                  className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`}
-                />
-          Muat Ulang
+              <Button variant="outline" size="sm" onClick={() => load()} disabled={loading}>
+                <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                Muat Ulang
               </Button>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
-            <ReportBranchFilter />
           </div>
         </CardContent>
       </Card>
 
+      {/* ===== 3 kartu utama ===== */}
       {summary && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {cards.map((c) => (
-            <Card key={c.label}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{c.label}</CardTitle>
-                <c.icon className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-xl font-bold">{c.value}</div>
-                <p className="text-xs text-gray-400">{c.hint}</p>
-              </CardContent>
-            </Card>
+        <div className="grid gap-4 md:grid-cols-3">
+          {summaryCards.map((c) => (
+            <div
+              key={c.label}
+              className={`rounded-2xl border p-5 ${c.card}`}
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold text-gray-700">{c.label}</p>
+                <span className={`flex h-9 w-9 items-center justify-center rounded-full ${c.iconBox}`}>
+                  <c.icon className="h-4.5 w-4.5" />
+                </span>
+              </div>
+              <p className={`mt-3 text-3xl font-bold tabular-nums ${c.valueClass}`}>
+                {c.value}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-gray-600">{c.hint}</p>
+            </div>
           ))}
         </div>
       )}
 
+      {truncated && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          Data terlalu banyak untuk ditampilkan sekaligus. Persempit rentang
+          tanggal agar semua baris terlihat.
+        </div>
+      )}
+
+      {/* ===== Rincian uang masuk & keluar ===== */}
       {summary && (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Rincian Masuk</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span>Tunai dari penjualan</span>
-                <span className="tabular-nums">{rupiah(summary.inflow.kasir)}</span>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card className="border-emerald-100">
+            <CardContent className="space-y-2 pt-6">
+              <p className="text-sm font-semibold text-emerald-800">
+                Uang Masuk dari Mana Saja
+              </p>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Tunai dari kasir</span>
+                <span className="font-medium tabular-nums">{rupiah(summary.inflow.kasir)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1">
-                  <QrCode className="h-3.5 w-3.5" /> QRIS (belum dicairkan)
-                </span>
-                <span className="tabular-nums">{rupiah(summary.inflow.qris)}</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">QRIS (belum masuk rekening)</span>
+                <span className="font-medium tabular-nums">{rupiah(summary.inflow.qris)}</span>
               </div>
               {summary.inflow.other > 0 && (
-                <div className="flex justify-between">
-                  <span>Metode pembayaran lain</span>
-                  <span className="tabular-nums">{rupiah(summary.inflow.other)}</span>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Cara bayar lain</span>
+                  <span className="font-medium tabular-nums">{rupiah(summary.inflow.other)}</span>
                 </div>
               )}
+              <div className="flex justify-between border-t border-emerald-100 pt-2 text-sm font-semibold text-emerald-900">
+                <span>Total masuk</span>
+                <span className="tabular-nums">{rupiah(summary.inflow.total)}</span>
+              </div>
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Rincian Keluar</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span>Uang dikembalikan tunai</span>
-                <span className="tabular-nums">{rupiah(summary.outflow.refundKasir)}</span>
+
+          <Card className="border-rose-100">
+            <CardContent className="space-y-2 pt-6">
+              <p className="text-sm font-semibold text-rose-800">
+                Uang Keluar untuk Apa Saja
+              </p>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Dikembalikan ke pelanggan (tunai)</span>
+                <span className="font-medium tabular-nums">{rupiah(summary.outflow.refundKasir)}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Uang dikembalikan non-tunai</span>
-                <span className="tabular-nums">{rupiah(summary.outflow.refundQris)}</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Dikembalikan ke pelanggan (QRIS/transfer)</span>
+                <span className="font-medium tabular-nums">{rupiah(summary.outflow.refundQris)}</span>
               </div>
               {summary.outflow.refundUnknown > 0 && (
-                <div className="flex justify-between">
-                  <span>Pengembalian (metode belum diketahui)</span>
-                  <span className="tabular-nums">
-                    {rupiah(summary.outflow.refundUnknown)}
-                  </span>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Pengembalian (cara bayar tidak tercatat)</span>
+                  <span className="font-medium tabular-nums">{rupiah(summary.outflow.refundUnknown)}</span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span>Pengeluaran tunai</span>
-                <span className="tabular-nums">{rupiah(summary.outflow.expenseCash)}</span>
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Belanja &amp; biaya operasional (tunai)</span>
+                <span className="font-medium tabular-nums">{rupiah(summary.outflow.expenseCash)}</span>
               </div>
-              <div className="flex justify-between">
-                <span>Pengeluaran non-tunai</span>
-                <span className="tabular-nums">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Belanja &amp; biaya operasional (non-tunai)</span>
+                <span className="font-medium tabular-nums">
                   {rupiah(
                     summary.outflow.expenseTransfer +
                       summary.outflow.expenseQris +
@@ -461,49 +521,39 @@ export default function CashbookPage() {
                   )}
                 </span>
               </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Indikator</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span>Pembayaran non-tunai yang masuk</span>
-                <span className="tabular-nums">{rupiah(summary.nonCash.in)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Pembayaran pada pesanan yang dibatalkan</span>
-                <span className="tabular-nums">
-                  {summary.collectedOnCancelledOrders.count} ·{" "}
-                  {rupiah(summary.collectedOnCancelledOrders.amount)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Tanpa giliran kasir</span>
-                <span className="tabular-nums">
-                  {summary.unattributedShift.count} ·{" "}
-                  {rupiah(summary.unattributedShift.inAmount + summary.unattributedShift.outAmount)}
-                </span>
+              <div className="flex justify-between border-t border-rose-100 pt-2 text-sm font-semibold text-rose-900">
+                <span>Total keluar</span>
+                <span className="tabular-nums">{rupiah(summary.outflow.total)}</span>
               </div>
             </CardContent>
           </Card>
         </div>
       )}
 
+      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+        <p>
+          Angka ini mencatat pergerakan uang selama periode, bukan jumlah uang
+          yang ada di laci atau rekening saat ini. Saldo awal belum dihitung,
+          dan uang QRIS dianggap masuk saat transaksi tercatat — belum tentu
+          sudah cair ke rekening.
+        </p>
+      </div>
+
+      {/* ===== Daftar transaksi ===== */}
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Mutasi Kas ({total})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent className="pt-6">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-base font-semibold">Daftar Uang Masuk &amp; Keluar</p>
+            <Badge variant="secondary">{total} catatan</Badge>
+          </div>
+
           {loading ? (
             <div className="flex items-center justify-center py-10">
               <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-12 space-y-3">
+            <div className="flex flex-col items-center justify-center space-y-3 py-12">
               <AlertCircle className="h-9 w-9 text-red-500" />
               <p className="text-gray-600">{error}</p>
               <Button variant="outline" onClick={() => load()}>
@@ -512,7 +562,7 @@ export default function CashbookPage() {
             </div>
           ) : entries.length === 0 ? (
             <p className="py-10 text-center text-sm text-gray-400">
-              Belum ada mutasi kas pada filter ini.
+              Belum ada uang masuk atau keluar pada periode ini.
             </p>
           ) : (
             <>
@@ -520,14 +570,12 @@ export default function CashbookPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Tanggal</TableHead>
-                        <TableHead>Asal Transaksi</TableHead>
-                      <TableHead>Tipe</TableHead>
-                      <TableHead>Metode</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead>Tanggal &amp; Jam</TableHead>
+                      <TableHead>Sumber / Keterangan</TableHead>
+                      <TableHead className="text-right">Uang Masuk</TableHead>
+                      <TableHead className="text-right">Uang Keluar</TableHead>
+                      <TableHead>Cara Bayar</TableHead>
                       <TableHead>Cabang</TableHead>
-                        <TableHead>Pesanan / Giliran Kasir</TableHead>
-                      <TableHead className="text-right">Nominal</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -540,47 +588,29 @@ export default function CashbookPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-sm">
-                          {SOURCE_LABEL[e.source] ?? e.source}
+                          <p className="font-medium text-gray-800">
+                            {SOURCE_LABEL[e.source] ?? e.source}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {e.orderNumber ? `Pesanan ${e.orderNumber}` : null}
+                            {e.categoryName ? ` · ${e.categoryName}` : null}
+                            {e.note ? ` · ${e.note}` : null}
+                            {!e.orderNumber && !e.categoryName && !e.note
+                              ? e.status
+                                ? STATUS_LABEL[e.status] ?? e.status
+                                : "—"
+                              : null}
+                          </p>
                         </TableCell>
-                        <TableCell>
-                          <Badge
-                            className={
-                              e.type === "IN"
-                                ? "bg-green-100 text-green-700 border border-green-200"
-                                : "bg-red-50 text-red-700 border border-red-200"
-                            }
-                          >
-                            {e.type === "IN" ? "Masuk" : "Keluar"}
-                          </Badge>
+                        <TableCell className="text-right font-medium tabular-nums text-emerald-700">
+                          {e.type === "IN" ? rupiah(e.amount) : "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums text-rose-700">
+                          {e.type === "OUT" ? rupiah(e.amount) : "—"}
                         </TableCell>
                         <TableCell className="text-sm">{e.methodLabel}</TableCell>
-                        <TableCell className="text-xs text-gray-500">
-                          {e.status ? STATUS_LABEL[e.status] ?? e.status : "—"}
-                        </TableCell>
                         <TableCell className="text-sm text-gray-500">
-                          {e.branchCode ? `${e.branchCode}` : "—"}
-                        </TableCell>
-                        <TableCell className="text-xs text-gray-500">
-                          {e.orderNumber ? `Pesanan ${e.orderNumber}` : "—"}
-                          {e.shiftNumber ? ` / ${e.shiftNumber}` : ""}
-                          {!e.shiftAttributed && e.source !== "EXPENSE" && (
-                            <span className="ml-1 text-amber-600" title="Belum dicocokkan dengan giliran kasir">
-                              !
-                            </span>
-                          )}
-                          {e.onCancelledOrder && (
-                            <Badge variant="secondary" className="ml-1 text-[10px]">
-                              Pesanan Dibatalkan
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell
-                          className={`text-right tabular-nums font-medium ${
-                            e.type === "IN" ? "text-green-700" : "text-red-700"
-                          }`}
-                        >
-                          {e.type === "IN" ? "+" : "−"}
-                          {rupiah(e.amount)}
+                          {e.branchCode ?? "—"}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -589,7 +619,7 @@ export default function CashbookPage() {
               </div>
 
               {totalPages > 1 && (
-                <div className="flex items-center justify-between pt-4 mt-4 border-t">
+                <div className="mt-4 flex items-center justify-between border-t pt-4">
                   <p className="text-xs text-gray-500">
                     Halaman {page} dari {totalPages}
                   </p>

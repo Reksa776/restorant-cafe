@@ -9,6 +9,7 @@ import {
 } from "@/services/purchase.service";
 import { supplierService } from "@/services/supplier.service";
 import { useBranchContext } from "@/hooks/use-branch-context";
+import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
 import { useUserRole } from "@/hooks/use-user-role";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -117,13 +118,16 @@ export default function PurchasesPage() {
           <p className="text-gray-500">Kelola transaksi pembelian barang</p>
         </div>
         {isAdmin && (
-          <Link
-            href="/admin/purchasing/purchases/new"
-            className={cn(buttonVariants({ variant: "default" }), "w-full sm:w-auto")}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            Buat Pembelian
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <ReportBranchFilter />
+            <Link
+              href="/admin/purchasing/purchases/new"
+              className={cn(buttonVariants({ variant: "default" }), "w-full sm:w-auto")}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Buat Pembelian
+            </Link>
+          </div>
         )}
       </div>
 

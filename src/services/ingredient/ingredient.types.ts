@@ -7,6 +7,8 @@ import { z } from "zod/v4";
 export const CreateIngredientSchema = z.object({
   name: z.string().min(1, "Nama bahan baku wajib diisi").max(100),
   baseUnit: z.enum(["PCS", "GRAM", "KG", "ML", "LITER"]).default("PCS"),
+  /** Pemasok yang menyuplai bahan baku ini (opsional, hanya tautan). */
+  supplierIds: z.array(z.string().min(1)).max(50).optional(),
 });
 
 export const UpdateIngredientSchema = z.object({

@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import api from "@/lib/axios";
 import { buildTenantTableUrl } from "@/lib/tenant-url";
 import { useBranchContext } from "@/hooks/use-branch-context";
+import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import {
@@ -86,7 +87,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 export default function TablesPage() {
-  const { isLoading: branchCtxLoading, branchId } = useBranchContext();
+  const { isLoading: branchCtxLoading, branchId, branches } = useBranchContext();
   const [tables, setTables] = useState<RestaurantTable[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -97,6 +98,7 @@ export default function TablesPage() {
     number: "",
     name: "",
     capacity: "4",
+    branchId: "",
   });
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [qrTable, setQrTable] = useState<RestaurantTable | null>(null);
@@ -192,12 +194,15 @@ export default function TablesPage() {
         await tableService.updateTable(editingTable.id, data);
         toast.success("Meja berhasil diupdate");
       } else {
-        await tableService.createTable(data);
+        await tableService.createTable({
+          ...data,
+          branchId: form.branchId || undefined,
+        });
         toast.success("Meja berhasil dibuat");
       }
       setIsDialogOpen(false);
       setEditingTable(null);
-      setForm({ number: "", name: "", capacity: "4" });
+      setForm({ number: "", name: "", capacity: "4", branchId: "" });
       loadTables();
     } catch (error) {
       console.error("Failed to save table:", error);
@@ -293,17 +298,25 @@ export default function TablesPage() {
           <h1 className="text-3xl font-bold">Meja</h1>
           <p className="text-gray-500">Kelola meja dan link QR restoran</p>
         </div>
-        <Button
-          onClick={() => {
-            setEditingTable(null);
-            setForm({ number: "", name: "", capacity: "4" });
-            setIsDialogOpen(true);
-          }}
-          className="w-full sm:w-auto"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          Tambah Meja
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ReportBranchFilter />
+          <Button
+            onClick={() => {
+              setEditingTable(null);
+              setForm({
+                number: "",
+                name: "",
+                capacity: "4",
+                branchId: branchId ?? (branches.length === 1 ? branches[0].id : ""),
+              });
+              setIsDialogOpen(true);
+            }}
+            className="w-full sm:w-auto"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Tambah Meja
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -433,6 +446,7 @@ export default function TablesPage() {
                               number: table.number.toString(),
                               name: table.name,
                               capacity: table.capacity.toString(),
+                              branchId: table.branch?.id ?? "",
                             });
                             setIsDialogOpen(true);
                           }}
@@ -503,6 +517,54 @@ export default function TablesPage() {
                 placeholder="Kapasitas"
               />
             </div>
+            {editingTable ? (
+              <div>
+                <Label>Cabang Meja</Label>
+                <p className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                  {editingTable.branch
+                    ? `${editingTable.branch.name} (${editingTable.branch.code})`
+                    : "Tanpa cabang"}
+                </p>
+                <p className="mt-1 text-xs text-gray-400">
+                  Cabang meja tidak diubah dari sini agar meja yang sudah punya
+                  riwayat pesanan tidak berpindah outlet.
+                </p>
+              </div>
+            ) : (
+            <div>
+              <Label>Cabang Meja</Label>
+              <Select
+                value={form.branchId || "__none__"}
+                onValueChange={(value) => {
+                  const v = value ?? "";
+                  setForm({
+                    ...form,
+                    branchId: v === "__none__" ? "" : v,
+                  });
+                }}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {branches.find((b) => b.id === form.branchId)
+                      ? `${branches.find((b) => b.id === form.branchId)?.name} (${branches.find((b) => b.id === form.branchId)?.code})`
+                      : "Pilih cabang (opsional)"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Tanpa cabang</SelectItem>
+                  {branches.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {b.name} ({b.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-xs text-gray-400">
+                Meja otomatis terhubung ke cabang yang dipilih agar laporan dan
+                QR meja sesuai outlet.
+              </p>
+            </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDialogOpen(false)}>

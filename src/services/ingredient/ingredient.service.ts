@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { NotFoundError, ConflictError } from "@/lib/errors";
+import { NotFoundError, ConflictError, ValidationError } from "@/lib/errors";
 import type { CreateIngredientInput, UpdateIngredientInput, GetIngredientsInput } from "./ingredient.types";
 
 // ============================================================
@@ -30,6 +30,27 @@ export class IngredientService {
         baseUnit: input.baseUnit,
       },
     });
+
+    // Tautan pemasok bersifat OPSIONAL dan hanya menghubungkan bahan baku
+    // master yang baru dibuat ke pemasok milik restoran yang sama.
+    const supplierIds = [
+      ...new Set((input.supplierIds ?? []).filter((id) => id.trim())),
+    ];
+    if (supplierIds.length > 0) {
+      const suppliers = await prisma.supplier.findMany({
+        where: { restaurantId, id: { in: supplierIds } },
+        select: { id: true },
+      });
+      if (suppliers.length !== supplierIds.length) {
+        throw new ValidationError("Sebagian pemasok tidak ditemukan");
+      }
+      await prisma.supplierIngredient.createMany({
+        data: supplierIds.map((supplierId) => ({
+          supplierId,
+          ingredientId: ingredient.id,
+        })),
+      });
+    }
 
     return ingredient;
   }

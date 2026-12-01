@@ -5,6 +5,7 @@ import {
   supplierService,
   type Supplier,
 } from "@/services/supplier.service";
+import { ingredientService } from "@/services/ingredient.service";
 import { useUserRole } from "@/hooks/use-user-role";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -53,6 +54,13 @@ const EMPTY_FORM: SupplierForm = {
   notes: "",
 };
 
+/** Semua bahan baku master, dipakai untuk menautkan pemasok. */
+interface IngredientOption {
+  id: string;
+  name: string;
+  baseUnit: string;
+}
+
 export default function SuppliersPage() {
   const { role, isLoading: roleLoading } = useUserRole();
   const isAdmin = role === "ADMIN";
@@ -67,6 +75,32 @@ export default function SuppliersPage() {
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const saveInFlight = useRef(false);
+
+  // ===== Bahan baku yang disuplai =====
+  // Menu ini HANYA menautkan pemasok ke master bahan baku yang sudah dibuat
+  // pemilik di Stok & Bahan Baku. Tidak ada master baru yang dibuat di sini.
+  const [allIngredients, setAllIngredients] = useState<IngredientOption[]>([]);
+  const [ingredientSearch, setIngredientSearch] = useState("");
+  const [selectedIngredientIds, setSelectedIngredientIds] = useState<string[]>([]);
+
+  const loadIngredients = useCallback(async () => {
+    try {
+      const first = await ingredientService.list({ isActive: "true", page: 1, limit: 100 });
+      const byId = new Map<string, IngredientOption>();
+      for (const item of first.items) {
+        byId.set(item.id, { id: item.id, name: item.name, baseUnit: item.baseUnit });
+      }
+      for (let page = 2; page <= Math.min(first.totalPages, 10); page++) {
+        const next = await ingredientService.list({ isActive: "true", page, limit: 100 });
+        for (const item of next.items) {
+          byId.set(item.id, { id: item.id, name: item.name, baseUnit: item.baseUnit });
+        }
+      }
+      setAllIngredients([...byId.values()]);
+    } catch (error) {
+      console.error("Failed to load ingredients:", error);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,9 +122,15 @@ export default function SuppliersPage() {
     return () => clearTimeout(t);
   }, [load, roleLoading]);
 
+  useEffect(() => {
+    if (!roleLoading) void loadIngredients();
+  }, [roleLoading, loadIngredients]);
+
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setSelectedIngredientIds([]);
+    setIngredientSearch("");
     setDialogOpen(true);
   };
 
@@ -103,6 +143,8 @@ export default function SuppliersPage() {
       address: s.address ?? "",
       notes: s.notes ?? "",
     });
+    setSelectedIngredientIds((s.ingredients ?? []).map((i) => i.id));
+    setIngredientSearch("");
     setDialogOpen(true);
   };
 
@@ -122,6 +164,7 @@ export default function SuppliersPage() {
           email: form.email.trim() || null,
           address: form.address.trim() || null,
           notes: form.notes.trim() || null,
+          ingredientIds: selectedIngredientIds,
         });
         toast.success("Supplier berhasil diperbarui");
       } else {
@@ -131,11 +174,13 @@ export default function SuppliersPage() {
           email: form.email.trim() || null,
           address: form.address.trim() || null,
           notes: form.notes.trim() || null,
+          ingredientIds: selectedIngredientIds,
         });
         toast.success("Supplier berhasil ditambahkan");
       }
       setDialogOpen(false);
       setForm(EMPTY_FORM);
+      setSelectedIngredientIds([]);
       setEditing(null);
       load();
     } catch (error) {
@@ -206,8 +251,9 @@ export default function SuppliersPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Nama</TableHead>
+                                        <TableHead>Nama</TableHead>
                     <TableHead>Kontak</TableHead>
+                    <TableHead>Bahan Baku</TableHead>
                     <TableHead>Alamat</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Aksi</TableHead>
@@ -232,6 +278,27 @@ export default function SuppliersPage() {
                         )}
                         {!s.phone && !s.email && (
                           <p className="text-xs text-gray-400">—</p>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {(s.ingredients ?? []).length === 0 ? (
+                          <span className="text-xs text-gray-400">Belum ditautkan</span>
+                        ) : (
+                          <div className="flex max-w-[220px] flex-wrap gap-1">
+                            {(s.ingredients ?? []).slice(0, 2).map((ing) => (
+                              <span
+                                key={ing.id}
+                                className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600"
+                              >
+                                {ing.name}
+                              </span>
+                            ))}
+                            {(s.ingredients ?? []).length > 2 && (
+                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">
+                                +{(s.ingredients ?? []).length - 2} lagi
+                              </span>
+                            )}
+                          </div>
                         )}
                       </TableCell>
                       <TableCell className="max-w-[180px] truncate text-sm text-gray-500">
@@ -337,6 +404,65 @@ export default function SuppliersPage() {
                 placeholder="Catatan tambahan"
                 rows={2}
               />
+            </div>
+
+            {/* Bahan baku yang disuplai — hanya menautkan master yang sudah ada. */}
+            <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+              <div>
+                <Label className="text-sm">Bahan Baku yang Disuplai</Label>
+                <p className="text-xs text-gray-500">
+                  Pilih dari daftar bahan baku yang sudah ada. Ingin bahan baru?
+                  Tambahkan dulu di menu Stok &amp; Bahan Baku.
+                </p>
+              </div>
+              <Input
+                value={ingredientSearch}
+                onChange={(e) => setIngredientSearch(e.target.value)}
+                placeholder="Cari bahan baku…"
+                className="h-8 bg-white text-sm"
+              />
+              {allIngredients.length === 0 ? (
+                <p className="text-xs text-gray-400">
+                  Belum ada bahan baku di master. Tambahkan lewat menu Stok &amp;
+                  Bahan Baku.
+                </p>
+              ) : (
+                <div className="max-h-40 space-y-1 overflow-y-auto rounded-md bg-white p-2 ring-1 ring-gray-200">
+                  {allIngredients
+                    .filter((ing) =>
+                      ing.name.toLowerCase().includes(ingredientSearch.trim().toLowerCase())
+                    )
+                    .map((ing) => {
+                      const checked = selectedIngredientIds.includes(ing.id);
+                      return (
+                        <label
+                          key={ing.id}
+                          className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-gray-50"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setSelectedIngredientIds((prev) =>
+                                checked
+                                  ? prev.filter((id) => id !== ing.id)
+                                  : [...prev, ing.id]
+                              )
+                            }
+                            className="h-4 w-4 rounded border-gray-300"
+                          />
+                          <span className="truncate">{ing.name}</span>
+                          <span className="ml-auto text-[11px] text-gray-400">
+                            {ing.baseUnit}
+                          </span>
+                        </label>
+                      );
+                    })}
+                </div>
+              )}
+              <p className="text-[11px] text-gray-500">
+                {selectedIngredientIds.length} bahan baku dipilih
+              </p>
             </div>
           </div>
           <DialogFooter>

@@ -123,8 +123,10 @@ export default function MultiOutletReportPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Laporan Multi Outlet</h1>
-          <p className="text-gray-500">Perbandingan performa seluruh cabang</p>
+          <h1 className="text-3xl font-bold">Laporan Antar Cabang</h1>
+          <p className="text-gray-500">
+            Bandingkan performa setiap cabang dalam satu halaman
+          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>

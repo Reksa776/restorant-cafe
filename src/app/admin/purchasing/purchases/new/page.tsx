@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { purchaseService } from "@/services/purchase.service";
 import { supplierService, type Supplier } from "@/services/supplier.service";
 import { ingredientService, type Ingredient } from "@/services/ingredient.service";
@@ -113,6 +114,8 @@ export default function NewPurchasePage() {
   const [supplierId, setSupplierId] = useState("");
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [notes, setNotes] = useState("");
+  /** Tampilkan seluruh master bahan baku, bukan hanya milik pemasok terpilih. */
+  const [showAllIngredients, setShowAllIngredients] = useState(false);
   const [ingredientItems, setIngredientItems] = useState<DraftIngredientItem[]>([
     emptyIngredientItem(),
   ]);
@@ -139,6 +142,31 @@ export default function NewPurchasePage() {
       })
       .finally(() => setLoadingOptions(false));
   }, [ctxLoading, branchId, branches]);
+
+  /** Bahan baku yang ditautkan ke pemasok terpilih (master existing). */
+  const selectedSupplier = suppliers.find((s) => s.id === supplierId) ?? null;
+  const supplierIngredientIds = new Set(
+    (selectedSupplier?.ingredients ?? []).map((ing) => ing.id)
+  );
+  const availableIngredients =
+    !selectedSupplier || showAllIngredients
+      ? ingredients
+      : ingredients.filter((ing) => supplierIngredientIds.has(ing.id));
+
+  /** Pilih pemasok + buang baris bahan baku yang bukan milik pemasok tsb. */
+  const handleSupplierChange = (nextSupplierId: string) => {
+    setSupplierId(nextSupplierId);
+    const nextSupplier = suppliers.find((s) => s.id === nextSupplierId);
+    const allowed = new Set((nextSupplier?.ingredients ?? []).map((ing) => ing.id));
+    if (!nextSupplier || allowed.size === 0) return;
+    setIngredientItems((prev) =>
+      prev.map((it) =>
+        it.ingredientId && !allowed.has(it.ingredientId)
+          ? emptyIngredientItem()
+          : it
+      )
+    );
+  };
 
   const setIngredientItem = (index: number, patch: Partial<DraftIngredientItem>) => {
     setIngredientItems((prev) =>
@@ -252,7 +280,7 @@ export default function NewPurchasePage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>Supplier *</Label>
-              <Select value={supplierId} onValueChange={(v) => setSupplierId(v || "")}>
+              <Select value={supplierId} onValueChange={(v) => handleSupplierChange(v || "")}>
                 <SelectTrigger>
                   <SelectValue>
                     {suppliers.find((s) => s.id === supplierId)?.name ?? "Pilih supplier"}
@@ -322,6 +350,42 @@ export default function NewPurchasePage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
+          {/* Bahan baku otomatis tersaring sesuai pemasok yang dipilih. */}
+          {selectedSupplier && (
+            <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 text-sm">
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={showAllIngredients}
+                  onChange={(e) => setShowAllIngredients(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300"
+                />
+                <span className="text-gray-700">
+                  Tampilkan semua bahan baku
+                  <span className="block text-xs text-gray-500">
+                    {showAllIngredients
+                      ? `Menampilkan seluruh ${ingredients.length} bahan baku master.`
+                      : `Menampilkan ${supplierIngredientIds.size} bahan baku yang disuplai ${selectedSupplier.name}.`}
+                  </span>
+                </span>
+              </label>
+              <div className="mt-2 flex flex-wrap gap-3 text-xs">
+                <Link
+                  href="/admin/stock/ingredients"
+                  className="font-medium text-brand-primary hover:underline"
+                >
+                  + Buat Bahan Baku Baru
+                </Link>
+                <Link
+                  href="/admin/purchasing/suppliers"
+                  className="font-medium text-gray-600 hover:underline"
+                >
+                  Atur bahan baku pemasok
+                </Link>
+              </div>
+            </div>
+          )}
+
           {ingredientItems.map((it, index) => {
             const lt = ingredientLineTotal(it);
             const selectedIng = ingredients.find((x) => x.id === it.ingredientId);
@@ -344,11 +408,17 @@ export default function NewPurchasePage() {
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {ingredients.map((ing) => (
-                        <SelectItem key={ing.id} value={ing.id}>
-                          {ing.name} ({ing.baseUnit})
-                        </SelectItem>
-                      ))}
+                      {availableIngredients.length === 0 ? (
+                        <div className="px-2 py-2 text-xs text-gray-500">
+                          Pemasok ini belum punya bahan baku tertaut.
+                        </div>
+                      ) : (
+                        availableIngredients.map((ing) => (
+                          <SelectItem key={ing.id} value={ing.id}>
+                            {ing.name} ({ing.baseUnit})
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
