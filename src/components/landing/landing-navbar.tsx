@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { UtensilsCrossed } from "lucide-react";
-import { APP_NAME, TRIAL_CTA } from "./landing-data";
+import type { PublicPlatformSettings } from "@/lib/platform-settings.shared";
 
 const NAV_LINKS = [
   { href: "#fitur", label: "Fitur Unggulan" },
@@ -14,8 +14,19 @@ const NAV_LINKS = [
  *
  * Intentionally a SERVER component (no mobile drawer JS): the anchor links are
  * hidden on small screens and only the two action buttons remain.
+ *
+ * Brand and CTA copy come from PlatformSetting (`/super-admin/settings`), so
+ * renaming the app or closing registration updates this bar immediately.
  */
-export default function LandingNavbar() {
+export default function LandingNavbar({
+  settings,
+}: {
+  settings: PublicPlatformSettings;
+}) {
+  const trialDays = settings.defaultTrialDays;
+  const ctaLabel =
+    trialDays > 0 ? `Coba Gratis ${trialDays} Hari` : "Daftar Gratis";
+
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -24,7 +35,7 @@ export default function LandingNavbar() {
             <UtensilsCrossed className="h-5 w-5" />
           </span>
           <span className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-            {APP_NAME}
+            {settings.appName}
           </span>
         </Link>
 
@@ -53,13 +64,26 @@ export default function LandingNavbar() {
           >
             Masuk
           </a>
-          <Link
-            href="/register"
-            className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800"
-          >
-            <span className="hidden sm:inline">{TRIAL_CTA}</span>
-            <span className="sm:hidden">Coba Gratis</span>
-          </Link>
+          {settings.registrationOpen ? (
+            <Link
+              href="/register"
+              className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800"
+            >
+              <span className="hidden sm:inline">{ctaLabel}</span>
+              <span className="sm:hidden">
+                {trialDays > 0 ? "Coba Gratis" : "Daftar"}
+              </span>
+            </Link>
+          ) : (
+            <span
+              aria-disabled="true"
+              title="Pendaftaran toko baru sementara ditutup"
+              className="cursor-not-allowed rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500"
+            >
+              <span className="hidden sm:inline">Pendaftaran Ditutup</span>
+              <span className="sm:hidden">Tutup</span>
+            </span>
+          )}
         </div>
       </div>
     </header>

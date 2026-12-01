@@ -8,6 +8,7 @@ import {
   updatePlatformSettings,
 } from "@/lib/super-admin-data";
 import { requireSuperAdmin } from "@/lib/superadmin";
+import { invalidatePublicPlatformSettings } from "@/lib/platform-settings";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -234,6 +235,9 @@ export async function PATCH(request: NextRequest) {
           ? { paymentInstructions: clean(paymentInstructions) }
           : {}),
       });
+      // The public projection (landing/login/admin shell) is cached briefly;
+      // drop it so the next render already shows the saved brand.
+      invalidatePublicPlatformSettings();
     }
 
     return NextResponse.json({

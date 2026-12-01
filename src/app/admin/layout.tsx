@@ -39,7 +39,15 @@ import {
   Landmark,
   Monitor,
   Loader2,
+  LifeBuoy,
+  Mail,
+  MessageCircle,
 } from "lucide-react";
+import {
+  buildSupportEmailUrl,
+  buildWhatsappUrl,
+} from "@/lib/platform-settings.shared";
+import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
 import { Button } from "@/components/ui/button";
 import { performLogout } from "@/lib/logout-client";
 import { useUserRole, type StaffRole } from "@/hooks/use-user-role";
@@ -201,8 +209,19 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { role } = useUserRole();
   const { branding } = useBranding();
+  const platform = usePublicPlatformSettings();
 
   const isStaff = role === "CASHIER" || role === "KITCHEN";
+  // Central SaaS brand + help card are for the OWNER only. Kasir/Dapur keep
+  // their store identity and work menu — no platform branding at all.
+  const isOwner = role === "ADMIN";
+  const whatsappUrl = isOwner
+    ? buildWhatsappUrl(
+        platform.supportWhatsapp,
+        `Halo Admin ${platform.appName}, saya butuh bantuan.`
+      )
+    : null;
+  const emailUrl = isOwner ? buildSupportEmailUrl(platform.supportEmail) : null;
 
   // Owners get the grouped menu, filtered by role. Staff get ONLY their work
   // screens. Server-side API guards are the real enforcement — hiding items
@@ -250,11 +269,21 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col">
       {/* Logo + site name — from the SAME RestaurantSettings branding as
           the customer app (fallback: 🍽️ + "Restoran"). */}
-      <div className="flex h-16 items-center justify-center gap-2 border-b border-gray-200 px-3">
+      <div className="flex min-h-16 items-center justify-center gap-2 border-b border-gray-200 px-3 py-2.5">
         <AdminBrandLogo url={branding.logoUrl} alt={branding.siteName} />
-        <span className="text-xl font-bold text-brand-primary truncate">
-          {branding.siteName}
-        </span>
+        <div className="min-w-0">
+          <span className="block truncate text-xl font-bold text-brand-primary">
+            {branding.siteName}
+          </span>
+          {isOwner ? (
+            <span
+              className="block truncate text-[10px] font-medium text-gray-400"
+              title={`${platform.appName} — ${platform.tagline}`}
+            >
+              {platform.appName} · {platform.tagline}
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {/* Navigation — only this area scrolls; brand header and the
@@ -349,6 +378,42 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             sidebar. The cross-tenant settlement queue stays available only
             through its own /superadmin surface. */}
       </nav>
+
+      {/* Owner help card — help channels from PlatformSetting.
+          CASHIER/KITCHEN never see this (isOwner gate). */}
+      {isOwner && (whatsappUrl || emailUrl) ? (
+        <div className="mx-4 mb-2 rounded-lg border border-gray-200 bg-gray-50 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+            <LifeBuoy className="h-3.5 w-3.5" />
+            Hubungi Bantuan
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-gray-500">
+            Tim {platform.appName} siap membantu operasional toko Anda.
+          </p>
+          <div className="mt-2 space-y-1">
+            {whatsappUrl ? (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 hover:underline"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp Bantuan
+              </a>
+            ) : null}
+            {emailUrl ? (
+              <a
+                href={emailUrl}
+                className="flex items-center gap-1.5 break-all text-[11px] font-semibold text-gray-700 hover:underline"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" />
+                {platform.supportEmail}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {/* Role chip (bottom, above logout) */}
       <div className="px-4 pb-2">

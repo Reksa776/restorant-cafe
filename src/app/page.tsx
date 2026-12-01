@@ -8,8 +8,8 @@ import HowItWorksSection from "@/components/landing/how-it-works-section";
 import LandingFooter from "@/components/landing/landing-footer";
 import LandingNavbar from "@/components/landing/landing-navbar";
 import PricingSection from "@/components/landing/pricing-section";
-import { APP_NAME, TRIAL_LABEL } from "@/components/landing/landing-data";
 import { extractSubdomainSlug } from "@/lib/tenant-url";
+import { getPublicPlatformSettings } from "@/lib/platform-settings";
 import { getPublicPlans } from "@/services/saas/plan-catalog.service";
 
 // ============================================================
@@ -26,12 +26,23 @@ import { getPublicPlans } from "@/services/saas/plan-catalog.service";
 //
 // Only the host is read here — no cookies, no searchParams — so the landing
 // still renders without any customer/session data.
+//
+// Brand, tagline, help contacts, registration switch and trial length all come
+// from PlatformSetting (/super-admin/settings), never from hardcoded copy.
 // ============================================================
 
-export const metadata: Metadata = {
-  title: `${APP_NAME} — Kasir, QR Order Meja & Stok Bahan Baku Resto`,
-  description: `POS restoran multi-cabang dengan subdomain otomatis, pembayaran QRIS, QR self-order meja, resep & HPP, serta laporan laba rugi. ${TRIAL_LABEL} untuk akun baru.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getPublicPlatformSettings();
+  const trial =
+    settings.defaultTrialDays > 0
+      ? ` Gratis coba ${settings.defaultTrialDays} hari untuk akun baru.`
+      : "";
+
+  return {
+    title: `${settings.appName} — Kasir, QR Order Meja & Stok Bahan Baku Resto`,
+    description: `${settings.tagline} POS restoran multi-cabang dengan subdomain otomatis, pembayaran QRIS, QR self-order meja, resep & HPP, serta laporan laba rugi.${trial}`,
+  };
+}
 
 export default async function HomePage() {
   const headerList = await headers();
@@ -52,19 +63,26 @@ export default async function HomePage() {
   // Prices come from the DB catalog managed in /super-admin/pricing/plans;
   // `getPublicPlans` falls back to the static defaults if the DB is
   // unreachable, so this page never renders without a price list.
-  const plans = await getPublicPlans();
+  const [plans, settings] = await Promise.all([
+    getPublicPlans(),
+    getPublicPlatformSettings(),
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <LandingNavbar />
+      <LandingNavbar settings={settings} />
       <main className="flex-1">
-        <HeroSection />
-        <FeatureSection />
+        <HeroSection settings={settings} />
+        <FeatureSection trialDays={settings.defaultTrialDays} />
         <HowItWorksSection />
-        <PricingSection plans={plans} />
+        <PricingSection
+          plans={plans}
+          registrationOpen={settings.registrationOpen}
+          trialDays={settings.defaultTrialDays}
+        />
         <FaqSection />
       </main>
-      <LandingFooter />
+      <LandingFooter settings={settings} />
     </div>
   );
 }

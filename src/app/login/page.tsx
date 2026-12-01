@@ -34,6 +34,12 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { APP_NAME, ROOT_DOMAIN } from "@/components/landing/landing-data";
+import {
+  buildSupportEmailUrl,
+  buildWhatsappUrl,
+  type PublicPlatformSettings,
+} from "@/lib/platform-settings.shared";
+import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
 
 // ============================================================
 // /login — TWO hosts, TWO experiences.
@@ -501,10 +507,20 @@ const OWNER_FEATURES = [
 function OwnerPortal({
   justRegistered,
   initialEmail,
+  platform,
 }: {
   justRegistered: boolean;
   initialEmail: string;
+  platform: PublicPlatformSettings;
 }) {
+  // Help channels come from /super-admin/settings — only rendered when the
+  // Super Admin actually filled a WhatsApp number / support email.
+  const whatsappUrl = buildWhatsappUrl(
+    platform.supportWhatsapp,
+    `Halo Admin ${platform.appName}, saya butuh bantuan untuk masuk ke aplikasi.`
+  );
+  const emailUrl = buildSupportEmailUrl(platform.supportEmail);
+
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-[1.06fr_1fr]">
       {/* Left — executive SaaS branding */}
@@ -521,12 +537,12 @@ function OwnerPortal({
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-500 text-white">
               <UtensilsCrossed className="h-5 w-5" />
             </span>
-            <div className="leading-tight">
-              <p className="text-base font-bold tracking-tight text-white">
-                {APP_NAME}
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-base font-bold tracking-tight text-white">
+                {platform.appName}
               </p>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-indigo-300">
-                Aplikasi Restoran
+              <p className="line-clamp-2 max-w-[15rem] text-[10px] font-medium leading-snug text-indigo-300">
+                {platform.tagline}
               </p>
             </div>
           </div>
@@ -578,6 +594,21 @@ function OwnerPortal({
 
       {/* Right — owner sign-in */}
       <main className="flex min-h-screen flex-col bg-slate-50 px-5 py-6 sm:px-8 lg:min-h-0 lg:px-10 xl:px-14">
+        {/* Brand lockup on small screens (the dark aside is hidden < lg). */}
+        <div className="mb-5 flex items-center gap-2.5 lg:hidden">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-900 text-white">
+            <UtensilsCrossed className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900">
+              {platform.appName}
+            </p>
+            <p className="truncate text-[11px] text-slate-500">
+              {platform.tagline}
+            </p>
+          </div>
+        </div>
+
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/"
@@ -623,6 +654,31 @@ function OwnerPortal({
             <div className="mt-5">
               <StaffLinkCard rootDomain={ROOT_DOMAIN} />
             </div>
+
+            {whatsappUrl || emailUrl ? (
+              <p className="mt-5 text-center text-xs text-slate-500">
+                Butuh bantuan? Hubungi Admin{" "}
+                {whatsappUrl ? (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-indigo-600 hover:underline"
+                  >
+                    via WhatsApp
+                  </a>
+                ) : null}
+                {whatsappUrl && emailUrl ? " atau " : null}
+                {emailUrl ? (
+                  <a
+                    href={emailUrl}
+                    className="font-semibold text-indigo-600 hover:underline"
+                  >
+                    via Email
+                  </a>
+                ) : null}
+              </p>
+            ) : null}
 
             <p className="mt-6 text-center text-xs text-slate-500">
               Belum punya akun bisnis?{" "}
@@ -928,6 +984,7 @@ function StorePortal({
 // ------------------------------------------------------------
 
 export default function LoginPage() {
+  const platform = usePublicPlatformSettings();
   const [hostInfo, setHostInfo] = useState<HostInfo | null>(null);
   const [justRegistered, setJustRegistered] = useState(false);
   const [emailParam, setEmailParam] = useState("");
@@ -1041,6 +1098,7 @@ export default function LoginPage() {
       <OwnerPortal
         justRegistered={justRegistered}
         initialEmail={emailParam}
+        platform={platform}
       />
     );
   }

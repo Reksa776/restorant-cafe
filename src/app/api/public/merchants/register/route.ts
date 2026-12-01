@@ -90,7 +90,7 @@ function isUniqueViolation(error: unknown, target?: string): boolean {
     : String(metaTarget ?? "").includes(target);
 }
 
-async function createTenant(input: RegisterMerchantInput) {
+async function createTenant(input: RegisterMerchantInput, trialDays: number) {
   const passwordHash = await bcrypt.hash(input.password, 12);
 
   return prisma.$transaction(async (tx) => {
@@ -134,10 +134,11 @@ async function createTenant(input: RegisterMerchantInput) {
       data: { restaurantId: restaurant.id },
     });
 
-    // Phase 4 — every new tenant starts on the STARTER free trial (14 days,
-    // 1 branch, 150 transactions/month, 2 staff). Created in the SAME
-    // transaction as the tenant, so a registration can never leave a
-    // restaurant without a subscription row.
+    // Phase 4 — every new tenant starts on the STARTER free trial
+    // (`trialDays` = PlatformSetting.defaultTrialDays, fallback 14; 1 branch,
+    // 150 transactions/month, 2 staff). Created in the SAME transaction as the
+    // tenant, so a registration can never leave a restaurant without a
+    // subscription row.
     await tx.restaurantSubscription.create({
       data: {
         restaurantId: restaurant.id,
@@ -146,7 +147,7 @@ async function createTenant(input: RegisterMerchantInput) {
         status: "TRIAL",
         extraBranchesCount: 0,
         currentPeriodStart: new Date(),
-        currentPeriodEnd: addDays(new Date(), STARTER_TRIAL_DAYS),
+        currentPeriodEnd: addDays(new Date(), trialDays),
       },
     });
 
@@ -204,7 +205,7 @@ export async function POST(request: NextRequest) {
     // missing settings row.
     const platform = await prisma.platformSetting.findUnique({
       where: { id: "platform" },
-      select: { registrationOpen: true },
+      select: { registrationOpen: true, defaultTrialDays: true },
     });
     if (platform && !platform.registrationOpen) {
       throw new ForbiddenError(
@@ -212,14 +213,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // The landing page advertises PlatformSetting.defaultTrialDays, so the
+    // tenant must actually receive that many days. 0/unset keeps the catalog
+    // default so onboarding never creates an already-expired trial.
+    const trialDays =
+      platform?.defaultTrialDays && platform.defaultTrialDays > 0
+        ? platform.defaultTrialDays
+        : STARTER_TRIAL_DAYS;
+
     let created: Awaited<ReturnType<typeof createTenant>>;
     try {
-      created = await createTenant(parsed.data);
+      created = await createTenant(parsed.data, trialDays);
     } catch (error) {
       // Slug race: another registration claimed the generated slug between
       // the check and the insert. Retry once with a fresh suffix.
       if (isUniqueViolation(error, "slug")) {
-        created = await createTenant(parsed.data);
+        created = await createTenant(parsed.data, trialDays);
       } else {
         throw error;
       }

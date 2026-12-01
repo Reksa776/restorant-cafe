@@ -1,9 +1,5 @@
-import { PLAN_CATALOG } from "@/lib/subscription";
-import {
-  LANDING_FEATURES,
-  TRIAL_LABEL,
-  featureBadge,
-} from "./landing-data";
+import { PLAN_CATALOG, STARTER_TRIAL_DAYS } from "@/lib/subscription";
+import { LANDING_FEATURES, featureBadge } from "./landing-data";
 
 /**
  * Feature grid with tier badges.
@@ -11,7 +7,11 @@ import {
  * Every badge is derived from PLAN_CATALOG (via `featureBadge`), so this page
  * can never advertise a capability on a plan that does not include it.
  */
-export default function FeatureSection() {
+export default function FeatureSection({
+  trialDays = STARTER_TRIAL_DAYS,
+}: {
+  trialDays?: number;
+}) {
   return (
     <section id="fitur" className="scroll-mt-20 bg-white py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -24,7 +24,10 @@ export default function FeatureSection() {
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
             Akun baru otomatis mendapat paket{" "}
-            <strong>{PLAN_CATALOG.STARTER.name}</strong> dengan {TRIAL_LABEL}.
+            <strong>{PLAN_CATALOG.STARTER.name}</strong>{" "}
+            {trialDays > 0
+              ? `dengan gratis coba ${trialDays} hari.`
+              : "tanpa biaya."}{" "}
             Fitur operasional yang lebih dalam terbuka setelah Anda berlangganan
             — tanpa migrasi data, tanpa ganti aplikasi.
           </p>

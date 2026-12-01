@@ -3,16 +3,17 @@ import {
   ArrowRight,
   Check,
   LayoutGrid,
+  MessageCircle,
   QrCode,
   Sparkles,
   TrendingUp,
+  UtensilsCrossed,
 } from "lucide-react";
 import {
-  DEMO_STORE_PATH,
-  EXAMPLE_STOREFRONT,
-  TRIAL_LABEL,
-  formatRupiah,
-} from "./landing-data";
+  buildWhatsappUrl,
+  type PublicPlatformSettings,
+} from "@/lib/platform-settings.shared";
+import { DEMO_STORE_PATH, EXAMPLE_STOREFRONT, formatRupiah } from "./landing-data";
 
 const TRUST_POINTS = [
   "Kasir & shift karyawan",
@@ -27,7 +28,17 @@ const TRUST_POINTS = [
  * numbers), not live data — hence `aria-hidden` on the mockup and the
  * "Ilustrasi" caption underneath.
  */
-export default function HeroSection() {
+export default function HeroSection({
+  settings,
+}: {
+  settings: PublicPlatformSettings;
+}) {
+  const trialDays = settings.defaultTrialDays;
+  const whatsappUrl = buildWhatsappUrl(
+    settings.supportWhatsapp,
+    `Halo Admin ${settings.appName}, saya ingin bertanya tentang pendaftaran toko baru.`
+  );
+
   return (
     <section className="relative overflow-hidden bg-slate-950">
       {/* Ambient glow + grid, purely decorative. */}
@@ -40,9 +51,26 @@ export default function HeroSection() {
       <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-emerald-200">
+            {/* Brand identity — comes from /super-admin/settings. */}
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-emerald-300 ring-1 ring-white/15">
+                <UtensilsCrossed className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-lg font-bold tracking-tight text-white">
+                  {settings.appName}
+                </p>
+                <p className="truncate text-xs text-slate-400">
+                  {settings.tagline}
+                </p>
+              </div>
+            </div>
+
+            <span className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-emerald-200">
               <Sparkles className="h-3.5 w-3.5" />
-              {TRIAL_LABEL} · tanpa biaya setup
+              {trialDays > 0
+                ? `Gratis Coba ${trialDays} Hari · tanpa biaya setup`
+                : "Tanpa biaya setup"}
             </span>
 
             <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl">
@@ -59,14 +87,36 @@ export default function HeroSection() {
               stok bahan baku terpotong sendiri — tanpa install aplikasi.
             </p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link
-                href="/register"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition-colors hover:bg-emerald-300"
-              >
-                Mulai Gratis Sekarang
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {settings.registrationOpen ? (
+                <Link
+                  href="/register"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition-colors hover:bg-emerald-300"
+                >
+                  {trialDays > 0
+                    ? `Mulai Gratis ${trialDays} Hari`
+                    : "Mulai Gratis Sekarang"}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <span
+                  aria-disabled="true"
+                  className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-700 px-5 py-3 text-sm font-semibold text-slate-300"
+                >
+                  Pendaftaran Toko Baru Sementara Ditutup
+                </span>
+              )}
+              {!settings.registrationOpen && whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition-colors hover:bg-emerald-300"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Hubungi Bantuan WhatsApp
+                </a>
+              ) : null}
               <Link
                 href={DEMO_STORE_PATH}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10"
@@ -77,7 +127,9 @@ export default function HeroSection() {
             </div>
 
             <p className="mt-3 text-xs text-slate-400">
-              Registrasi ±1 menit · Subdomain otomatis · Tanpa kartu kredit
+              {settings.registrationOpen
+                ? "Registrasi ±1 menit · Subdomain otomatis · Tanpa kartu kredit"
+                : "Pendaftaran dibuka kembali setelah pengumuman dari admin."}
             </p>
 
             <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2">

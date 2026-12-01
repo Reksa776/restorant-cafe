@@ -9,6 +9,8 @@ import { ingredientService } from "@/services/ingredient.service";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import { useBranchContext } from "@/hooks/use-branch-context";
+import { useUserRole } from "@/hooks/use-user-role";
+import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
 import { OrderScanner } from "@/components/admin/order-scanner";
 import { DashboardAnalytics } from "@/components/admin/analytics/dashboard-analytics";
 import {
@@ -57,6 +59,11 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 export default function DashboardPage() {
   const router = useRouter();
   const { isLoading: branchCtxLoading } = useBranchContext();
+  const { role } = useUserRole();
+  // Application brand for the OWNER header only; staff screens never render
+  // central SaaS branding (they keep the store identity from the sidebar).
+  const platform = usePublicPlatformSettings();
+  const isOwner = role === "ADMIN";
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [stockAlertCount, setStockAlertCount] = useState<number | null>(null);
@@ -158,6 +165,12 @@ export default function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
+          {isOwner ? (
+            <p className="mb-1 truncate text-[11px] font-semibold text-gray-400">
+              {platform.appName}
+              <span className="ml-1.5 font-normal">· {platform.tagline}</span>
+            </p>
+          ) : null}
           <h1 className="text-3xl font-bold">Ringkasan Hari Ini</h1>
           <p className="text-gray-500">
             Penjualan, pesanan, dan stok bahan toko Anda hari ini.

@@ -6,6 +6,7 @@ import { ArrowRight, Check, Sparkles, Store } from "lucide-react";
 import {
   PLAN_CATALOG,
   PLAN_ORDER,
+  STARTER_TRIAL_DAYS,
   addonBranchPrice,
   type BillingCycleCode,
   type PlanCode,
@@ -50,7 +51,17 @@ function fallbackPlans(): PublicPlan[] {
  * `plans` comes from the DB catalog (managed in /super-admin/pricing/plans), so
  * a price edited by the platform owner is what visitors and merchants see.
  */
-export default function PricingSection({ plans }: { plans?: PublicPlan[] }) {
+export default function PricingSection({
+  plans,
+  registrationOpen = true,
+  trialDays = STARTER_TRIAL_DAYS,
+}: {
+  plans?: PublicPlan[];
+  /** PlatformSetting.registrationOpen — closed disables every sign-up CTA. */
+  registrationOpen?: boolean;
+  /** PlatformSetting.defaultTrialDays — shown on the free plan. */
+  trialDays?: number;
+}) {
   const [cycle, setCycle] = useState<BillingCycleCode>("MONTHLY");
   const isYearly = cycle === "YEARLY";
   const displayPlans = plans && plans.length > 0 ? plans : fallbackPlans();
@@ -164,7 +175,9 @@ export default function PricingSection({ plans }: { plans?: PublicPlan[] }) {
 
                   {isFree ? (
                     <p className="mt-1 text-[11px] font-medium text-emerald-600">
-                      Free Trial 14 hari
+                      {trialDays > 0
+                        ? `Gratis Coba ${trialDays} Hari`
+                        : "Paket gratis"}
                     </p>
                   ) : monthlyEquivalent ? (
                     <p className="mt-1 text-[11px] font-medium text-emerald-600">
@@ -217,17 +230,26 @@ export default function PricingSection({ plans }: { plans?: PublicPlan[] }) {
                   ))}
                 </ul>
 
-                <Link
-                  href={`/register?plan=${code}`}
-                  className={`mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors ${
-                    isPro
-                      ? "bg-slate-900 text-white hover:bg-slate-800"
-                      : "border border-slate-300 text-slate-800 hover:bg-slate-50"
-                  }`}
-                >
-                  {isFree ? "Mulai Gratis" : `Pilih ${plan.name}`}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                {registrationOpen ? (
+                  <Link
+                    href={`/register?plan=${code}`}
+                    className={`mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors ${
+                      isPro
+                        ? "bg-slate-900 text-white hover:bg-slate-800"
+                        : "border border-slate-300 text-slate-800 hover:bg-slate-50"
+                    }`}
+                  >
+                    {isFree ? "Mulai Gratis" : `Pilih ${plan.name}`}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <span
+                    aria-disabled="true"
+                    className="mt-5 inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-400"
+                  >
+                    Pendaftaran Ditutup
+                  </span>
+                )}
               </article>
             );
           })}
