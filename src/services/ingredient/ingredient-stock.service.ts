@@ -566,11 +566,70 @@ export async function listIngredientStock(
   branchFilters: string[] | undefined,
   branchId?: string | null
 ) {
-  const branchWhere = branchId
-    ? { branchId }
-    : branchFilters?.length
-      ? { branchId: { in: branchFilters } }
-      : {};
+  // Satu cabang dipilih: tampilkan SEMUA bahan baku aktif restoran, termasuk
+  // yang belum punya saldo stok di cabang itu (stok 0). Bahan baku yang baru
+  // didaftarkan langsung terlihat sehingga bisa diubah/dihapus.
+  if (branchId) {
+    const [branch, ingredients] = await Promise.all([
+      prisma.branch.findFirst({
+        where: { id: branchId, restaurantId },
+        select: { id: true, name: true, code: true },
+      }),
+      prisma.ingredient.findMany({
+        where: { restaurantId, isActive: true },
+        select: {
+          id: true,
+          name: true,
+          baseUnit: true,
+          isActive: true,
+          purchasePrice: true,
+          primarySupplierId: true,
+          branchIngredients: {
+            where: { branchId },
+            select: {
+              id: true,
+              stock: true,
+              averageCost: true,
+              lastPurchaseCost: true,
+            },
+            take: 1,
+          },
+        },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    // Cabang di luar restoran / tidak ada → tidak ada data yang boleh dibaca.
+    if (!branch) return [];
+
+    return ingredients.map((ing) => {
+      const balance = ing.branchIngredients[0] ?? null;
+      return {
+        id: balance?.id ?? `${branch.id}:${ing.id}`,
+        branchId: branch.id,
+        branchName: branch.name,
+        branchCode: branch.code,
+        ingredientId: ing.id,
+        ingredientName: ing.name,
+        baseUnit: ing.baseUnit,
+        stock: balance ? Number(balance.stock) : 0,
+        averageCost:
+          balance?.averageCost != null ? Number(balance.averageCost) : null,
+        lastPurchaseCost:
+          balance?.lastPurchaseCost != null
+            ? Number(balance.lastPurchaseCost)
+            : null,
+        isActive: ing.isActive,
+        purchasePrice:
+          ing.purchasePrice != null ? Number(ing.purchasePrice) : null,
+        primarySupplierId: ing.primarySupplierId,
+      };
+    });
+  }
+
+  const branchWhere = branchFilters?.length
+    ? { branchId: { in: branchFilters } }
+    : {};
 
   const rows = await prisma.branchIngredient.findMany({
     where: {
@@ -579,7 +638,16 @@ export async function listIngredientStock(
       ingredient: { restaurantId, isActive: true },
     },
     include: {
-      ingredient: { select: { id: true, name: true, baseUnit: true, isActive: true } },
+      ingredient: {
+        select: {
+          id: true,
+          name: true,
+          baseUnit: true,
+          isActive: true,
+          purchasePrice: true,
+          primarySupplierId: true,
+        },
+      },
       branch: { select: { id: true, name: true, code: true } },
     },
     orderBy: { ingredient: { name: "asc" } },
@@ -598,6 +666,10 @@ export async function listIngredientStock(
     averageCost: r.averageCost != null ? Number(r.averageCost) : null,
     lastPurchaseCost: r.lastPurchaseCost != null ? Number(r.lastPurchaseCost) : null,
     isActive: r.ingredient.isActive,
+    // Edit Bahan Baku — master reference price + optional main supplier.
+    purchasePrice:
+      r.ingredient.purchasePrice != null ? Number(r.ingredient.purchasePrice) : null,
+    primarySupplierId: r.ingredient.primarySupplierId,
   }));
 }
 

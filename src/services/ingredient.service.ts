@@ -4,11 +4,20 @@
 // ============================================================
 import api from "@/lib/axios";
 
+export interface IngredientSupplierRef {
+  id: string;
+  name: string;
+}
+
 export interface Ingredient {
   id: string;
   name: string;
   baseUnit: string;
   isActive: boolean;
+  /** Harga beli satuan acuan milik master (null = belum diisi). */
+  purchasePrice: number | null;
+  primarySupplierId: string | null;
+  primarySupplier: IngredientSupplierRef | null;
   branchCount: number;
   createdAt: string;
   updatedAt: string;
@@ -38,6 +47,9 @@ export interface IngredientStockRow {
   lastPurchaseCost: number | null;
   /** G.3 — ingredient master active flag. */
   isActive: boolean;
+  /** Harga beli satuan acuan dari master (null = belum diisi). */
+  purchasePrice: number | null;
+  primarySupplierId: string | null;
 }
 
 export interface IngredientStockMovementRow {
@@ -88,6 +100,8 @@ export const ingredientService = {
     baseUnit?: string;
     /** Pemasok yang menyuplai bahan baku ini (opsional). */
     supplierIds?: string[];
+    purchasePrice?: number | null;
+    primarySupplierId?: string | null;
   }): Promise<Ingredient> {
     const response = await api.post("/admin/ingredients", data);
     return response.data.data;
@@ -99,10 +113,28 @@ export const ingredientService = {
       name?: string;
       baseUnit?: string;
       isActive?: boolean;
+      /** null mengosongkan harga beli satuan. */
+      purchasePrice?: number | null;
+      /** null menghapus pemasok utama (tautan pemasok lain tetap). */
+      primarySupplierId?: string | null;
     }
   ): Promise<Ingredient> {
-    const response = await api.put(`/admin/ingredients/${id}`, data);
+    const response = await api.patch(`/admin/ingredients/${id}`, data);
     return response.data.data;
+  },
+
+  /**
+   * Hapus bahan baku. Server bisa mengarsipkan (bila sudah ada riwayat) dan
+   * mengembalikan pesan yang siap ditampilkan ke pemilik.
+   */
+  async remove(
+    id: string
+  ): Promise<{ action: "DELETED" | "ARCHIVED"; message: string }> {
+    const response = await api.delete(`/admin/ingredients/${id}`);
+    return {
+      action: response.data?.data?.action ?? "DELETED",
+      message: response.data?.message ?? "Bahan baku berhasil dihapus",
+    };
   },
 
   async getStock(params?: {

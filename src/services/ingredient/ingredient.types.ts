@@ -4,17 +4,32 @@ import { z } from "zod/v4";
 // Ingredient Validation Schemas
 // ============================================================
 
+/** Harga beli satuan acuan (Rupiah). null = kosongkan. */
+const PurchasePriceSchema = z
+  .number()
+  .min(0, "Harga beli satuan tidak boleh negatif")
+  .max(9_999_999_999, "Harga beli satuan terlalu besar")
+  .nullable();
+
 export const CreateIngredientSchema = z.object({
   name: z.string().min(1, "Nama bahan baku wajib diisi").max(100),
   baseUnit: z.enum(["PCS", "GRAM", "KG", "ML", "LITER"]).default("PCS"),
   /** Pemasok yang menyuplai bahan baku ini (opsional, hanya tautan). */
   supplierIds: z.array(z.string().min(1)).max(50).optional(),
+  /** Harga beli satuan acuan milik master (opsional). */
+  purchasePrice: PurchasePriceSchema.optional(),
+  /** Pemasok utama (opsional) — hanya tautan, tidak membuat data baru. */
+  primarySupplierId: z.string().min(1).nullable().optional(),
 });
 
 export const UpdateIngredientSchema = z.object({
   name: z.string().min(1, "Nama bahan baku wajib diisi").max(100).optional(),
   baseUnit: z.enum(["PCS", "GRAM", "KG", "ML", "LITER"]).optional(),
   isActive: z.boolean().optional(),
+  /** Harga beli satuan acuan; null mengosongkan nilai. */
+  purchasePrice: PurchasePriceSchema.optional(),
+  /** Pemasok utama; null menghapus pemasok utama (tautan pemasok lain tetap). */
+  primarySupplierId: z.string().min(1).nullable().optional(),
 });
 
 export const GetIngredientsSchema = z.object({

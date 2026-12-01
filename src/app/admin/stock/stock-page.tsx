@@ -34,7 +34,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Minus, Plus, Store, Save, Lock, PackagePlus } from "lucide-react";
+import {
+  Loader2,
+  Minus,
+  Plus,
+  Store,
+  Save,
+  Lock,
+  PackagePlus,
+  Pencil,
+  Trash2,
+  AlertTriangle,
+} from "lucide-react";
 import { toast } from "sonner";
 
 /**
@@ -359,6 +370,19 @@ function IngredientStockTab({
     supplierId: "__none__",
   });
 
+  // ===== Ubah / Hapus bahan baku (master, ADMIN) =====
+  const [editItem, setEditItem] = useState<IngredientStockRow | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    baseUnit: "GRAM",
+    purchasePrice: "",
+    supplierId: "__none__",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deleteItem, setDeleteItem] = useState<IngredientStockRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const loadItems = useCallback(async () => {
     if (!workingBranchId) return;
     try {
@@ -432,10 +456,13 @@ function IngredientStockTab({
       const created = await ingredientService.create({
         name,
         baseUnit: newIngredient.baseUnit,
-        supplierIds:
+        // Harga beli satuan juga disimpan di master sebagai acuan, sementara
+        // biaya stok awal tetap dicatat lewat penyesuaian stok resmi di bawah.
+        purchasePrice: openingCost ?? null,
+        primarySupplierId:
           newIngredient.supplierId === "__none__"
-            ? undefined
-            : [newIngredient.supplierId],
+            ? null
+            : newIngredient.supplierId,
       });
 
       if (openingStock > 0 && workingBranchId) {
@@ -464,6 +491,76 @@ function IngredientStockTab({
       toast.error(msg);
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openEdit = (item: IngredientStockRow) => {
+    setEditItem(item);
+    setEditForm({
+      name: item.ingredientName,
+      baseUnit: item.baseUnit,
+      purchasePrice: item.purchasePrice != null ? String(item.purchasePrice) : "",
+      supplierId: item.primarySupplierId ?? "__none__",
+    });
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editItem) return;
+    const name = editForm.name.trim();
+    if (!name) {
+      toast.error("Nama bahan baku wajib diisi");
+      return;
+    }
+    const priceRaw = editForm.purchasePrice.trim();
+    const purchasePrice = priceRaw === "" ? null : Number(priceRaw);
+    if (
+      purchasePrice !== null &&
+      (!Number.isFinite(purchasePrice) || purchasePrice < 0)
+    ) {
+      toast.error("Harga beli satuan tidak valid");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await ingredientService.update(editItem.ingredientId, {
+        name,
+        baseUnit: editForm.baseUnit,
+        purchasePrice,
+        primarySupplierId:
+          editForm.supplierId === "__none__" ? null : editForm.supplierId,
+      });
+      toast.success("Data bahan baku berhasil diperbarui");
+      setEditItem(null);
+      await loadItems();
+    } catch (error) {
+      const msg =
+        (error as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Gagal menyimpan perubahan bahan baku";
+      toast.error(msg);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteItem) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const result = await ingredientService.remove(deleteItem.ingredientId);
+      toast.success(result.message);
+      setDeleteItem(null);
+      await loadItems();
+    } catch (error) {
+      // Pesan dari server (mis. masih dipakai di resep menu) ditampilkan
+      // langsung di dialog agar pemilik tahu menu mana yang harus diubah.
+      const msg =
+        (error as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Gagal menghapus bahan baku";
+      setDeleteError(msg);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -576,6 +673,9 @@ function IngredientStockTab({
                     {" · "}
                     Harga beli terakhir:{" "}
                     {item.lastPurchaseCost != null ? rupiah(item.lastPurchaseCost) : "—"}
+                    {" · "}
+                    Harga beli satuan:{" "}
+                    {item.purchasePrice != null ? rupiah(item.purchasePrice) : "—"}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -624,20 +724,45 @@ function IngredientStockTab({
                         {item.stock} {UNIT_LABELS[item.baseUnit] || item.baseUnit}
                       </span>
                       {isAdmin && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-9"
-                          onClick={() => {
-                            setAdjusting(item.ingredientId);
-                            setTargetStock((prev) => ({
-                              ...prev,
-                              [item.ingredientId]: String(item.stock),
-                            }));
-                          }}
-                        >
-                          Sesuaikan
-                        </Button>
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-9"
+                            onClick={() => {
+                              setAdjusting(item.ingredientId);
+                              setTargetStock((prev) => ({
+                                ...prev,
+                                [item.ingredientId]: String(item.stock),
+                              }));
+                            }}
+                          >
+                            Sesuaikan
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9"
+                            title="Ubah data bahan baku"
+                            aria-label={`Ubah ${item.ingredientName}`}
+                            onClick={() => openEdit(item)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9 text-red-600 hover:bg-red-50 hover:text-red-700"
+                            title="Hapus bahan baku"
+                            aria-label={`Hapus ${item.ingredientName}`}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeleteItem(item);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </>
                       )}
                     </>
                   )}
@@ -793,6 +918,185 @@ function IngredientStockTab({
           <Button onClick={handleCreateIngredient} disabled={creating}>
             {creating && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
             Simpan Bahan Baku
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* ===== Ubah Data Bahan Baku ===== */}
+    <Dialog
+      open={editItem !== null}
+      onOpenChange={(open) => {
+        if (!open && !savingEdit) setEditItem(null);
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Ubah Data Bahan Baku</DialogTitle>
+          <DialogDescription>
+            Perbarui nama, satuan, harga beli satuan, atau pemasok utama. Jumlah
+            stok tidak berubah dari sini — pakai tombol Sesuaikan untuk
+            menyesuaikan stok.
+          </DialogDescription>
+        </DialogHeader>
+        {editItem && (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+              Stok saat ini:{" "}
+              <b>
+                {editItem.stock}{" "}
+                {UNIT_LABELS[editItem.baseUnit] || editItem.baseUnit}
+              </b>
+              {" · "}
+              WAC:{" "}
+              <b>
+                {editItem.averageCost != null
+                  ? rupiah(editItem.averageCost)
+                  : "belum ada"}
+              </b>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="editIngName">Nama Bahan Baku *</Label>
+              <Input
+                id="editIngName"
+                value={editForm.name}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, name: e.target.value }))
+                }
+                placeholder="Contoh: Beras Premium"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>Satuan *</Label>
+              <Select
+                value={editForm.baseUnit}
+                onValueChange={(v) =>
+                  setEditForm((f) => ({ ...f, baseUnit: v || "GRAM" }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {UNIT_LABELS[editForm.baseUnit] ?? editForm.baseUnit}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(UNIT_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="editIngPrice">Harga Beli Satuan</Label>
+              <Input
+                id="editIngPrice"
+                type="number"
+                min={0}
+                step="0.01"
+                value={editForm.purchasePrice}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, purchasePrice: e.target.value }))
+                }
+                placeholder="Rp per satuan (boleh dikosongkan)"
+              />
+              <p className="text-xs text-gray-400">
+                Hanya sebagai acuan harga. Nilai modal (HPP) tetap dihitung dari
+                harga pembelian yang benar-benar diterima.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label>Pemasok Utama (opsional)</Label>
+              <Select
+                value={editForm.supplierId}
+                onValueChange={(v) =>
+                  setEditForm((f) => ({ ...f, supplierId: v || "__none__" }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {editForm.supplierId === "__none__"
+                      ? "Belum ditentukan"
+                      : suppliers.find((s) => s.id === editForm.supplierId)?.name ??
+                        "Belum ditentukan"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Belum ditentukan</SelectItem>
+                  {suppliers.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => setEditItem(null)}
+            disabled={savingEdit}
+          >
+            Batal
+          </Button>
+          <Button onClick={handleSaveEdit} disabled={savingEdit || !editItem}>
+            {savingEdit && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+            Simpan Perubahan
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    {/* ===== Hapus Bahan Baku ===== */}
+    <Dialog
+      open={deleteItem !== null}
+      onOpenChange={(open) => {
+        if (!open && !deleting) {
+          setDeleteItem(null);
+          setDeleteError(null);
+        }
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Hapus Bahan Baku</DialogTitle>
+          <DialogDescription className="text-gray-600">
+            Apakah Anda yakin ingin menghapus bahan baku{" "}
+            <b className="text-gray-900">{deleteItem?.ingredientName}</b>?
+            Tindakan ini tidak dapat dibatalkan.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Bahan baku yang masih dipakai di resep menu tidak bisa dihapus. Bahan
+          baku yang sudah punya riwayat pembelian atau stok akan dinonaktifkan
+          agar laporan dan riwayat HPP tetap utuh.
+        </div>
+
+        {deleteError && (
+          <div className="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>{deleteError}</p>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setDeleteItem(null);
+              setDeleteError(null);
+            }}
+            disabled={deleting}
+          >
+            Batal
+          </Button>
+          <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            {deleting && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+            Ya, Hapus Bahan
           </Button>
         </DialogFooter>
       </DialogContent>

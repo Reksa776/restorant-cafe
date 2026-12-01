@@ -1612,6 +1612,8 @@ model Supplier {
   restaurant  Restaurant           @relation(fields: [restaurantId], references: [id])
   purchases   Purchase[]
   ingredients SupplierIngredient[]
+  // Bahan baku yang menetapkan pemasok ini sebagai PEMASOK UTAMA.
+  primaryForIngredients Ingredient[] @relation("IngredientPrimarySupplier")
 
   // Idempotency within a tenant: two different restaurants may each have a
   // supplier named the same; within ONE restaurant the name is unique.
@@ -1759,15 +1761,21 @@ model StockMovement {
 // ============================================================
 
 model Ingredient {
-  id           String         @id @default(cuid())
+  id           String   @id @default(cuid())
   restaurantId String
   name         String
   baseUnit     IngredientUnit @default(PCS)
   isActive     Boolean        @default(true)
+  // Harga beli satuan acuan yang diisi pemilik (informasi master, bukan HPP).
+  // HPP tetap memakai WAC pembelian (BranchIngredient.averageCost).
+  purchasePrice Decimal? @db.Decimal(12, 2)
+  // Pemasok utama bersifat opsional dan tidak menghapus tautan pemasok lain.
+  primarySupplierId String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
   restaurant               Restaurant                @relation(fields: [restaurantId], references: [id])
+  primarySupplier          Supplier?                 @relation("IngredientPrimarySupplier", fields: [primarySupplierId], references: [id], onDelete: SetNull)
   branchIngredients        BranchIngredient[]
   ingredientStockMovements IngredientStockMovement[]
   purchaseIngredients      PurchaseIngredient[]
@@ -1779,6 +1787,7 @@ model Ingredient {
   @@unique([restaurantId, name])
   @@index([restaurantId])
   @@index([restaurantId, isActive])
+  @@index([primarySupplierId])
   @@map("ingredient")
 }
 
