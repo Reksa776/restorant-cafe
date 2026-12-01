@@ -50,7 +50,7 @@ Copy `.env.example` to `.env` and fill in the values (never commit `.env`):
 ```bash
 npm install          # runs `prisma generate` via postinstall
 npm run db:migrate   # apply migrations (prisma migrate dev)
-npm run db:seed      # seed restaurant + admin/cashier users
+npm run db:seed      # Superadmin (interaktif) + demo tenant & staf
 npm run dev          # Next.js dev server (default :3000)
 ```
 
@@ -82,6 +82,33 @@ environment that is not a throwaway local database.
   migration safety preflight (`npm run db:preflight`) and only then
   `prisma migrate deploy`, joined with `&&` (fail-closed).
 - Never edit applied migrations; add new timestamped ones.
+
+### Akun Superadmin (Pengelola Aplikasi)
+
+`npm run db:seed` creates or refreshes the platform owner first, then seeds the
+DEMO tenant (`demo-resto`) and its staff. Run it **after** the schema is
+current:
+
+```bash
+npm run db:deploy   # apply every pending migration FIRST
+npm run db:seed     # Superadmin interaktif, lalu tenant demo
+```
+
+- With no `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD`, the script prompts for
+  name (default `Super Admin`), email and password (min. 8 characters).
+- Set **both** `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` to skip the prompts;
+  `SUPERADMIN_NAME` is optional in that mode. `npm run seed:superadmin` remains
+  available as a standalone, env-only Superadmin seed (random password when
+  `SUPERADMIN_PASSWORD` is empty).
+- Every seed **refuses to run without `DATABASE_URL`** (no localhost fallback)
+  and prints the target host/port/database, so it can never "succeed" against a
+  different database than the app uses.
+- Both seeds refuse to convert an existing ADMIN/CASHIER account into
+  SUPER_ADMIN, so an owner can never be silently unbound from their tenant.
+- `db:seed` also writes demo tenant data; use `seed:superadmin` on a production
+  database where that demo data must not exist.
+- Never use `prisma migrate reset`, `prisma migrate dev` or
+  `prisma db push --force-reset` against this database.
 
 ### Migration safety preflight (STEP 2C.6-C1B)
 

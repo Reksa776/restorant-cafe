@@ -1,12 +1,38 @@
 import "dotenv/config";
+import { createInterface } from "node:readline/promises";
 import { PrismaClient } from "@prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import bcrypt from "bcryptjs";
 import { parseDatabaseUrl } from "../src/lib/database-url";
 
+// ============================================================
+// DATABASE SEED — `npm run db:seed`
+//
+// 1. Platform owner (SUPER_ADMIN, restaurantId = null) — created or refreshed
+//    interactively, or non-interactively when BOTH SUPERADMIN_EMAIL and
+//    SUPERADMIN_PASSWORD are set in the environment.
+// 2. DEMO tenant (`demo-resto`) + its staff — still seeded / skipped exactly
+//    as before.
+//
+// WARNING: this seed also writes the demo tenant. On a production database,
+// set the Superadmin variables and delete the demo seed section if the demo
+// data must not exist there.
+// ============================================================
+
 // Parse DATABASE_URL — credentials are percent-decoded exactly once (F-2).
-const url = process.env.DATABASE_URL || "mysql://root:password@localhost:3306/restaurant_app";
+//
+// FAIL-CLOSED: there is deliberately NO fallback to a localhost database. A
+// silent fallback would "successfully" seed a different MySQL server than the
+// one the app uses, printing success while `/admin` still reports the account
+// as missing.
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("❌ DATABASE_URL is not set — refusing to seed an unknown database.");
+  console.error("   Export the production URL (or run from the app directory whose .env holds it).");
+  process.exit(1);
+}
 const { host, port, user, password, database } = parseDatabaseUrl(url);
+console.log(`🔌 Target database: ${host}:${port}/${database}`);
 const adapter = new PrismaMariaDb({
   host,
   port,
@@ -18,8 +44,174 @@ const adapter = new PrismaMariaDb({
 
 const prisma = new PrismaClient({ adapter });
 
-async function main() {
-  console.log("🌱 Seeding database...");
+const DEFAULT_SUPERADMIN_NAME = "Super Admin";
+const MIN_PASSWORD_LENGTH = 8;
+const BCRYPT_ROUNDS = 12;
+
+type SuperAdminInput = {
+  name: string;
+  email: string;
+  password: string;
+};
+
+/**
+ * Resolve the Superadmin credentials.
+ *
+ * Hybrid mode:
+ * - both SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD set → no prompt
+ * - otherwise → prompt for the missing values with node:readline/promises
+ */
+async function resolveSuperAdminInput(): Promise<SuperAdminInput> {
+  const envEmail = (process.env.SUPERADMIN_EMAIL ?? "").trim().toLowerCase();
+  const envPassword = process.env.SUPERADMIN_PASSWORD ?? "";
+  const envName = (process.env.SUPERADMIN_NAME ?? "").trim();
+
+  if (envEmail && envPassword) {
+    if (envPassword.length < MIN_PASSWORD_LENGTH) {
+      throw new Error(
+        `SUPERADMIN_PASSWORD terlalu pendek (${envPassword.length} karakter). Minimal ${MIN_PASSWORD_LENGTH} karakter.`
+      );
+    }
+    console.log(
+      "ℹ️  SUPERADMIN_EMAIL & SUPERADMIN_PASSWORD terdeteksi — melewati prompt interaktif."
+    );
+    return {
+      name: envName || DEFAULT_SUPERADMIN_NAME,
+      email: envEmail,
+      password: envPassword,
+    };
+  }
+
+  // A piped/redirected stdin (CI, docker run) closes on EOF without ever
+  // resolving the prompt, which would let Node exit 0 having seeded nothing.
+  // Fail closed instead and point at the non-interactive variables.
+  if (!process.stdin.isTTY) {
+    throw new Error(
+      "Mode interaktif membutuhkan terminal (TTY). Set SUPERADMIN_EMAIL dan SUPERADMIN_PASSWORD untuk mode non-interaktif."
+    );
+  }
+
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    console.log("\n👤 Akun Superadmin (platform owner, restaurantId = null)");
+    console.log("   Tekan Enter untuk memakai nilai default di dalam [kurung].\n");
+
+    const nameAnswer = (
+      await rl.question(`Nama Superadmin [${envName || DEFAULT_SUPERADMIN_NAME}]: `)
+    ).trim();
+    const name = nameAnswer || envName || DEFAULT_SUPERADMIN_NAME;
+
+    let email = "";
+    while (!email) {
+      const suffix = envEmail ? ` [${envEmail}]` : "";
+      const answer = (
+        await rl.question(`Email Superadmin (wajib)${suffix}: `)
+      )
+        .trim()
+        .toLowerCase();
+      email = answer || envEmail;
+      if (!email) console.log(`⚠️  Email wajib diisi.`);
+    }
+
+    let plainPassword = envPassword.length >= MIN_PASSWORD_LENGTH ? envPassword : "";
+    if (envPassword && !plainPassword) {
+      console.log(
+        `⚠️  SUPERADMIN_PASSWORD kurang dari ${MIN_PASSWORD_LENGTH} karakter — silakan masukkan password baru.`
+      );
+    }
+    while (plainPassword.length < MIN_PASSWORD_LENGTH) {
+      if (plainPassword) {
+        console.log(`⚠️  Password minimal ${MIN_PASSWORD_LENGTH} karakter.`);
+      }
+      plainPassword = await rl.question(
+        `Password Superadmin (wajib, min. ${MIN_PASSWORD_LENGTH} karakter): `
+      );
+    }
+
+    return { name, email, password: plainPassword };
+  } finally {
+    rl.close();
+  }
+}
+
+/** Create or refresh the platform owner account. */
+async function seedSuperAdmin(): Promise<void> {
+  const input = await resolveSuperAdminInput();
+
+  // Safety: never convert an existing owner/staff account into the platform
+  // owner. The upsert below always sets `restaurantId: null`, so taking over
+  // an ADMIN row would silently unbind that owner from their tenant — the
+  // account would then vanish from the tenant's user list (`/admin/staff`)
+  // and the owner could no longer sign in to the store portal.
+  const existing = await prisma.user.findUnique({
+    where: { email: input.email },
+    select: { id: true, role: true, restaurantId: true },
+  });
+  if (existing && existing.role !== "SUPER_ADMIN") {
+    throw new Error(
+      [
+        `Email ${input.email} sudah dipakai akun ${existing.role}` +
+          ` (restaurantId: ${existing.restaurantId ?? "-"}).`,
+        "Pembuatan Superadmin dibatalkan agar akun Owner/staf tidak berubah",
+        "menjadi SUPER_ADMIN dan terlepas dari tokonya.",
+        "Gunakan email Superadmin lain.",
+      ].join(" ")
+    );
+  }
+
+  const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
+
+  const admin = await prisma.user.upsert({
+    where: { email: input.email },
+    create: {
+      email: input.email,
+      name: input.name,
+      password: passwordHash,
+      role: "SUPER_ADMIN",
+      restaurantId: null,
+      isActive: true,
+    },
+    update: {
+      name: input.name,
+      password: passwordHash,
+      role: "SUPER_ADMIN",
+      restaurantId: null,
+      isActive: true,
+    },
+    select: { id: true, email: true, name: true, role: true },
+  });
+
+  console.log(
+    `\n${existing ? "♻️  Akun Superadmin diperbarui" : "✅ Akun Superadmin dibuat"}`
+  );
+  console.log(`   ID    : ${admin.id}`);
+  console.log(`   Nama  : ${admin.name}`);
+  console.log(`   Email : ${admin.email}`);
+  console.log(`   Peran : ${admin.role}`);
+  console.log(`   Masuk : /login → otomatis diarahkan ke /super-admin`);
+}
+
+/** Demo tenant seed (unchanged behaviour). */
+async function seedDemoTenant(): Promise<void> {
+  console.log("\n🌱 Seeding tenant demo...");
+
+  // Idempotency guard. `npm run db:seed` / `prisma db seed` is routinely run
+  // twice (or after a restore); re-creating the demo tenant would abort the
+  // whole script on the unique slug with a confusing P2002. An already-seeded
+  // database is a no-op instead of an error.
+  //
+  // A P2022 here (`restaurant.slug` missing) means pending migrations — run
+  // `npm run db:deploy` first; that is the real problem, not the seed.
+  const existingDemo = await prisma.restaurant.findUnique({
+    where: { slug: "demo-resto" },
+    select: { id: true },
+  });
+  if (existingDemo) {
+    console.log(
+      "ℹ️  Tenant demo (/r/demo-resto) sudah ada — seed dilewati, tidak ada data yang diubah."
+    );
+    return;
+  }
 
   // Create restaurant
   const restaurant = await prisma.restaurant.create({
@@ -101,7 +293,7 @@ async function main() {
   console.log("✅ Subscription created: PRO (yearly, +2 branch add-ons)");
 
   // Create admin user
-  const hashedPassword = await bcrypt.hash("admin123", 12);
+  const hashedPassword = await bcrypt.hash("admin123", BCRYPT_ROUNDS);
   const admin = await prisma.user.create({
     data: {
       restaurantId: restaurant.id,
@@ -121,7 +313,7 @@ async function main() {
       restaurantId: restaurant.id,
       name: "Kasir",
       email: "kasir@restobahagia.com",
-      password: await bcrypt.hash(cashierPassword, 12),
+      password: await bcrypt.hash(cashierPassword, BCRYPT_ROUNDS),
       role: "CASHIER",
     },
   });
@@ -291,7 +483,7 @@ async function main() {
 
   console.log(`✅ Promos created: ${promos.map((p) => p.code).join(", ")}`);
 
-  console.log("\n🎉 Seeding completed!");
+  console.log("\n🎉 Seeding tenant demo selesai!");
   console.log("\n🎟️ Promo codes:");
   console.log("   HEMAT10 (10% maks Rp20.000, min order Rp50.000)");
   console.log("   GRATIS5K (Rp5.000, kuota 100)");
@@ -303,12 +495,17 @@ async function main() {
   console.log("   Password: kasir123");
 }
 
+async function main() {
+  await seedSuperAdmin();
+  await seedDemoTenant();
+}
+
 main()
   .then(async () => {
     await prisma.$disconnect();
   })
   .catch(async (e) => {
-    console.error(e);
+    console.error(e instanceof Error ? `❌ ${e.message}` : e);
     await prisma.$disconnect();
     process.exit(1);
   });

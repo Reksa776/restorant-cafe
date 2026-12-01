@@ -16,7 +16,7 @@
     "db:baseline:update": "node tools/preflight-migrations.mjs --update",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "npx tsx prisma/seed.ts",
     "seed:superadmin": "tsx prisma/seed-superadmin.ts",
     "db:studio": "prisma studio"
   },
