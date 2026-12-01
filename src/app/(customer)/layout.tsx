@@ -56,11 +56,11 @@ function CustomerHeader() {
   const [authOpen, setAuthOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-slate-100">
+    <header className="sticky top-0 z-50 bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E6DFD3]">
       <div className="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between">
         <Link href="/menu" className="flex items-center gap-1.5">
           <BrandLogo url={branding.logoUrl} alt={branding.siteName} />
-          <span className="font-bold text-base text-brand-primary">
+          <span className="font-serif text-lg font-semibold tracking-[-0.01em] text-brand-primary">
             {branding.siteName}
           </span>
         </Link>
@@ -163,7 +163,7 @@ export default function CustomerLayout({
               persisted restaurantId is known — covers hard refreshes on
               /cart, /checkout, /payment/*, /order/* and /pilih-cabang. */}
           <BrandingSync />
-          <div className="min-h-screen bg-slate-50">
+          <div className="min-h-screen bg-[#FAF7F2]">
             <CustomerHeader />
             <main className="max-w-4xl mx-auto px-3 pt-3">{children}</main>
           </div>

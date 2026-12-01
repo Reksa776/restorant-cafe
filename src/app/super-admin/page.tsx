@@ -69,7 +69,7 @@ interface Dashboard {
   }[];
 }
 
-const PIE_COLORS = ["#4f46e5", "#059669", "#d97706", "#7c3aed", "#dc2626", "#0891b2"];
+const PIE_COLORS = ["#B08D57", "#4F6B49", "#A7761F", "#6A5578", "#A8443E", "#4A6579"];
 
 function compactRupiah(value: number): string {
   const n = Number(value) || 0;
@@ -263,9 +263,9 @@ export default function SuperAdminOverviewPage() {
                     type="monotone"
                     dataKey="newStores"
                     name="Toko Baru"
-                    stroke="#059669"
+                    stroke="#4F6B49"
                     strokeWidth={2.5}
-                    dot={{ r: 3, fill: "#059669" }}
+                    dot={{ r: 3, fill: "#4F6B49" }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>

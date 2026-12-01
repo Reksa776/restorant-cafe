@@ -69,7 +69,7 @@ export default async function HomePage() {
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-[#FAF7F2]">
       <LandingNavbar settings={settings} />
       <main className="flex-1">
         <HeroSection settings={settings} />

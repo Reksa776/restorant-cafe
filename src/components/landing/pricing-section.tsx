@@ -23,6 +23,9 @@ import { formatRupiah } from "./landing-data";
 //
 // Prices shown here are marketing PREVIEWS; the invoice amount is always
 // recomputed server-side from the same catalog.
+//
+// Visual: paket unggulan tampil seperti kartu VIP — espresso dengan bingkai
+// emas dan badge "Pilihan Terfavorit", bukan kartu SaaS generik.
 // ============================================================
 
 const ADDON_PLANS: PlanCode[] = ["BASIC", "PRO", "ENTERPRISE"];
@@ -69,24 +72,31 @@ export default function PricingSection({
     displayPlans.find((plan) => plan.code === code);
 
   return (
-    <section id="harga" className="scroll-mt-20 bg-white py-16 sm:py-20">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <section
+      id="harga"
+      className="scroll-mt-24 border-t border-[#E6DFD3] bg-[#FFFDF9] py-20 sm:py-24"
+    >
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600">
+            <p className="eyebrow flex items-center gap-3 text-[#B08D57]">
+              <span className="h-px w-8 bg-[#C5A46D]/70" />
               Harga Paket
             </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              Harga transparan, tanpa biaya tersembunyi
+            <h2 className="mt-5 font-serif text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-[#1F1B18] sm:text-[2.6rem]">
+              Harga transparan, tanpa biaya{" "}
+              <em className="font-normal italic text-[#8A5A19]">
+                tersembunyi
+              </em>
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+            <p className="mt-4 text-[15px] leading-[1.85] text-[#6E655D]">
               Semua paket sudah termasuk 1 cabang utama. Tambah cabang baru
               lewat Add-On kapan saja dari menu Paket &amp; Billing.
             </p>
           </div>
 
           <div
-            className="inline-flex w-fit items-center rounded-xl border border-slate-200 bg-slate-50 p-1"
+            className="inline-flex w-fit items-center rounded-full border border-[#E6DFD3] bg-[#FAF7F2] p-1"
             role="group"
             aria-label="Siklus penagihan"
           >
@@ -94,10 +104,10 @@ export default function PricingSection({
               type="button"
               onClick={() => setCycle("MONTHLY")}
               aria-pressed={!isYearly}
-              className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
                 !isYearly
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-[#FFFDF9] text-[#1F1B18] shadow-sm"
+                  : "text-[#8B8175] hover:text-[#443D36]"
               }`}
             >
               Bulanan
@@ -106,21 +116,21 @@ export default function PricingSection({
               type="button"
               onClick={() => setCycle("YEARLY")}
               aria-pressed={isYearly}
-              className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${
                 isYearly
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-[#FFFDF9] text-[#1F1B18] shadow-sm"
+                  : "text-[#8B8175] hover:text-[#443D36]"
               }`}
             >
               Tahunan
-              <span className="ml-1.5 text-[10px] font-bold text-emerald-600">
+              <span className="ml-1.5 text-[10px] font-bold text-[#A7761F]">
                 Hemat 2 bulan
               </span>
             </button>
           </div>
         </div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {displayPlans.map((plan) => {
             const code = plan.code;
             const price =
@@ -139,153 +149,215 @@ export default function PricingSection({
             return (
               <article
                 key={code}
-                className={`relative flex flex-col rounded-2xl border bg-white p-5 ${
+                className={`relative flex flex-col rounded-xl p-6 ${
                   isPro
-                    ? "border-2 border-emerald-600 shadow-lg shadow-emerald-600/15"
-                    : "border-slate-200"
+                    ? "bg-[#231E1A] text-[#FAF7F2] shadow-[0_30px_60px_-36px_rgba(35,30,26,0.75)] ring-1 ring-[#C5A46D]/60 lg:-my-3 lg:py-9"
+                    : "border border-[#E6DFD3] bg-[#FFFDF9]"
                 }`}
               >
                 {isPro && (
-                  <span className="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
-                    <Sparkles className="h-3 w-3" />
-                    Paling Laris
-                  </span>
+                  <>
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-2 rounded-lg border border-[#C5A46D]/25"
+                    />
+                    <span className="absolute -top-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-[#C5A46D] px-3 py-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[#231E1A] shadow-sm">
+                      <Sparkles className="h-3 w-3" />
+                      Pilihan Terfavorit
+                    </span>
+                  </>
                 )}
 
-                <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">
-                  {plan.name}
-                </h3>
-                <p className="mt-1 min-h-8 text-xs leading-relaxed text-slate-500">
-                  {plan.tagline}
-                </p>
-
-                <div className="mt-4">
-                  {isFree ? (
-                    <p className="text-3xl font-bold tracking-tight text-slate-900">
-                      Gratis
-                    </p>
-                  ) : (
-                    <p className="text-3xl font-bold tracking-tight text-slate-900">
-                      {formatRupiah(price)}
-                      <span className="ml-1 text-xs font-medium text-slate-500">
-                        /{isYearly ? "tahun" : "bulan"}
-                      </span>
-                    </p>
-                  )}
-
-                  {isFree ? (
-                    <p className="mt-1 text-[11px] font-medium text-emerald-600">
-                      {trialDays > 0
-                        ? `Gratis Coba ${trialDays} Hari`
-                        : "Paket gratis"}
-                    </p>
-                  ) : monthlyEquivalent ? (
-                    <p className="mt-1 text-[11px] font-medium text-emerald-600">
-                      Setara {formatRupiah(monthlyEquivalent)}/bulan
-                      {savings > 0 && ` · hemat ${formatRupiah(savings)}`}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      Tagihan bulanan, berhenti kapan saja
-                    </p>
-                  )}
-                </div>
-
-                <dl className="mt-4 space-y-1 border-y border-slate-100 py-3 text-[11px] text-slate-600">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt>Transaksi</dt>
-                    <dd className="font-semibold text-slate-900">
-                      {plan.maxTransactionsPerMonth === null
-                        ? "Unlimited"
-                        : `${plan.maxTransactionsPerMonth}/bulan`}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt>Akun staf</dt>
-                    <dd className="font-semibold text-slate-900">
-                      {plan.maxStaff === null ? "Unlimited" : `${plan.maxStaff} akun`}
-                    </dd>
-                  </div>
-                  {plan.maxOutlets !== null ? (
-                    <div className="flex items-center justify-between gap-2">
-                      <dt>Batas cabang</dt>
-                      <dd className="font-semibold text-slate-900">
-                        {plan.maxOutlets === 1
-                          ? "1 cabang utama"
-                          : `${plan.maxOutlets} cabang`}
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
-
-                <ul className="mt-4 flex-1 space-y-2">
-                  {plan.highlights.map((item: string) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600"
-                    >
-                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-
-                {registrationOpen ? (
-                  <Link
-                    href={`/register?plan=${code}`}
-                    className={`mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors ${
-                      isPro
-                        ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                        : "border border-slate-300 text-slate-800 hover:bg-slate-50"
+                <div className="relative flex flex-1 flex-col">
+                  <h3
+                    className={`eyebrow ${
+                      isPro ? "text-[#C5A46D]" : "text-[#8B8175]"
                     }`}
                   >
-                    {isFree ? "Mulai Gratis" : `Pilih ${plan.name}`}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                ) : (
-                  <span
-                    aria-disabled="true"
-                    className="mt-5 inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-400"
+                    {plan.name}
+                  </h3>
+                  <p
+                    className={`mt-2 min-h-9 text-[12px] leading-relaxed ${
+                      isPro ? "text-[#B3A79A]" : "text-[#6E655D]"
+                    }`}
                   >
-                    Pendaftaran Ditutup
-                  </span>
-                )}
+                    {plan.tagline}
+                  </p>
+
+                  <div className="mt-5 border-t border-current/10 pt-4">
+                    {isFree ? (
+                      <p
+                        className={`display-number text-4xl ${
+                          isPro ? "text-[#FAF7F2]" : "text-[#1F1B18]"
+                        }`}
+                      >
+                        Gratis
+                      </p>
+                    ) : (
+                      <p
+                        className={`display-number text-4xl ${
+                          isPro ? "text-[#FAF7F2]" : "text-[#1F1B18]"
+                        }`}
+                      >
+                        {formatRupiah(price)}
+                        <span
+                          className={`ml-1 font-sans text-[11px] font-medium tracking-normal ${
+                            isPro ? "text-[#B3A79A]" : "text-[#8B8175]"
+                          }`}
+                        >
+                          /{isYearly ? "tahun" : "bulan"}
+                        </span>
+                      </p>
+                    )}
+
+                    {isFree ? (
+                      <p className="mt-1.5 text-[11px] font-medium text-[#A7761F]">
+                        {trialDays > 0
+                          ? `Gratis Coba ${trialDays} Hari`
+                          : "Paket gratis"}
+                      </p>
+                    ) : monthlyEquivalent ? (
+                      <p className="mt-1.5 text-[11px] font-medium text-[#A7761F]">
+                        Setara {formatRupiah(monthlyEquivalent)}/bulan
+                        {savings > 0 && ` · hemat ${formatRupiah(savings)}`}
+                      </p>
+                    ) : (
+                      <p
+                        className={`mt-1.5 text-[11px] ${
+                          isPro ? "text-[#8B8175]" : "text-[#A69B8E]"
+                        }`}
+                      >
+                        Tagihan bulanan, berhenti kapan saja
+                      </p>
+                    )}
+                  </div>
+
+                  <dl
+                    className={`mt-4 space-y-1.5 border-y py-3 text-[11px] ${
+                      isPro
+                        ? "border-[#C5A46D]/20 text-[#B3A79A]"
+                        : "border-[#EFE8DC] text-[#6E655D]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <dt>Transaksi</dt>
+                      <dd
+                        className={`font-semibold ${
+                          isPro ? "text-[#F4EFE6]" : "text-[#1F1B18]"
+                        }`}
+                      >
+                        {plan.maxTransactionsPerMonth === null
+                          ? "Unlimited"
+                          : `${plan.maxTransactionsPerMonth}/bulan`}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt>Akun staf</dt>
+                      <dd
+                        className={`font-semibold ${
+                          isPro ? "text-[#F4EFE6]" : "text-[#1F1B18]"
+                        }`}
+                      >
+                        {plan.maxStaff === null
+                          ? "Unlimited"
+                          : `${plan.maxStaff} akun`}
+                      </dd>
+                    </div>
+                    {plan.maxOutlets !== null ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt>Batas cabang</dt>
+                        <dd
+                          className={`font-semibold ${
+                            isPro ? "text-[#F4EFE6]" : "text-[#1F1B18]"
+                          }`}
+                        >
+                          {plan.maxOutlets === 1
+                            ? "1 cabang utama"
+                            : `${plan.maxOutlets} cabang`}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+
+                  <ul className="mt-4 flex-1 space-y-2">
+                    {plan.highlights.map((item: string) => (
+                      <li
+                        key={item}
+                        className={`flex items-start gap-1.5 text-[11px] leading-relaxed ${
+                          isPro ? "text-[#C9BFB4]" : "text-[#6E655D]"
+                        }`}
+                      >
+                        <Check
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                            isPro ? "text-[#C5A46D]" : "text-[#4F6B49]"
+                          }`}
+                        />
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+
+                  {registrationOpen ? (
+                    <Link
+                      href={`/register?plan=${code}`}
+                      className={`mt-6 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-colors ${
+                        isPro
+                          ? "bg-[#C5A46D] text-[#231E1A] hover:bg-[#D3B47F]"
+                          : "border border-[#D8CFC2] text-[#231E1A] hover:border-[#C5A46D] hover:bg-[#FAF7F2]"
+                      }`}
+                    >
+                      {isFree ? "Mulai Gratis" : `Pilih ${plan.name}`}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : (
+                    <span
+                      aria-disabled="true"
+                      className={`mt-6 inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold ${
+                        isPro
+                          ? "bg-white/10 text-[#8B8175]"
+                          : "bg-[#F4EFE6] text-[#A69B8E]"
+                      }`}
+                    >
+                      Pendaftaran Ditutup
+                    </span>
+                  )}
+                </div>
               </article>
             );
           })}
         </div>
 
         {/* Branch add-on — amounts straight from PLAN_CATALOG. */}
-        <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+        <div className="mt-10 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] p-6 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Store className="h-4 w-4" />
+              <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#1F1B18]">
+                <Store className="h-4 w-4 text-[#B08D57]" />
                 Add-On Tambah Cabang Baru
               </h3>
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#6E655D]">
                 Satu add-on = satu kuota cabang baru, di luar cabang utama.
                 Dapat dibeli setelah berlangganan Basic ke atas.
               </p>
             </div>
           </div>
 
-          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {ADDON_PLANS.map((code) => {
               const plan = planByCode(code) ?? PLAN_CATALOG[code];
               const addon = addonBranchPrice(code, cycle);
               return (
                 <div
                   key={code}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                  className="rounded-lg border border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3"
                 >
-                  <p className="text-[11px] font-medium text-slate-500">
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
                     Paket {plan.name}
                   </p>
-                  <p className="text-sm font-bold text-slate-900">
+                  <p className="display-number mt-1 text-xl text-[#1F1B18]">
                     +{formatRupiah(addon)}
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-[#A69B8E]">
                     per cabang / {isYearly ? "tahun" : "bulan"}
                   </p>
                 </div>
@@ -293,7 +365,7 @@ export default function PricingSection({
             })}
           </div>
 
-          <p className="mt-4 text-[11px] text-slate-500">
+          <p className="mt-5 text-[11px] leading-relaxed text-[#8B8175]">
             Paket {planByCode("STARTER")?.name ?? PLAN_CATALOG.STARTER.name} hanya
             mendukung 1 cabang utama — upgrade dulu untuk membeli add-on.
             Contoh: {planByCode("PRO")?.name ?? PLAN_CATALOG.PRO.name} +1 cabang ={" "}
@@ -307,7 +379,7 @@ export default function PricingSection({
           </p>
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-slate-400">
+        <p className="mt-6 text-center text-[11px] tracking-wide text-[#A69B8E]">
           Harga di atas adalah pratinjau. Nominal tagihan selalu dihitung ulang
           oleh server dari katalog paket saat invoice dibuat.
         </p>

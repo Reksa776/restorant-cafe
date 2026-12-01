@@ -1,12 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Cormorant_Garamond, Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import { getPublicPlatformSettings } from "@/lib/platform-settings";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/**
+ * Editorial typography pairing:
+ *  - Cormorant Garamond : judul halaman, nama brand, angka sorotan.
+ *  - Plus Jakarta Sans : teks UI, tabel, tombol, form (paling mudah dibaca).
+ *  - Geist Mono        : struk, kode, alamat toko.
+ */
+const cormorant = Cormorant_Garamond({
+  variable: "--font-cormorant",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -37,9 +53,9 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${cormorant.variable} ${jakarta.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="paper-grain flex min-h-full flex-col">
         {children}
         <Toaster position="top-right" richColors />
       </body>

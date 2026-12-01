@@ -4,152 +4,448 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ============================================================
+   WARM EDITORIAL LUXURY — design tokens
+   ------------------------------------------------------------
+   Seluruh aplikasi memakai SATU palet kuratorial:
+     • Kanvas      : warm alabaster / ivory (#FAF7F2)
+     • Permukaan   : soft linen / warm cream (#FFFDF9)
+     • Teks        : deep espresso (#1F1B18) + warm taupe (#6E655D)
+     • Aksen utama : espresso / olive (#231E1A / #2C362B)
+     • Aksen mewah : champagne gold (#B08D57 / #C5A46D)
+
+   Skala warna bawaan Tailwind (slate/gray, emerald, amber, rose,
+   sky, indigo) DIPETAKAN ulang ke nada editorial yang diperhalus.
+   Dengan begitu seluruh halaman lama (admin, kasir, laporan) ikut
+   hangat tanpa perlu ditulis ulang satu per satu — dan kelas
+   semantik seperti `bg-slate-50` atau `text-emerald-700` tetap
+   bermakna sama di seluruh kode.
+   ============================================================ */
+
 @theme inline {
+  /* ---------- Pemetaan token semantik (shadcn) ---------- */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-foreground: var(--brand-primary-foreground);
   --color-brand-secondary: var(--brand-secondary);
   --color-brand-secondary-foreground: var(--brand-secondary-foreground);
   --color-brand-accent: var(--brand-accent);
   --color-brand-accent-foreground: var(--brand-accent-foreground);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+
+  /* ---------- Tipografi ---------- */
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-heading: var(--font-serif);
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* ---------- Kanvas & permukaan ---------- */
+  --color-white: #fdfbf7;
+  --color-cream: #fffdf9;
+  --color-ink: #231e1a;
+  --color-espresso: #1f1b18;
+  --color-taupe: #6e655d;
+  --color-sand: #e6dfd3;
+  --color-linen: #f4efe6;
+  --color-gold: #b08d57;
+  --color-gold-soft: #c5a46d;
+  --color-olive: #2c362b;
+
+  /* ---------- Netral hangat (slate / gray / zinc / neutral) ---------- */
+  --color-slate-50: #faf7f2;
+  --color-slate-100: #f4efe6;
+  --color-slate-200: #e6dfd3;
+  --color-slate-300: #d8cfc2;
+  --color-slate-400: #8b8175;
+  --color-slate-500: #6e655d;
+  --color-slate-600: #574f48;
+  --color-slate-700: #443d36;
+  --color-slate-800: #322c26;
+  --color-slate-900: #1f1b18;
+  --color-slate-950: #14100d;
+
+  --color-gray-50: #faf7f2;
+  --color-gray-100: #f4efe6;
+  --color-gray-200: #e6dfd3;
+  --color-gray-300: #d8cfc2;
+  --color-gray-400: #8b8175;
+  --color-gray-500: #6e655d;
+  --color-gray-600: #574f48;
+  --color-gray-700: #443d36;
+  --color-gray-800: #322c26;
+  --color-gray-900: #1f1b18;
+  --color-gray-950: #14100d;
+
+  --color-zinc-50: #faf7f2;
+  --color-zinc-100: #f4efe6;
+  --color-zinc-200: #e6dfd3;
+  --color-zinc-300: #d8cfc2;
+  --color-zinc-400: #8b8175;
+  --color-zinc-500: #6e655d;
+  --color-zinc-600: #574f48;
+  --color-zinc-700: #443d36;
+  --color-zinc-800: #322c26;
+  --color-zinc-900: #1f1b18;
+  --color-zinc-950: #14100d;
+
+  --color-neutral-50: #faf7f2;
+  --color-neutral-100: #f4efe6;
+  --color-neutral-200: #e6dfd3;
+  --color-neutral-300: #d8cfc2;
+  --color-neutral-400: #8b8175;
+  --color-neutral-500: #6e655d;
+  --color-neutral-600: #574f48;
+  --color-neutral-700: #443d36;
+  --color-neutral-800: #322c26;
+  --color-neutral-900: #1f1b18;
+  --color-neutral-950: #14100d;
+
+  /* ---------- Sage olive (sukses / aktif / lunas) ---------- */
+  --color-emerald-50: #eef3ec;
+  --color-emerald-100: #e2eadb;
+  --color-emerald-200: #c9d8c5;
+  --color-emerald-300: #a9c0a3;
+  --color-emerald-400: #86a37e;
+  --color-emerald-500: #6b8a62;
+  --color-emerald-600: #4f6b49;
+  --color-emerald-700: #2f4f34;
+  --color-emerald-800: #29432d;
+  --color-emerald-900: #1f3323;
+  --color-emerald-950: #16241a;
+
+  --color-green-50: #eef3ec;
+  --color-green-100: #e2eadb;
+  --color-green-200: #c9d8c5;
+  --color-green-300: #a9c0a3;
+  --color-green-400: #86a37e;
+  --color-green-500: #6b8a62;
+  --color-green-600: #4f6b49;
+  --color-green-700: #2f4f34;
+  --color-green-800: #29432d;
+  --color-green-900: #1f3323;
+
+  --color-teal-50: #edf2ef;
+  --color-teal-100: #e0e9e3;
+  --color-teal-200: #c4d5ca;
+  --color-teal-300: #a2bdaa;
+  --color-teal-400: #7f9f89;
+  --color-teal-500: #63826d;
+  --color-teal-600: #4a6753;
+  --color-teal-700: #36503f;
+  --color-teal-800: #2c4133;
+  --color-teal-900: #23342a;
+
+  /* ---------- Honey amber (menunggu / diproses) ---------- */
+  --color-amber-50: #fdf6e7;
+  --color-amber-100: #f9ebcb;
+  --color-amber-200: #eed9b0;
+  --color-amber-300: #e0c088;
+  --color-amber-400: #cea45e;
+  --color-amber-500: #bc8c3c;
+  --color-amber-600: #a7761f;
+  --color-amber-700: #8a5a19;
+  --color-amber-800: #71490f;
+  --color-amber-900: #5c3a0c;
+  --color-amber-950: #472c08;
+
+  --color-yellow-50: #fdf6e7;
+  --color-yellow-100: #f9ebcb;
+  --color-yellow-200: #eed9b0;
+  --color-yellow-300: #e0c088;
+  --color-yellow-400: #cea45e;
+  --color-yellow-500: #bc8c3c;
+  --color-yellow-600: #a7761f;
+  --color-yellow-700: #8a5a19;
+  --color-yellow-800: #71490f;
+  --color-yellow-900: #5c3a0c;
+
+  --color-orange-50: #fdf3e9;
+  --color-orange-100: #f8e6d2;
+  --color-orange-200: #eed0ad;
+  --color-orange-300: #e0b183;
+  --color-orange-400: #cd9059;
+  --color-orange-500: #b87338;
+  --color-orange-600: #9c5c24;
+  --color-orange-700: #81491b;
+  --color-orange-800: #693a15;
+  --color-orange-900: #552e11;
+
+  /* ---------- Terracotta (gagal / habis / kedaluwarsa) ---------- */
+  --color-rose-50: #fbeceb;
+  --color-rose-100: #f6dbd8;
+  --color-rose-200: #e8c3c0;
+  --color-rose-300: #d9a6a1;
+  --color-rose-400: #c9827c;
+  --color-rose-500: #b85f58;
+  --color-rose-600: #a8443e;
+  --color-rose-700: #8e2e2b;
+  --color-rose-800: #77231f;
+  --color-rose-900: #641d19;
+  --color-rose-950: #4f1512;
+
+  --color-red-50: #fbeceb;
+  --color-red-100: #f6dbd8;
+  --color-red-200: #e8c3c0;
+  --color-red-300: #d9a6a1;
+  --color-red-400: #c9827c;
+  --color-red-500: #b85f58;
+  --color-red-600: #a8443e;
+  --color-red-700: #8e2e2b;
+  --color-red-800: #77231f;
+  --color-red-900: #641d19;
+
+  /* ---------- Slate blue (info / netral dingin) ---------- */
+  --color-sky-50: #f0f3f5;
+  --color-sky-100: #e2e8ec;
+  --color-sky-200: #cbd6e0;
+  --color-sky-300: #aebfcd;
+  --color-sky-400: #8fa5b7;
+  --color-sky-500: #6f8ba1;
+  --color-sky-600: #4a6579;
+  --color-sky-700: #3a5062;
+  --color-sky-800: #2e404f;
+  --color-sky-900: #25333e;
+
+  --color-blue-50: #f0f3f5;
+  --color-blue-100: #e2e8ec;
+  --color-blue-200: #cbd6e0;
+  --color-blue-300: #aebfcd;
+  --color-blue-600: #4a6579;
+  --color-blue-700: #3a5062;
+
+  /* ---------- Muted plum (proses lanjutan) ---------- */
+  --color-indigo-50: #f3f0f4;
+  --color-indigo-100: #e8e1ea;
+  --color-indigo-200: #d6ccdd;
+  --color-indigo-300: #bfafc8;
+  --color-indigo-400: #a18dac;
+  --color-indigo-500: #846c92;
+  --color-indigo-600: #6a5578;
+  --color-indigo-700: #57445f;
+  --color-indigo-800: #46374c;
+  --color-indigo-900: #392d3e;
+
+  --color-violet-50: #f3f0f4;
+  --color-violet-100: #e8e1ea;
+  --color-violet-200: #d6ccdd;
+  --color-violet-300: #bfafc8;
+  --color-violet-600: #6a5578;
+  --color-violet-700: #57445f;
+  --color-violet-800: #46374c;
+
+  --color-purple-50: #f3f0f4;
+  --color-purple-100: #e8e1ea;
+  --color-purple-200: #d6ccdd;
+  --color-purple-600: #6a5578;
+  --color-purple-700: #57445f;
+
+  /* ---------- Radius editorial ---------- */
+  --radius-sm: calc(var(--radius) * 0.7);
+  --radius-md: calc(var(--radius) * 0.85);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.4);
 }
 
 :root {
-  /* Website branding (per-restaurant, overridden at runtime via inline
-     CSS custom properties on <html> by the BrandingProvider). Defaults match
-     the application's existing neutral palette, so unbranded restaurants
-     keep the current look. Values are always validated #RRGGBB hex. */
-  --brand-primary: #111827;
-  --brand-primary-foreground: #ffffff;
-  --brand-secondary: #f3f4f6;
-  --brand-secondary-foreground: #111827;
-  --brand-accent: #e5e7eb;
-  --brand-accent-foreground: #111827;
+  /* Branding per-restaurant, ditimpa runtime oleh BrandingProvider.
+     Default sekarang mengikuti aksen espresso + emas editorial. */
+  --brand-primary: #231e1a;
+  --brand-primary-foreground: #faf7f2;
+  --brand-secondary: #f4efe6;
+  --brand-secondary-foreground: #231e1a;
+  --brand-accent: #efe8dc;
+  --brand-accent-foreground: #231e1a;
 
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  /* shadcn --primary/--secondary/--accent follow the website branding tokens
-     (hex values are valid colors for oklch-consuming properties too — CSS
-     custom properties bypass color-space coercion). So the shared UI kit
-     (Button default variant, Select, Switch, etc.) used across the admin,
-     dashboard and kasir shells follows the restaurant's brand colors without
-     any component-level changes. Semantic colors (green/red/amber) are NOT
-     derived from these and stay untouched. */
+  --background: #faf7f2;
+  --foreground: #1f1b18;
+  --card: #fffdf9;
+  --card-foreground: #1f1b18;
+  --popover: #fffdf9;
+  --popover-foreground: #1f1b18;
   --primary: var(--brand-primary);
   --primary-foreground: var(--brand-primary-foreground);
   --secondary: var(--brand-secondary);
   --secondary-foreground: var(--brand-secondary-foreground);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted: #f4efe6;
+  --muted-foreground: #6e655d;
   --accent: var(--brand-accent);
   --accent-foreground: var(--brand-accent-foreground);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --destructive: #8e2e2b;
+  --border: #e6dfd3;
+  --input: #ddd5c7;
+  --ring: #b08d57;
+  --chart-1: #b08d57;
+  --chart-2: #4f6b49;
+  --chart-3: #6a5578;
+  --chart-4: #a7761f;
+  --chart-5: #a8443e;
+  --radius: 0.75rem;
+  --sidebar: #faf7f2;
+  --sidebar-foreground: #1f1b18;
+  --sidebar-primary: #231e1a;
+  --sidebar-primary-foreground: #faf7f2;
+  --sidebar-accent: #efe8dc;
+  --sidebar-accent-foreground: #231e1a;
+  --sidebar-border: #e6dfd3;
+  --sidebar-ring: #b08d57;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #14100d;
+  --foreground: #faf7f2;
+  --card: #1f1b18;
+  --card-foreground: #faf7f2;
+  --popover: #1f1b18;
+  --popover-foreground: #faf7f2;
+  --primary: #faf7f2;
+  --primary-foreground: #1f1b18;
+  --secondary: #322c26;
+  --secondary-foreground: #faf7f2;
+  --muted: #322c26;
+  --muted-foreground: #b3a79a;
+  --accent: #322c26;
+  --accent-foreground: #faf7f2;
+  --destructive: #c9827c;
+  --border: rgb(250 247 242 / 12%);
+  --input: rgb(250 247 242 / 16%);
+  --ring: #b08d57;
+  --sidebar: #1f1b18;
+  --sidebar-foreground: #faf7f2;
+  --sidebar-primary: #b08d57;
+  --sidebar-primary-foreground: #14100d;
+  --sidebar-accent: #322c26;
+  --sidebar-accent-foreground: #faf7f2;
+  --sidebar-border: rgb(250 247 242 / 12%);
+  --sidebar-ring: #b08d57;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    /* Cahaya hangat sangat tipis di dua sudut kanvas — bukan gradien SaaS. */
+    background-image:
+      radial-gradient(
+        ellipse 60% 45% at 8% -5%,
+        rgba(176, 141, 87, 0.07),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 55% 40% at 100% 0%,
+        rgba(44, 54, 43, 0.05),
+        transparent 70%
+      );
+    background-attachment: fixed;
+  }
+
+  /* Judul halaman & section bernuansa editorial (serif kontras tinggi).
+     Judul kecil di dalam tabel/kartu tetap memakai sans agar cepat dibaca. */
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    line-height: 1.08;
+  }
+  h2 {
+    line-height: 1.15;
+  }
+
+  /* Angka uang & statistik tetap rata kolom. */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: rgba(176, 141, 87, 0.24);
+    color: #1f1b18;
+  }
+}
+
+@layer utilities {
+  /* Butiran kertas super halus — opsional, tidak mengganggu interaksi. */
+  .paper-grain::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Garis pemisah emas tipis khas editorial. */
+  .hairline-gold {
+    background-image: linear-gradient(
+      to right,
+      transparent,
+      rgba(176, 141, 87, 0.55),
+      transparent
+    );
+  }
+
+  /* Label kecil berjarak lebar (eyebrow). */
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Angka besar editorial. */
+  .display-number {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -165,15 +461,6 @@
   color: var(--brand-accent-foreground);
 }
 
-/* Hide scrollbar for horizontal scroll areas */
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
 /* Subtle scrollbar for kitchen board columns */
 .kitchen-scroll::-webkit-scrollbar {
   width: 4px;
@@ -182,11 +469,11 @@
   background: transparent;
 }
 .kitchen-scroll::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: #d8cfc2;
   border-radius: 9999px;
 }
 .kitchen-scroll::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: #b3a79a;
 }
 
 /* ============================================================

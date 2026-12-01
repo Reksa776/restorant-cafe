@@ -271,10 +271,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col">
       {/* Logo + site name — from the SAME RestaurantSettings branding as
           the customer app (fallback: 🍽️ + "Restoran"). */}
-      <div className="flex min-h-16 items-center justify-start gap-2 border-b border-slate-100 px-4 py-3">
+      <div className="flex min-h-16 items-center justify-start gap-2 border-b border-[#EFE8DC] px-4 py-3">
         <AdminBrandLogo url={branding.logoUrl} alt={branding.siteName} />
         <div className="min-w-0">
-          <span className="block truncate text-xl font-bold text-brand-primary">
+          <span className="block truncate font-serif text-2xl font-semibold tracking-[-0.01em] text-brand-primary">
             {branding.siteName}
           </span>
           {isOwner ? (
@@ -307,7 +307,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-brand-secondary text-brand-primary"
+                    ? "bg-brand-secondary text-brand-primary shadow-[inset_2px_0_0_#B08D57]"
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 )}
               >
@@ -360,7 +360,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                         className={cn(
                           "flex items-center gap-3 rounded-xl py-2 pl-9 pr-3 text-[13px] font-medium transition-colors",
                           active
-                            ? "bg-brand-secondary text-brand-primary"
+                            ? "bg-brand-secondary text-brand-primary shadow-[inset_2px_0_0_#B08D57]"
                             : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                         )}
                       >
@@ -486,7 +486,7 @@ function MobileBrand() {
   return (
     <span className="flex items-center gap-2 min-w-0">
       <AdminBrandLogo url={branding.logoUrl} alt={branding.siteName} />
-      <span className="truncate text-lg font-bold text-brand-primary">
+      <span className="truncate font-serif text-xl font-semibold text-brand-primary">
         {branding.siteName}
       </span>
     </span>
@@ -522,14 +522,14 @@ export default function AdminLayout({
   return (
     <AdminBrandingProvider>
     <AdminRealtimeProvider>
-      <div className="flex min-h-screen bg-slate-50/70">
+      <div className="flex min-h-screen bg-[#FAF7F2]">
       {/* Desktop sidebar — sama bahasanya dengan kartu di halaman isi. */}
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-slate-200/80 bg-white lg:block">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] lg:block">
         <SidebarContent />
       </aside>
 
       {/* Mobile top bar (< lg) */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-[#E6DFD3] bg-[#FAF7F2]/95 px-4 backdrop-blur lg:hidden">
         <Button
           variant="ghost"
           className="h-10 w-10 shrink-0 px-0"
@@ -555,7 +555,7 @@ export default function AdminLayout({
       <aside
         aria-label="Menu navigasi admin"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 border-r border-slate-200/80 bg-white shadow-xl transition-transform duration-200 lg:hidden",
+          "fixed inset-y-0 left-0 z-50 w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] shadow-xl transition-transform duration-200 lg:hidden",
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -574,9 +574,7 @@ export default function AdminLayout({
       <main className="flex-1 lg:ml-64">
         <div className="mx-auto w-full max-w-[1440px] p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-6">
           <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              Ruang Kerja Toko
-            </p>
+            <p className="eyebrow text-[#B08D57]">Ruang Kerja Toko</p>
             <BranchSelector />
           </div>
           {children}

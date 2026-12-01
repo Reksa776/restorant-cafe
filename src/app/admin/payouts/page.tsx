@@ -303,9 +303,13 @@ export default function PayoutsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#1F1B18] sm:text-4xl">
             Rekening &amp; Pencairan Dana
           </h1>
+          <span
+            aria-hidden
+            className="mt-3 block h-px w-16 bg-gradient-to-r from-[#C5A46D]/80 to-transparent"
+          />
           <p className="mt-1 text-sm text-muted-foreground">
             Uang dari penjualan online bisa Anda cairkan sendiri ke rekening
             bank kapan saja.
@@ -318,39 +322,39 @@ export default function PayoutsPage() {
       </div>
 
       {/* ===== Kartu saldo utama ===== */}
-      <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-2xl bg-[#231E1A] p-6 text-[#FAF7F2] shadow-[0_24px_50px_-30px_rgba(35,30,26,0.7)] ring-1 ring-[#C5A46D]/30">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-50/90">
-              <Wallet className="h-4 w-4" />
+            <p className="eyebrow flex items-center gap-2 text-[#C5A46D]">
+              <Wallet className="h-3.5 w-3.5" />
               Saldo Siap Dicairkan
             </p>
-            <p className="mt-2 text-4xl font-bold tracking-tight tabular-nums">
+            <p className="display-number mt-3 text-4xl text-[#FAF7F2] sm:text-5xl">
               {rupiah(wallet.availableBalance)}
             </p>
-            <p className="mt-1 text-sm text-emerald-50/80">
+            <p className="mt-2 text-sm leading-relaxed text-[#C9BFB4]">
               {wallet.pendingBalance > 0
                 ? `${rupiah(wallet.pendingBalance)} masih dalam proses pengiriman`
                 : "Seluruh saldo bisa dicairkan sekarang"}
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-emerald-50/80">
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-[#B3A79A]">
               <span>Total pendapatan bersih: {rupiah(wallet.totalEarned)}</span>
               <span>Sudah dicairkan: {rupiah(wallet.totalWithdrawn)}</span>
             </div>
 
-            <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm ring-1 ring-white/20">
+            <div className="mt-5 rounded-lg border border-[#C5A46D]/20 bg-white/[0.04] p-3.5 text-sm">
               <p className="flex items-center gap-2 font-medium">
                 <CreditCard className="h-4 w-4" />
                 Rekening tujuan
               </p>
               {hasBank ? (
-                <p className="mt-1 text-emerald-50">
+                <p className="mt-1 text-[#F4EFE6]">
                   {wallet.bankName} · {wallet.bankAccountNumber} · a.n.{" "}
                   {wallet.bankAccountHolder}
                 </p>
               ) : (
-                <p className="mt-1 text-amber-100">
+                <p className="mt-1 text-[#E0C088]">
                   Belum ada rekening. Atur dulu di bagian Rekening Bank Tujuan.
                 </p>
               )}
@@ -358,7 +362,7 @@ export default function PayoutsPage() {
           </div>
 
           {/* Form pencairan */}
-          <div className="w-full max-w-sm rounded-xl bg-white p-4 text-slate-900 shadow-sm">
+          <div className="w-full max-w-sm rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-4 text-[#1F1B18] shadow-[0_10px_30px_-24px_rgba(35,30,26,0.6)]">
             <p className="text-sm font-semibold">Ajukan Pencairan Dana</p>
             <div className="mt-3 space-y-2">
               <Label htmlFor="amount" className="text-xs text-slate-500">

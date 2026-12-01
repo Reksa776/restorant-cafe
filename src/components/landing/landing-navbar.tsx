@@ -28,30 +28,30 @@ export default function LandingNavbar({
     trialDays > 0 ? `Coba Gratis ${trialDays} Hari` : "Daftar Gratis";
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-900 text-white">
-            <UtensilsCrossed className="h-5 w-5" />
+    <header className="sticky top-0 z-50 border-b border-[#E6DFD3]/80 bg-[#FAF7F2]/85 backdrop-blur-md">
+      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <Link href="/" className="flex min-w-0 items-center gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#F4EFE6]">
+            <UtensilsCrossed className="h-4 w-4" />
           </span>
-          <span className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+          <span className="truncate font-serif text-xl font-semibold tracking-[-0.01em] text-[#1F1B18]">
             {settings.appName}
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex">
+        <nav className="hidden items-center gap-8 md:flex">
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+              className="text-[13px] font-medium tracking-wide text-[#574F48] transition-colors hover:text-[#1F1B18]"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Plain <a>, NOT <Link>: the App Router client cache can hold a
               `/login` RSC payload that was produced while the session cookie
               was still valid (i.e. a redirect to /admin/dashboard). A hard
@@ -60,14 +60,14 @@ export default function LandingNavbar({
           <a
             href="/login"
             data-no-prefetch
-            className="rounded-full px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-full px-3 py-2 text-[13px] font-semibold text-[#574F48] transition-colors hover:bg-[#F4EFE6] hover:text-[#1F1B18]"
           >
             Masuk
           </a>
           {settings.registrationOpen ? (
             <Link
               href="/register"
-              className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800"
+              className="rounded-full bg-[#231E1A] px-4 py-2 text-[13px] font-semibold text-[#FAF7F2] transition-colors hover:bg-[#362F29]"
             >
               <span className="hidden sm:inline">{ctaLabel}</span>
               <span className="sm:hidden">
@@ -78,7 +78,7 @@ export default function LandingNavbar({
             <span
               aria-disabled="true"
               title="Pendaftaran toko baru sementara ditutup"
-              className="cursor-not-allowed rounded-full bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500"
+              className="cursor-not-allowed rounded-full bg-[#E6DFD3] px-4 py-2 text-[13px] font-semibold text-[#8B8175]"
             >
               <span className="hidden sm:inline">Pendaftaran Ditutup</span>
               <span className="sm:hidden">Tutup</span>

@@ -114,7 +114,7 @@ function SectionHeading({
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
           Bagian {step}
         </p>
-        <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+        <h2 className="font-serif text-base font-semibold text-[#1F1B18]">{title}</h2>
         <p className="text-[11px] leading-relaxed text-slate-500">
           {description}
         </p>
@@ -230,10 +230,10 @@ export default function RegisterPage() {
     return (
       <AuthSplitLayout>
         <div className="text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#2F4F34] text-[#FAF7F2] shadow-lg shadow-[#2F4F34]/25">
             <CheckCircle2 className="h-7 w-7" />
           </span>
-          <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-5 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#1F1B18]">
             {registered.restaurant.name} siap dipakai!
           </h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
@@ -372,7 +372,7 @@ export default function RegisterPage() {
           Free Trial {STARTER_TRIAL_DAYS} Hari · Tanpa Kartu Kredit
         </span>
 
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.75rem]">
+        <h1 className="mt-4 font-serif text-[2rem] font-semibold tracking-[-0.02em] text-[#1F1B18] sm:text-4xl">
           Buat Akun Toko Gratis
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-500">
@@ -381,7 +381,7 @@ export default function RegisterPage() {
         </p>
 
         {selectedPlan && (
-          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4">
+          <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-[#FAF7F2] to-[#FFFDF9] p-4">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white">
               <Sparkles className="h-4 w-4" />
             </span>

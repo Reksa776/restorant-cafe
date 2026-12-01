@@ -557,7 +557,7 @@ function CustomizationModal({
         </div>
 
         {/* Sticky Footer */}
-        <div className="sticky bottom-0 bg-white border-t border-slate-100 px-4 py-3">
+        <div className="sticky bottom-0 border-t border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3">
           <button
             onClick={handleAdd}
             disabled={!is_valid}
@@ -736,7 +736,7 @@ function ProductCard({
   const soldOut = isSoldOut(product);
 
   return (
-    <div className="bg-white rounded-2xl overflow-hidden flex flex-col relative border border-slate-200/80 shadow-sm">
+    <div className="relative flex flex-col overflow-hidden rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] shadow-[0_6px_26px_-20px_rgba(35,30,26,0.45)]">
       {/* Image — only when available; 4:3, object-cover, top corners rounded */}
       {product.imageUrl && (
         <div className="relative w-full aspect-[4/3] bg-slate-100 overflow-hidden flex-shrink-0">
@@ -753,7 +753,7 @@ function ProductCard({
 
       {/* Content */}
       <div className="p-3 sm:p-4 flex flex-col flex-1 min-w-0">
-        <h3 className="text-sm sm:text-base font-semibold leading-snug line-clamp-2 text-slate-900">
+        <h3 className="font-serif text-base font-semibold leading-snug line-clamp-2 text-[#1F1B18] sm:text-lg">
           {product.name}
           {soldOut && !product.imageUrl && (
             <span className="ml-1.5 align-middle inline-block bg-slate-800 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
@@ -762,14 +762,14 @@ function ProductCard({
           )}
         </h3>
         {product.description && (
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 leading-relaxed line-clamp-2">
+          <p className="mt-1 text-xs leading-relaxed line-clamp-2 text-[#8B8175] sm:text-[13px]">
             {product.description}
           </p>
         )}
 
         {/* Footer — mt-auto keeps price + action aligned on each grid row */}
         <div className="mt-auto pt-2.5 sm:pt-3">
-          <p className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+          <p className="font-serif text-lg font-semibold text-[#1F1B18] tabular-nums sm:text-xl">
             Rp{Number(product.price).toLocaleString("id-ID")}
           </p>
 
@@ -1639,10 +1639,14 @@ function MenuContent() {
               }}
             />
           )}
-          <h1 className="text-xl sm:text-2xl font-bold text-brand-primary">
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-brand-primary sm:text-4xl">
             {restaurant.branding?.siteName || restaurant.name}
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <span
+            aria-hidden
+            className="mx-auto mt-3 block h-px w-16 bg-gradient-to-r from-transparent via-[#C5A46D]/80 to-transparent"
+          />
+          <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8B8175]">
             Pesan langsung dari website
           </p>
           {customerBranch && !tableContext && (
@@ -1703,7 +1707,7 @@ function MenuContent() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari produk..."
-              className="w-full border border-slate-200 rounded-full pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent bg-white"
+              className="w-full rounded-full border border-[#E6DFD3] bg-[#FFFDF9] py-2.5 pl-9 pr-4 text-sm text-[#1F1B18] placeholder:text-[#A69B8E] focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#B08D57]/30"
             />
             {searchQuery && (
               <button
@@ -1844,7 +1848,7 @@ function MenuContent() {
           while a search or a quick view (Terlaris/Rekomendasi) is active. */}
       {recVisible.length > 0 && (
         <section aria-label="Rekomendasi">
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4 flex items-center gap-1.5">
+          <h2 className="mb-3 flex items-center gap-2 font-serif text-2xl font-semibold tracking-[-0.01em] text-[#1F1B18] sm:mb-4">
             <span aria-hidden>⭐</span>
             {recommendationSource === "personalized"
               ? "Rekomendasi Untuk Kamu"
@@ -1875,7 +1879,7 @@ function MenuContent() {
           while a search or a quick view is active. */}
       {bestVisible.length > 0 && (
         <section aria-label="Terlaris">
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4 flex items-center gap-1.5">
+          <h2 className="mb-3 flex items-center gap-2 font-serif text-2xl font-semibold tracking-[-0.01em] text-[#1F1B18] sm:mb-4">
             <span aria-hidden>🔥</span>
             Terlaris
           </h2>
@@ -1905,7 +1909,7 @@ function MenuContent() {
           <NoResults hasFilters={hasActiveFilters} onReset={resetFilters} />
         ) : (
           <section aria-label={quickView === "best" ? "Terlaris" : "Rekomendasi"}>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4 flex items-center gap-1.5">
+            <h2 className="mb-3 flex items-center gap-2 font-serif text-2xl font-semibold tracking-[-0.01em] text-[#1F1B18] sm:mb-4">
               <span aria-hidden>{quickView === "best" ? "🔥" : "⭐"}</span>
               {quickView === "best" ? "Terlaris" : "Rekomendasi"}
             </h2>
@@ -1952,8 +1956,12 @@ function MenuContent() {
             if (visible.length === 0) return null;
             return (
               <section key={section.id} aria-label={section.name}>
-                <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4">
+                <h2 className="mb-3 flex items-center gap-3 font-serif text-2xl font-semibold tracking-[-0.01em] text-[#1F1B18] sm:mb-4">
                   {section.name}
+                  <span
+                    aria-hidden
+                    className="h-px flex-1 bg-gradient-to-r from-[#C5A46D]/40 to-transparent"
+                  />
                 </h2>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
                   {visible.map((product) => (
@@ -1980,7 +1988,7 @@ function MenuContent() {
       {/* Floating Cart Bar */}
       {totalCartItems > 0 && (
         <div className="fixed bottom-0 left-0 right-0 z-50 pb-[env(safe-area-inset-bottom)]">
-          <div className="bg-brand-primary text-brand-primary-foreground px-4 py-3">
+          <div className="border-t border-[#C5A46D]/50 bg-brand-primary px-4 py-3 text-brand-primary-foreground">
             <div className="max-w-4xl mx-auto flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="relative">
@@ -2002,7 +2010,7 @@ function MenuContent() {
                 <span className="text-sm font-bold tabular-nums">
                   Rp{totalCartPrice.toLocaleString("id-ID")}
                 </span>
-                <span className="bg-white text-slate-900 text-xs font-bold px-3 py-2 rounded-lg">
+                <span className="rounded-full bg-[#C5A46D] px-4 py-2 text-xs font-bold text-[#231E1A]">
                   Lihat Keranjang &amp; Pesan
                 </span>
               </Link>

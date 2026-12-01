@@ -120,12 +120,12 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#C5A46D] ring-1 ring-[#C5A46D]/40">
           <ShieldCheck className="h-5 w-5" />
         </span>
         <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-bold text-slate-900">{APP_NAME}</p>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-500">
+          <p className="truncate font-serif text-lg font-semibold tracking-[-0.01em] text-slate-900">{APP_NAME}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#B08D57]">
             Pengelola Aplikasi
           </p>
         </div>
@@ -150,7 +150,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors",
                     active
-                      ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100"
+                      ? "bg-[#EFE8DC] text-[#1F1B18] shadow-[inset_2px_0_0_#B08D57] ring-1 ring-[#E6DFD3]"
                       : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                   )}
                 >
@@ -204,12 +204,12 @@ export default function SuperAdminLayout({
   }, [open]);
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-slate-200/80 bg-white lg:block">
+    <div className="min-h-screen bg-[#FAF7F2]">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] lg:block">
         <SidebarContent />
       </aside>
 
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-[#E6DFD3] bg-[#FAF7F2] px-4 lg:hidden">
         <Button
           variant="ghost"
           className="h-10 w-10 shrink-0 px-0"
@@ -219,7 +219,7 @@ export default function SuperAdminLayout({
           <Menu className="h-5 w-5" />
         </Button>
         <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <ShieldCheck className="h-4 w-4 text-indigo-600" />
+          <ShieldCheck className="h-4 w-4 text-[#B08D57]" />
           Pengelola Aplikasi
         </span>
       </header>
@@ -236,7 +236,7 @@ export default function SuperAdminLayout({
       <aside
         aria-label="Menu navigasi pengelola aplikasi"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 border-r border-slate-200/80 bg-white shadow-xl transition-transform duration-200 lg:hidden",
+          "fixed inset-y-0 left-0 z-50 w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] shadow-xl transition-transform duration-200 lg:hidden",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >

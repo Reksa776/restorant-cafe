@@ -40,39 +40,43 @@ export default function LandingFooter({
   const hasContact = Boolean(whatsappUrl || emailUrl);
 
   return (
-    <footer className="border-t border-slate-800 bg-slate-950 text-slate-400">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="relative overflow-hidden bg-[#1F1B18] text-[#B3A79A]">
+      <div
+        aria-hidden
+        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C5A46D]/60 to-transparent"
+      />
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-slate-900">
-                <UtensilsCrossed className="h-5 w-5" />
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-full border border-[#C5A46D]/40 bg-[#231E1A] text-[#C5A46D]">
+                <UtensilsCrossed className="h-4 w-4" />
               </span>
-              <span className="text-base font-bold text-white">
+              <span className="font-serif text-xl font-semibold text-[#FAF7F2]">
                 {settings.appName}
               </span>
             </div>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed">
+            <p className="mt-4 max-w-sm text-sm leading-[1.85]">
               {settings.tagline}
               {trialDays > 0
                 ? ` Gratis coba ${trialDays} hari untuk setiap akun baru.`
                 : ""}
             </p>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-4 text-xs">
               Toko online resto Anda:{" "}
-              <span className="font-mono text-slate-400">
+              <span className="font-mono text-[#C5A46D]">
                 {EXAMPLE_STOREFRONT}
               </span>
             </p>
 
             {hasContact ? (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-5 flex flex-wrap gap-2">
                 {whatsappUrl ? (
                   <a
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A46D]/30 bg-[#C5A46D]/10 px-3.5 py-1.5 text-xs font-medium text-[#E0C9A4] transition-colors hover:bg-[#C5A46D]/20"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     WhatsApp Bantuan
@@ -81,7 +85,7 @@ export default function LandingFooter({
                 {emailUrl ? (
                   <a
                     href={emailUrl}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/10"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#FAF7F2]/15 bg-[#FAF7F2]/5 px-3.5 py-1.5 text-xs font-medium text-[#E8E0D5] transition-colors hover:bg-[#FAF7F2]/10"
                   >
                     <Mail className="h-3.5 w-3.5" />
                     {settings.supportEmail}
@@ -92,15 +96,15 @@ export default function LandingFooter({
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A46D]">
               Produk
             </h3>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-4 space-y-2.5 text-sm">
               {PRODUCT_LINKS.map((link) => (
                 <li key={link.href}>
                   <a
                     href={link.href}
-                    className="transition-colors hover:text-white"
+                    className="transition-colors hover:text-[#FAF7F2]"
                   >
                     {link.label}
                   </a>
@@ -110,15 +114,15 @@ export default function LandingFooter({
           </div>
 
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A46D]">
               Akun
             </h3>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-4 space-y-2.5 text-sm">
               {ACCOUNT_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="transition-colors hover:text-white"
+                    className="transition-colors hover:text-[#FAF7F2]"
                   >
                     {link.label}
                   </Link>
@@ -128,14 +132,16 @@ export default function LandingFooter({
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-2 border-t border-slate-800 pt-6 text-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-2 border-t border-[#FAF7F2]/10 pt-6 text-[11px] sm:flex-row sm:items-center sm:justify-between">
           <p>
             © {new Date().getFullYear()} {settings.appName}. Semua hak
             dilindungi.
           </p>
-          <p className="text-slate-500">
+          <p>
             Subdomain merchant:{" "}
-            <span className="font-mono">&lt;namakafe&gt;.{ROOT_DOMAIN}</span>
+            <span className="font-mono text-[#8B8175]">
+              &lt;namakafe&gt;.{ROOT_DOMAIN}
+            </span>
           </p>
         </div>
       </div>

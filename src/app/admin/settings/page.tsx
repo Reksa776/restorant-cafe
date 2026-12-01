@@ -138,7 +138,7 @@ function ColorField({
       return;
     }
     if (!BRANDING_COLOR_REGEX.test(trimmed)) {
-      setError("Format tidak valid — gunakan #RRGGBB (contoh: #111827)");
+      setError("Format tidak valid — gunakan #RRGGBB (contoh: #231E1A)");
       return;
     }
     setError(null);
@@ -155,7 +155,7 @@ function ColorField({
         <div className="relative h-9 w-11 shrink-0 overflow-hidden rounded-md border border-slate-200">
           <input
             type="color"
-            value={BRANDING_COLOR_REGEX.test(value) ? value : "#111827"}
+            value={BRANDING_COLOR_REGEX.test(value) ? value : "#231E1A"}
             onChange={(e) => {
               setError(null);
               onChange(e.target.value);
@@ -212,9 +212,9 @@ function BrandingPreview({
   const validPrimary = BRANDING_COLOR_REGEX.test(primaryColor);
   const validSecondary = BRANDING_COLOR_REGEX.test(secondaryColor);
   const validAccent = BRANDING_COLOR_REGEX.test(accentColor);
-  const primary = validPrimary ? primaryColor : "#111827";
-  const secondary = validSecondary ? secondaryColor : "#f3f4f6";
-  const accent = validAccent ? accentColor : "#e5e7eb";
+  const primary = validPrimary ? primaryColor : "#231E1A";
+  const secondary = validSecondary ? secondaryColor : "#F4EFE6";
+  const accent = validAccent ? accentColor : "#EFE8DC";
   const primaryFg = getContrastText(primary);
   const secondaryFg = getContrastText(secondary);
 
@@ -275,9 +275,9 @@ export default function SettingsPage() {
   const [siteName, setSiteName] = useState("");
   const [logo, setLogo] = useState<LogoState>({ kind: "none" });
   const [colors, setColors] = useState({
-    primaryColor: "#111827",
-    secondaryColor: "#f3f4f6",
-    accentColor: "#e5e7eb",
+    primaryColor: "#231E1A",
+    secondaryColor: "#F4EFE6",
+    accentColor: "#EFE8DC",
   });
   const [restaurantName, setRestaurantName] = useState<string | null>(null);
 
@@ -443,7 +443,7 @@ export default function SettingsPage() {
     >;
     for (const [, value] of colorEntries) {
       if (!BRANDING_COLOR_REGEX.test(value)) {
-        toast.error("Warna harus dalam format #RRGGBB (contoh: #111827)");
+        toast.error("Warna harus dalam format #RRGGBB (contoh: #231E1A)");
         return;
       }
     }

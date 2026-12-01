@@ -41,27 +41,27 @@ const COMPACT_RUPIAH = (v: number) => {
 };
 
 export const CHART_COLORS = [
-  "#111827",
-  "#2563eb",
-  "#059669",
-  "#d97706",
-  "#7c3aed",
-  "#dc2626",
-  "#0891b2",
-  "#65a30d",
+  "#231E1A",
+  "#4A6579",
+  "#4F6B49",
+  "#A7761F",
+  "#6A5578",
+  "#A8443E",
+  "#3A5062",
+  "#6B8A62",
 ];
 
-const AXIS_TICK = { fontSize: 11, fill: "#6b7280" } as const;
+const AXIS_TICK = { fontSize: 11, fill: "#8B8175" } as const;
 
 const TOOLTIP_PROPS = {
   contentStyle: {
     borderRadius: 12,
-    border: "1px solid #e5e7eb",
+    border: "1px solid #E6DFD3",
     boxShadow: "0 4px 12px rgba(0, 0, 0, 0.08)",
     fontSize: 12,
     padding: "8px 10px",
   },
-  labelStyle: { fontWeight: 600, marginBottom: 4, color: "#374151" },
+  labelStyle: { fontWeight: 600, marginBottom: 4, color: "#443D36" },
 } as const;
 
 const DAY_LABEL = new Intl.DateTimeFormat("id-ID", {
@@ -105,11 +105,11 @@ export function SalesTrendChart({ data }: { data: SalesTrendPoint[] }) {
       <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <defs>
           <linearGradient id="salesTrendFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#111827" stopOpacity={0.24} />
-            <stop offset="95%" stopColor="#111827" stopOpacity={0.02} />
+            <stop offset="5%" stopColor="#231E1A" stopOpacity={0.24} />
+            <stop offset="95%" stopColor="#231E1A" stopOpacity={0.02} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EFE8DC" />
         <XAxis
           dataKey="date"
           tickFormatter={formatDayShort}
@@ -150,7 +150,7 @@ export function SalesTrendChart({ data }: { data: SalesTrendPoint[] }) {
           type="monotone"
           dataKey="sales"
           name="Penjualan"
-          stroke="#111827"
+          stroke="#231E1A"
           strokeWidth={2}
           fill="url(#salesTrendFill)"
         />
@@ -159,7 +159,7 @@ export function SalesTrendChart({ data }: { data: SalesTrendPoint[] }) {
           type="monotone"
           dataKey="orders"
           name="Pesanan"
-          stroke="#2563eb"
+          stroke="#4A6579"
           strokeWidth={2}
           dot={false}
         />
@@ -183,7 +183,7 @@ export function PurchasingTrendChart({
   return (
     <ResponsiveContainer width="100%" height={280}>
       <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EFE8DC" />
         <XAxis
           dataKey="date"
           tickFormatter={formatDayShort}
@@ -223,7 +223,7 @@ export function PurchasingTrendChart({
           yAxisId="value"
           dataKey="value"
           name="Nilai Pembelian"
-          fill="#0891b2"
+          fill="#3A5062"
           radius={[4, 4, 0, 0]}
           maxBarSize={28}
         />
@@ -232,7 +232,7 @@ export function PurchasingTrendChart({
           type="monotone"
           dataKey="purchases"
           name="Jumlah"
-          stroke="#111827"
+          stroke="#231E1A"
           strokeWidth={2}
           dot={false}
         />
@@ -301,7 +301,7 @@ export function CategoryBarChart({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EFE8DC" />
         <XAxis
           dataKey="name"
           tick={AXIS_TICK}
@@ -348,7 +348,7 @@ export function RankedBarChart({
         layout="vertical"
         margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
       >
-        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#EFE8DC" />
         <XAxis
           type="number"
           allowDecimals={false}
@@ -372,7 +372,7 @@ export function RankedBarChart({
           {data.map((entry, index) => (
             <Cell
               key={entry.name}
-              fill={index === 0 ? "#111827" : CHART_COLORS[(index % 5) + 1]}
+              fill={index === 0 ? "#231E1A" : CHART_COLORS[(index % 5) + 1]}
             />
           ))}
         </Bar>
@@ -400,7 +400,7 @@ export function PeakHoursChart({
   return (
     <ResponsiveContainer width="100%" height={280}>
       <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EFE8DC" />
         <XAxis
           dataKey="hour"
           tickFormatter={(h: number) => `${String(h).padStart(2, "0")}:00`}
@@ -440,7 +440,7 @@ export function PeakHoursChart({
           yAxisId="orders"
           dataKey="orders"
           name="Pesanan"
-          fill="#2563eb"
+          fill="#4A6579"
           radius={[4, 4, 0, 0]}
           maxBarSize={34}
         />
@@ -449,7 +449,7 @@ export function PeakHoursChart({
           type="monotone"
           dataKey="revenue"
           name="Penjualan"
-          stroke="#111827"
+          stroke="#231E1A"
           strokeWidth={2}
           dot={false}
         />

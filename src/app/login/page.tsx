@@ -86,23 +86,23 @@ interface HostInfo {
 const TONES = {
   owner: {
     field:
-      "h-11 rounded-xl border-slate-200 bg-white pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500/20",
-    icon: "text-slate-400",
+      "h-11 rounded-[10px] border-[#DDD5C7] bg-[#FFFDF9] pl-10 text-sm text-[#1F1B18] placeholder:text-[#A69B8E] focus-visible:border-[#B08D57] focus-visible:ring-2 focus-visible:ring-[#B08D57]/20",
+    icon: "text-[#A69B8E]",
     eye:
-      "grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40",
+      "grid h-9 w-9 place-items-center rounded-lg text-[#8B8175] transition-colors hover:bg-[#F4EFE6] hover:text-[#1F1B18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]/30",
     button:
-      "h-11 w-full rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition-colors hover:bg-indigo-500",
-    hint: "text-slate-400",
+      "h-11 w-full rounded-xl bg-[#231E1A] text-sm font-semibold text-[#FAF7F2] shadow-[0_12px_26px_-16px_rgba(35,30,26,0.8)] transition-colors hover:bg-[#362F29]",
+    hint: "text-[#8B8175]",
   },
   store: {
     field:
-      "h-11 rounded-xl border-emerald-100 bg-emerald-50/40 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/20",
-    icon: "text-emerald-600/70",
+      "h-11 rounded-[10px] border-[#DDD5C7] bg-[#FFFDF9] pl-10 text-sm text-[#1F1B18] placeholder:text-[#A69B8E] focus-visible:border-[#B08D57] focus-visible:ring-2 focus-visible:ring-[#B08D57]/20",
+    icon: "text-[#4F6B49]",
     eye:
-      "grid h-9 w-9 place-items-center rounded-lg text-emerald-700/60 transition-colors hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40",
+      "grid h-9 w-9 place-items-center rounded-lg text-[#4F6B49] transition-colors hover:bg-[#EEF3EC] hover:text-[#2F4F34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F6B49]/30",
     button:
-      "h-11 w-full rounded-xl bg-emerald-600 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors hover:bg-emerald-500",
-    hint: "text-slate-400",
+      "h-11 w-full rounded-xl bg-[#2F4F34] text-sm font-semibold text-[#FAF7F2] shadow-[0_12px_26px_-16px_rgba(47,79,52,0.8)] transition-colors hover:bg-[#3B5E40]",
+    hint: "text-[#8B8175]",
   },
 } as const;
 
@@ -261,7 +261,7 @@ function LoginForm({
               setShowPassword(false);
               toast.success("Akun demo terisi. Klik Masuk.");
             }}
-            className="mt-2.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-400 hover:text-indigo-700"
+            className="mt-2.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-[#C5A46D] hover:text-[#8A5A19]"
           >
             Isi Akun Demo ({demo.email})
           </button>
@@ -280,7 +280,7 @@ function RegisteredNotice() {
     <div
       role="status"
       aria-live="polite"
-      className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5"
+      className="flex items-start gap-3 rounded-2xl border border-[#C9D8C5] bg-[#EEF3EC] p-3.5"
     >
       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
       <div>
@@ -299,7 +299,7 @@ function BootScreen() {
   return (
     <div className="grid min-h-screen place-items-center bg-slate-950 px-6">
       <div className="flex flex-col items-center gap-4 text-center">
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500/15 text-indigo-300">
+        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500/15 text-[#C5A46D]">
           <UtensilsCrossed className="h-5 w-5" />
         </span>
         <p className="text-sm font-semibold text-white">{APP_NAME}</p>
@@ -340,7 +340,7 @@ function TenantNotFoundScreen() {
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-400/15 text-amber-300">
           <Store className="h-6 w-6" />
         </span>
-        <h1 className="mt-5 text-xl font-bold text-white">
+        <h1 className="mt-5 font-serif text-2xl font-semibold text-[#FAF7F2]">
           Toko Tidak Ditemukan
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
@@ -431,7 +431,7 @@ function StaffLinkCard({ rootDomain }: { rootDomain: string }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
       <div className="flex items-start gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F4EFE6] text-[#8A5A19]">
           <Users className="h-4 w-4" />
         </span>
         <div className="min-w-0">
@@ -466,7 +466,7 @@ function StaffLinkCard({ rootDomain }: { rootDomain: string }) {
         type="button"
         onClick={copyStaffLink}
         disabled={!staffLink}
-        className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+        className="mt-2.5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#231E1A] px-3 text-xs font-semibold text-[#FAF7F2] transition-colors hover:bg-[#362F29] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
       >
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? "Link Tersalin" : "Salin Link Masuk Karyawan"}
@@ -522,39 +522,39 @@ function OwnerPortal({
   const emailUrl = buildSupportEmailUrl(platform.supportEmail);
 
   return (
-    <div className="min-h-screen bg-white lg:grid lg:grid-cols-[1.06fr_1fr]">
+    <div className="min-h-screen bg-[#FAF7F2] lg:grid lg:grid-cols-[1.06fr_1fr]">
       {/* Left — executive SaaS branding */}
-      <aside className="relative hidden overflow-hidden bg-slate-950 lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:p-10 xl:p-14">
+      <aside className="relative hidden overflow-hidden bg-[#1F1B18] lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:p-10 xl:p-14">
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-28 -top-24 h-96 w-96 rounded-full bg-indigo-600/30 blur-3xl" />
-          <div className="absolute right-[-7rem] top-1/3 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
-          <div className="absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl" />
+          <div className="absolute -left-28 -top-24 h-96 w-96 rounded-full bg-[#C5A46D]/20 blur-3xl" />
+          <div className="absolute right-[-7rem] top-1/3 h-80 w-80 rounded-full bg-[#B08D57]/10 blur-3xl" />
+          <div className="absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-[#FAF7F2]/5 blur-3xl" />
           <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.045)_1px,transparent_1px)] bg-[size:52px_52px] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_75%)]" />
         </div>
 
         <div className="relative flex flex-1 flex-col">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-500 text-white">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-[#C5A46D]/50 bg-[#C5A46D] text-[#231E1A]">
               <UtensilsCrossed className="h-5 w-5" />
             </span>
             <div className="min-w-0 leading-tight">
               <p className="truncate text-base font-bold tracking-tight text-white">
                 {platform.appName}
               </p>
-              <p className="line-clamp-2 max-w-[15rem] text-[10px] font-medium leading-snug text-indigo-300">
+              <p className="line-clamp-2 max-w-[15rem] text-[10px] font-medium leading-snug text-[#C5A46D]">
                 {platform.tagline}
               </p>
             </div>
           </div>
 
           <div className="mt-12 max-w-md">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A46D]/30 bg-[#C5A46D]/10 px-3 py-1 text-[11px] font-semibold text-[#E0C9A4]">
               <ShieldCheck className="h-3.5 w-3.5" />
               Akses Masuk Aplikasi
             </span>
-            <h1 className="mt-4 text-3xl font-bold leading-[1.15] tracking-tight text-white xl:text-[2.35rem]">
+            <h1 className="mt-4 font-serif text-[2.5rem] font-semibold leading-[1.08] tracking-[-0.02em] text-[#FAF7F2] xl:text-[2.9rem]">
               Satu portal untuk{" "}
-              <span className="text-indigo-300">seluruh bisnis resto</span>{" "}
+              <span className="text-[#C5A46D]">seluruh bisnis resto</span>{" "}
               Anda.
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
@@ -566,7 +566,7 @@ function OwnerPortal({
           <ul className="mt-10 max-w-md space-y-5">
             {OWNER_FEATURES.map(({ icon: Icon, title, description }) => (
               <li key={title} className="flex items-start gap-3.5">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.06] text-indigo-300">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.06] text-[#C5A46D]">
                   <Icon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
@@ -581,7 +581,7 @@ function OwnerPortal({
         </div>
 
         <div className="relative mt-10 max-w-md rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-indigo-200">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-[#E0C9A4]">
             <BarChart3 className="h-3.5 w-3.5" />
             Semua data toko Anda di satu tempat
           </div>
@@ -593,7 +593,7 @@ function OwnerPortal({
       </aside>
 
       {/* Right — owner sign-in */}
-      <main className="flex min-h-screen flex-col bg-slate-50 px-5 py-6 sm:px-8 lg:min-h-0 lg:px-10 xl:px-14">
+      <main className="flex min-h-screen flex-col bg-[#FAF7F2] px-5 py-6 sm:px-8 lg:min-h-0 lg:px-10 xl:px-14">
         {/* Brand lockup on small screens (the dark aside is hidden < lg). */}
         <div className="mb-5 flex items-center gap-2.5 lg:hidden">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-900 text-white">
@@ -617,19 +617,19 @@ function OwnerPortal({
             <ArrowLeft className="h-3.5 w-3.5" />
             Kembali ke Beranda
           </Link>
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-indigo-700">
+          <span className="rounded-full border border-[#E6DFD3] bg-[#F4EFE6] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8A5A19]">
             Login Aplikasi
           </span>
         </div>
 
         <div className="flex flex-1 items-center justify-center py-8 sm:py-10">
           <div className="w-full max-w-md">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F4EFE6] px-2.5 py-1 text-[11px] font-semibold text-[#8A5A19]">
               <Sparkles className="h-3.5 w-3.5" />
               Akses Masuk Aplikasi
             </span>
 
-            <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[1.75rem]">
+            <h2 className="mt-4 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#1F1B18] sm:text-[2rem]">
               Masuk ke Aplikasi
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-500">
@@ -663,7 +663,7 @@ function OwnerPortal({
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-semibold text-indigo-600 hover:underline"
+                    className="font-semibold text-[#8A5A19] hover:underline"
                   >
                     via WhatsApp
                   </a>
@@ -672,7 +672,7 @@ function OwnerPortal({
                 {emailUrl ? (
                   <a
                     href={emailUrl}
-                    className="font-semibold text-indigo-600 hover:underline"
+                    className="font-semibold text-[#8A5A19] hover:underline"
                   >
                     via Email
                   </a>
@@ -684,7 +684,7 @@ function OwnerPortal({
               Belum punya akun bisnis?{" "}
               <Link
                 href="/register"
-                className="inline-flex items-center gap-0.5 font-semibold text-indigo-600 hover:underline"
+                className="inline-flex items-center gap-0.5 font-semibold text-[#8A5A19] hover:underline"
               >
                 Daftar sekarang
                 <ArrowRight className="h-3 w-3" />
@@ -783,16 +783,16 @@ function StorePortal({
   ownerSessionActive?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-[#f6faf7]">
+    <div className="min-h-screen bg-[#FAF7F2]">
       <div
         aria-hidden
-        className="fixed inset-x-0 top-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400"
+        className="fixed inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#C5A46D] via-[#B08D57] to-[#8A5A19]"
       />
 
       <div className="mx-auto w-full max-w-6xl px-5 py-8 lg:px-8 lg:py-12">
         <header className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex min-w-0 items-center gap-3.5">
-            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm shadow-emerald-900/5">
+            <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#E6DFD3] bg-[#FFFDF9] shadow-[0_6px_26px_-18px_rgba(35,30,26,0.35)]">
               {tenant.logoUrl ? (
                 // Tenant-uploaded logo (local /uploads path) — not routed
                 // through next/image because hosts are tenant-defined.
@@ -812,7 +812,7 @@ function StorePortal({
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">
                 Halaman Karyawan Toko
               </p>
-              <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">
+              <h1 className="truncate font-serif text-2xl font-semibold tracking-[-0.01em] text-[#1F1B18]">
                 {tenant.name}
               </h1>
               {tenant.address ? (
@@ -833,7 +833,7 @@ function StorePortal({
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
           {/* Store identity + roles + clock */}
           <section className="space-y-5">
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 p-6 shadow-xl shadow-emerald-900/15 sm:p-7">
+            <div className="relative overflow-hidden rounded-3xl bg-[#231E1A] p-6 ring-1 ring-[#C5A46D]/30 shadow-[0_24px_50px_-30px_rgba(35,30,26,0.7)] sm:p-7">
               <div
                 aria-hidden
                 className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-amber-300/20 blur-2xl"
@@ -856,7 +856,7 @@ function StorePortal({
                     <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100/80">
                       Toko Aktif
                     </p>
-                    <p className="truncate text-lg font-bold text-white">
+                    <p className="truncate font-serif text-xl font-semibold text-[#FAF7F2]">
                       {tenant.name}
                     </p>
                   </div>
@@ -879,7 +879,7 @@ function StorePortal({
               {STORE_ROLES.map(({ icon: Icon, title, description }) => (
                 <div
                   key={title}
-                  className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm shadow-emerald-900/5"
+                  className="rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-4 shadow-[0_4px_24px_-16px_rgba(35,30,26,0.2)]"
                 >
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
                     <Icon className="h-4 w-4" />
@@ -907,13 +907,13 @@ function StorePortal({
           </section>
 
           {/* Staff sign-in */}
-          <section className="rounded-3xl border border-emerald-100 bg-white p-6 shadow-xl shadow-emerald-900/5 sm:p-8">
+          <section className="rounded-2xl border border-[#E6DFD3] bg-[#FFFDF9] p-6 shadow-[0_10px_40px_-30px_rgba(35,30,26,0.4)] sm:p-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
               <ShieldCheck className="h-3.5 w-3.5" />
               Akses Karyawan
             </span>
 
-            <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900">
+            <h2 className="mt-4 font-serif text-2xl font-semibold tracking-[-0.02em] text-[#1F1B18]">
               Masuk Karyawan Toko
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
@@ -970,7 +970,7 @@ function StorePortal({
           </section>
         </div>
 
-        <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-emerald-100 pt-5 text-[11px] text-slate-400 sm:flex-row">
+        <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#E6DFD3] pt-5 text-[11px] text-slate-400 sm:flex-row">
           <span>{tenant.name} · Halaman karyawan</span>
           <span>Butuh bantuan? Hubungi pemilik usaha Anda.</span>
         </footer>

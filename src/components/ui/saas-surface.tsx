@@ -7,24 +7,29 @@ import { cn } from "@/lib/utils";
 // ============================================================
 // SAAS SURFACE — bahasa visual bersama untuk SELURUH aplikasi.
 //
-// Satu sumber kebenaran untuk:
-//   - latar halaman bersih (slate-50/50 → putih)
-//   - kartu rounded-2xl, border halus, shadow tipis
-//   - hero card gradien dengan CTA utama
-//   - grid kartu ringkasan KPI
-//   - pill status berwarna lembut
-//   - keadaan kosong yang ramah
+// Arah rasa: EDITORIAL LUXURY / WARM HOSPITALITY.
+//   - kanvas ivory hangat, permukaan krem lembut
+//   - garis pasir tipis + aksen emas champagne
+//   - judul serif (Cormorant Garamond), teks UI sans (Jakarta)
+//   - angka besar editorial, label kecil berjarak lebar
 //
-// Halaman /admin/payouts adalah acuan standar emas tampilan ini.
-// Semua salinan teks di sini memakai bahasa Indonesia sehari-hari.
+// Komponen ini tetap 100% fungsional: nama, prop, dan perilaku
+// sama seperti sebelumnya supaya seluruh halaman lama ikut
+// berubah tampilan tanpa menyentuh logika bisnisnya.
 // ============================================================
+
+const CREAM = "#FFFDF9";
+const SAND = "#E6DFD3";
+const INK = "#1F1B18";
+const TAUPE = "#6E655D";
+const GOLD = "#B08D57";
 
 /** Kelas permukaan halaman — dipakai PageStack/layout agar konsisten. */
 export const surface = {
-  page: "min-h-full bg-slate-50/60",
-  stack: "space-y-5 sm:space-y-6",
-  card: "rounded-2xl border border-slate-200/80 bg-white shadow-sm",
-  mutedCard: "rounded-2xl border border-slate-200/80 bg-slate-50/60",
+  page: "min-h-full bg-[#FAF7F2]",
+  stack: "space-y-6 sm:space-y-7",
+  card: "rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] shadow-[0_4px_24px_-10px_rgba(35,30,26,0.08)]",
+  mutedCard: "rounded-xl border border-[#E6DFD3] bg-[#F4EFE6]/60",
   money: "tabular-nums tracking-tight",
 } as const;
 
@@ -71,32 +76,42 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-3", className)}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className={cn("space-y-4", className)}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          {eyebrow ? (
-            <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          {eyebrow || Icon ? (
+            <p className="eyebrow mb-2 flex items-center gap-2 text-[#B08D57]">
               {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
+
+          <h1 className="font-serif text-[1.85rem] font-semibold leading-[1.08] tracking-[-0.02em] text-[#1F1B18] sm:text-4xl">
             {title}
           </h1>
+
+          {/* Aksen emas tipis di bawah judul — tanda tangan editorial. */}
+          <span
+            aria-hidden
+            className="mt-3 block h-px w-16 bg-gradient-to-r from-[#C5A46D]/80 to-transparent"
+          />
+
           {description ? (
-            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#6E655D]">
               {description}
             </p>
           ) : null}
         </div>
+
         {actions ? (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {actions}
           </div>
         ) : null}
       </div>
+
       {filters ? (
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+        <div className="rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-3.5 shadow-[0_4px_24px_-12px_rgba(35,30,26,0.1)]">
           {filters}
         </div>
       ) : null}
@@ -105,44 +120,40 @@ export function PageHeader({
 }
 
 // ------------------------------------------------------------
-// HeroMetricCard — kartu sorotan utama (gaya kartu saldo/rekening)
+// HeroMetricCard — kartu undangan editorial (sorotan utama)
 // ------------------------------------------------------------
 
 type HeroTone = "emerald" | "indigo" | "slate" | "amber" | "rose";
 
+/** Nada hanya mengubah rona sorot & garis dalam; dasarnya tetap espresso. */
 const HERO_TONES: Record<
   HeroTone,
-  { bg: string; soft: string; ring: string; accent: string }
+  { accent: string; glow: string; chip: string }
 > = {
   emerald: {
-    bg: "from-emerald-600 via-emerald-700 to-teal-800",
-    soft: "text-emerald-50/85",
-    ring: "ring-emerald-300/30",
-    accent: "text-emerald-100",
+    accent: "text-[#C5A46D]",
+    glow: "rgba(197,164,109,0.20)",
+    chip: "border-[#C5A46D]/30 bg-[#C5A46D]/10 text-[#E6D3B3]",
   },
   indigo: {
-    bg: "from-indigo-600 via-indigo-700 to-violet-800",
-    soft: "text-indigo-50/85",
-    ring: "ring-indigo-300/30",
-    accent: "text-indigo-100",
+    accent: "text-[#C9B9D2]",
+    glow: "rgba(191,175,200,0.22)",
+    chip: "border-[#BFAFC8]/30 bg-[#BFAFC8]/10 text-[#DED3E4]",
   },
   slate: {
-    bg: "from-slate-800 via-slate-900 to-gray-950",
-    soft: "text-slate-100/80",
-    ring: "ring-white/15",
-    accent: "text-slate-200",
+    accent: "text-[#C5A46D]",
+    glow: "rgba(197,164,109,0.16)",
+    chip: "border-[#C5A46D]/25 bg-[#C5A46D]/10 text-[#E6D3B3]",
   },
   amber: {
-    bg: "from-amber-500 via-orange-600 to-rose-700",
-    soft: "text-amber-50/90",
-    ring: "ring-amber-200/30",
-    accent: "text-amber-100",
+    accent: "text-[#DFBF8C]",
+    glow: "rgba(223,191,140,0.24)",
+    chip: "border-[#E0C088]/30 bg-[#E0C088]/10 text-[#F0DCB9]",
   },
   rose: {
-    bg: "from-rose-600 via-rose-700 to-red-900",
-    soft: "text-rose-50/85",
-    ring: "ring-rose-200/30",
-    accent: "text-rose-100",
+    accent: "text-[#DCA9A4]",
+    glow: "rgba(217,166,161,0.22)",
+    chip: "border-[#D9A6A1]/30 bg-[#D9A6A1]/10 text-[#EDCFCC]",
   },
 };
 
@@ -170,58 +181,66 @@ export function HeroMetricCard({
   className?: string;
 }) {
   const t = HERO_TONES[tone];
+
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-2xl bg-gradient-to-br p-5 text-white shadow-lg sm:p-6",
-        t.bg,
+        "relative overflow-hidden rounded-2xl bg-[#231E1A] p-2 shadow-[0_24px_50px_-30px_rgba(35,30,26,0.7)] ring-1 ring-[#C5A46D]/25",
         className
       )}
     >
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <p className={cn("flex items-center gap-2 text-sm font-medium", t.soft)}>
-            {Icon ? <Icon className="h-4 w-4" /> : null}
-            {label}
-          </p>
-          <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
-            {value}
-          </p>
-          {hint ? (
-            <p className={cn("mt-1.5 max-w-md text-sm", t.soft)}>{hint}</p>
-          ) : null}
+      {/* Sorot emas lembut di sudut kanan atas. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full blur-3xl"
+        style={{ background: t.glow }}
+      />
 
-          {stats && stats.length > 0 ? (
-            <div
-              className={cn(
-                "mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-xs",
-                t.soft
-              )}
-            >
-              {stats.map((s) => (
-                <span key={s.label}>
-                  {s.label}:{" "}
-                  <span className="font-semibold text-white">{s.value}</span>
-                </span>
-              ))}
-            </div>
-          ) : null}
+      {/* Bingkai dalam (double hairline) — kartu undangan. */}
+      <div className="relative rounded-[14px] border border-[#C5A46D]/20 p-5 sm:p-7">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <p className={cn("eyebrow flex items-center gap-2", t.accent)}>
+              {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
+              {label}
+            </p>
 
-          {footer ? (
-            <div
-              className={cn(
-                "mt-4 rounded-xl bg-white/10 p-3 text-sm ring-1 backdrop-blur-sm",
-                t.ring
-              )}
-            >
-              {footer}
-            </div>
+            <p className="display-number mt-3 text-4xl leading-none text-[#FAF7F2] sm:text-5xl">
+              {value}
+            </p>
+
+            {hint ? (
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#C9BFB4]">
+                {hint}
+              </p>
+            ) : null}
+
+            {stats && stats.length > 0 ? (
+              <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[#B3A79A]">
+                {stats.map((s) => (
+                  <span key={s.label} className="flex flex-col gap-0.5">
+                    <span className="text-[10px] uppercase tracking-[0.14em] text-[#8B8175]">
+                      {s.label}
+                    </span>
+                    <span className="font-semibold text-[#F4EFE6]">
+                      {s.value}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            {footer ? (
+              <div className="mt-5 rounded-lg border border-[#C5A46D]/20 bg-white/[0.04] p-3.5 text-sm text-[#E8E0D5]">
+                {footer}
+              </div>
+            ) : null}
+          </div>
+
+          {action ? (
+            <div className="w-full shrink-0 lg:max-w-sm">{action}</div>
           ) : null}
         </div>
-
-        {action ? (
-          <div className="w-full shrink-0 lg:max-w-sm">{action}</div>
-        ) : null}
       </div>
     </section>
   );
@@ -232,13 +251,13 @@ export function HeroMetricCard({
 // ------------------------------------------------------------
 
 const STAT_TONES = {
-  emerald: "bg-emerald-50 text-emerald-600",
-  indigo: "bg-indigo-50 text-indigo-600",
-  amber: "bg-amber-50 text-amber-600",
-  rose: "bg-rose-50 text-rose-600",
-  sky: "bg-sky-50 text-sky-600",
-  violet: "bg-violet-50 text-violet-600",
-  slate: "bg-slate-100 text-slate-600",
+  emerald: "bg-[#EEF3EC] text-[#2F4F34]",
+  indigo: "bg-[#F3F0F4] text-[#57445F]",
+  amber: "bg-[#FDF6E7] text-[#8A5A19]",
+  rose: "bg-[#FBECEB] text-[#8E2E2B]",
+  sky: "bg-[#F0F3F5] text-[#3A5062]",
+  violet: "bg-[#F3F0F4] text-[#57445F]",
+  slate: "bg-[#F4EFE6] text-[#574F48]",
 } as const;
 
 export type StatTone = keyof typeof STAT_TONES;
@@ -255,7 +274,7 @@ export function SummaryStatGrid({
   return (
     <div
       className={cn(
-        "grid gap-3 sm:grid-cols-2",
+        "grid gap-4 sm:grid-cols-2",
         columns === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4",
         className
       )}
@@ -288,17 +307,20 @@ export function StatCard({
   const body = (
     <div
       className={cn(
-        "group h-full rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-colors",
-        href && "hover:border-slate-300 hover:bg-slate-50/40",
+        "group h-full rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-5 shadow-[0_4px_24px_-14px_rgba(35,30,26,0.18)] transition-colors",
+        href &&
+          "hover:border-[#C5A46D]/50 hover:bg-[#FBF9F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]/30",
         className
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-500">{label}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[10px] font-semibold uppercase leading-relaxed tracking-[0.14em] text-[#8B8175]">
+          {label}
+        </p>
         {Icon ? (
           <span
             className={cn(
-              "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+              "grid h-9 w-9 shrink-0 place-items-center rounded-full",
               STAT_TONES[tone]
             )}
           >
@@ -306,12 +328,14 @@ export function StatCard({
           </span>
         ) : null}
       </div>
-      <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+
+      <p className="display-number mt-3 text-3xl leading-none text-[#1F1B18]">
         {value}
       </p>
-      <div className="mt-1 flex items-center justify-between gap-2">
+
+      <div className="mt-3 flex items-end justify-between gap-2 border-t border-[#F0EAE0] pt-2.5">
         {hint ? (
-          <p className="text-[11px] leading-relaxed text-slate-500">{hint}</p>
+          <p className="text-[11px] leading-relaxed text-[#6E655D]">{hint}</p>
         ) : (
           <span />
         )}
@@ -322,10 +346,7 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link
-        href={href}
-        className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
-      >
+      <Link href={href} className="rounded-xl focus-visible:outline-none">
         {body}
       </Link>
     );
@@ -356,17 +377,17 @@ export function SectionCard({
   padded?: boolean;
 }) {
   return (
-    <section className={cn(surface.card, className)}>
+    <section className={cn(surface.card, "overflow-hidden", className)}>
       {title || action ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFE8DC] px-5 py-4">
           <div className="min-w-0">
             {title ? (
-              <h2 className="text-base font-semibold tracking-tight text-slate-900">
+              <h2 className="font-serif text-xl font-semibold leading-snug tracking-[-0.01em] text-[#1F1B18]">
                 {title}
               </h2>
             ) : null}
             {description ? (
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+              <p className="mt-1 text-xs leading-relaxed text-[#6E655D]">
                 {description}
               </p>
             ) : null}
@@ -397,28 +418,28 @@ export type StatusTone =
 
 const STATUS_TONES: Record<StatusTone, { pill: string; dot: string }> = {
   success: {
-    pill: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-    dot: "bg-emerald-500",
+    pill: "bg-[#EEF3EC] text-[#2F4F34] ring-1 ring-[#C9D8C5]",
+    dot: "bg-[#4F6B49]",
   },
   warning: {
-    pill: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-    dot: "bg-amber-500",
+    pill: "bg-[#FDF6E7] text-[#8A5A19] ring-1 ring-[#EED9B0]",
+    dot: "bg-[#A7761F]",
   },
   danger: {
-    pill: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
-    dot: "bg-rose-500",
+    pill: "bg-[#FBECEB] text-[#8E2E2B] ring-1 ring-[#E8C3C0]",
+    dot: "bg-[#A8443E]",
   },
   info: {
-    pill: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
-    dot: "bg-sky-500",
+    pill: "bg-[#F0F3F5] text-[#3A5062] ring-1 ring-[#CBD6E0]",
+    dot: "bg-[#4A6579]",
   },
   violet: {
-    pill: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
-    dot: "bg-violet-500",
+    pill: "bg-[#F3F0F4] text-[#57445F] ring-1 ring-[#D6CCDD]",
+    dot: "bg-[#6A5578]",
   },
   neutral: {
-    pill: "bg-slate-100 text-slate-600 ring-1 ring-slate-200",
-    dot: "bg-slate-400",
+    pill: "bg-[#F4EFE6] text-[#574F48] ring-1 ring-[#E6DFD3]",
+    dot: "bg-[#8B8175]",
   },
 };
 
@@ -495,22 +516,24 @@ export function EmptyStateCard({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white px-5 py-12 text-center",
+        "flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#D8CFC2] bg-[#FFFDF9] px-5 py-14 text-center",
         className
       )}
     >
       {Icon ? (
-        <span className="grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-[#F4EFE6] text-[#B08D57] ring-1 ring-[#E6DFD3]">
           <Icon className="h-6 w-6" />
         </span>
       ) : null}
-      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      <p className="mt-2 font-serif text-lg font-semibold text-[#1F1B18]">
+        {title}
+      </p>
       {description ? (
-        <p className="max-w-sm text-xs leading-relaxed text-slate-500">
+        <p className="max-w-sm text-xs leading-relaxed text-[#6E655D]">
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-2">{action}</div> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
 }
@@ -531,7 +554,7 @@ export function FilterToolbar({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center",
+        "flex flex-col gap-3 rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-3.5 shadow-[0_4px_24px_-16px_rgba(35,30,26,0.2)] sm:flex-row sm:flex-wrap sm:items-center",
         className
       )}
     >

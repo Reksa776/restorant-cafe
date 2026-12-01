@@ -33,29 +33,34 @@ export default function FaqSection() {
   return (
     <section
       id="faq"
-      className="scroll-mt-20 border-t border-slate-200 bg-slate-50 py-16 sm:py-20"
+      className="scroll-mt-24 border-t border-[#E6DFD3] bg-[#FAF7F2] py-20 sm:py-24"
     >
-      <div className="mx-auto max-w-3xl px-4 sm:px-6">
+      <div className="mx-auto max-w-3xl px-5 sm:px-8">
         <div className="text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600">
-            FAQ
+          <p className="eyebrow flex items-center justify-center gap-3 text-[#B08D57]">
+            <span className="h-px w-6 bg-[#C5A46D]/70" />
+            Tanya Jawab
+            <span className="h-px w-6 bg-[#C5A46D]/70" />
           </p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Pertanyaan yang sering ditanyakan pemilik kafe
+          <h2 className="mt-5 font-serif text-4xl font-semibold leading-[1.12] tracking-[-0.02em] text-[#1F1B18] sm:text-[2.4rem]">
+            Pertanyaan yang sering ditanyakan{" "}
+            <em className="font-normal italic text-[#8A5A19]">
+              pemilik kafe
+            </em>
           </h2>
         </div>
 
-        <div className="mt-8 space-y-3">
+        <div className="mt-12 border-t border-[#E6DFD3]">
           {FAQS.map((faq) => (
             <details
               key={faq.question}
-              className="group rounded-2xl border border-slate-200 bg-white px-5 py-4 open:shadow-sm"
+              className="group border-b border-[#E6DFD3] py-5"
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-slate-900 marker:hidden sm:text-base">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-serif text-lg font-medium text-[#1F1B18] marker:hidden sm:text-xl">
                 {faq.question}
-                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#B08D57] transition-transform group-open:rotate-180" />
               </summary>
-              <p className="mt-3 text-sm leading-relaxed text-slate-600">
+              <p className="mt-3 max-w-2xl text-sm leading-[1.85] text-[#6E655D]">
                 {faq.answer}
               </p>
             </details>
