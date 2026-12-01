@@ -68,6 +68,14 @@ const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "")
 
 const STARTER = PLAN_CATALOG.STARTER;
 
+const BUSINESS_TYPES = [
+  "Kafe",
+  "Restoran",
+  "Kedai Kopi",
+  "Warung Makan",
+  "Lainnya",
+] as const;
+
 const PASSWORD_METER = [
   { label: "Lemah", bar: "bg-rose-400", text: "text-rose-600" },
   { label: "Sedang", bar: "bg-amber-400", text: "text-amber-600" },
@@ -123,6 +131,9 @@ export default function RegisterPage() {
     password: "",
     phone: "",
     address: "",
+    city: "",
+    businessType: "",
+    referralSource: "",
   });
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -172,6 +183,9 @@ export default function RegisterPage() {
         password: form.password,
         phone: form.phone.trim(),
         address: form.address.trim() || undefined,
+        city: form.city.trim() || undefined,
+        businessType: form.businessType || undefined,
+        referralSource: form.referralSource.trim() || undefined,
       });
       const data = res.data?.data as RegisterResponse | undefined;
       if (!data?.restaurant?.slug) {
@@ -475,6 +489,59 @@ export default function RegisterPage() {
                 onChange={(e) => update("address")(e.target.value)}
                 maxLength={300}
               />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="city">Kota / Lokasi Usaha</Label>
+                <AuthField
+                  id="city"
+                  icon={MapPin}
+                  placeholder="Bandung"
+                  value={form.city}
+                  onChange={(e) => update("city")(e.target.value)}
+                  minLength={2}
+                  maxLength={120}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="businessType">Jenis Usaha</Label>
+                <select
+                  id="businessType"
+                  value={form.businessType}
+                  onChange={(e) => update("businessType")(e.target.value)}
+                  required
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition-colors focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/20"
+                >
+                  <option value="" disabled>
+                    Pilih jenis usaha
+                  </option>
+                  {BUSINESS_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="referralSource">
+                Kode Promo / Sumber Tahu Aplikasi{" "}
+                <span className="font-normal text-slate-400">(opsional)</span>
+              </Label>
+              <AuthField
+                id="referralSource"
+                icon={Sparkles}
+                placeholder="Instagram, teman, atau kode promo"
+                value={form.referralSource}
+                onChange={(e) => update("referralSource")(e.target.value)}
+                maxLength={120}
+              />
+              <p className="text-[11px] text-slate-400">
+                Membantu kami mengetahui dari mana Anda mengenal aplikasi ini.
+              </p>
             </div>
           </section>
 

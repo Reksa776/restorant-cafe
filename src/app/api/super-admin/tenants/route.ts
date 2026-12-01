@@ -28,6 +28,9 @@ export async function GET(request: NextRequest) {
         email: row.email,
         phone: row.phone,
         address: row.address,
+        city: row.city,
+        businessType: row.businessType,
+        referralSource: row.referralSource,
         isActive: row.isActive,
         createdAt: row.createdAt,
         owner: owner

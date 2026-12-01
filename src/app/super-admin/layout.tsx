@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   BarChart3,
   Boxes,
+  Contact,
   CreditCard,
   LayoutDashboard,
   Loader2,
@@ -60,6 +61,12 @@ const NAVIGATION = [
         name: "Pemilik Usaha & Toko",
         href: "/super-admin/tenants",
         icon: Users,
+        exact: false,
+      },
+      {
+        name: "Database Marketing",
+        href: "/super-admin/marketing-database",
+        icon: Contact,
         exact: false,
       },
     ],

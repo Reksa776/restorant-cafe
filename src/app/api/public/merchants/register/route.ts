@@ -75,6 +75,11 @@ const RegisterMerchantSchema = z.object({
     .min(8, "Nomor HP minimal 8 digit")
     .max(30, "Nomor HP maksimal 30 karakter"),
   address: z.string().trim().max(300).optional(),
+  // Profil marketing (CRM). Optional at the API layer so older clients keep
+  // working, but the /register form asks for city + business type.
+  city: z.string().trim().max(120).optional(),
+  businessType: z.string().trim().max(60).optional(),
+  referralSource: z.string().trim().max(120).optional(),
 });
 
 type RegisterMerchantInput = z.infer<typeof RegisterMerchantSchema>;
@@ -111,6 +116,9 @@ async function createTenant(input: RegisterMerchantInput, trialDays: number) {
         address: input.address?.trim() || null,
         phone: input.phone,
         email: input.email,
+        city: input.city?.trim() || null,
+        businessType: input.businessType?.trim() || null,
+        referralSource: input.referralSource?.trim() || null,
         isActive: true,
       },
       select: { id: true, slug: true, name: true },

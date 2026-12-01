@@ -8,8 +8,10 @@ import {
   Copy,
   KeyRound,
   Loader2,
+  MessageCircle,
   RefreshCw,
   Search,
+  StickyNote,
   Store,
   Users,
 } from "lucide-react";
@@ -25,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatRupiah, ROOT_DOMAIN } from "@/components/landing/landing-data";
+import { buildWhatsappUrl } from "@/lib/platform-settings.shared";
 
 interface Subscription {
   planCode: string;
@@ -60,6 +63,11 @@ interface TenantDetail {
     email: string | null;
     phone: string | null;
     address: string | null;
+    city: string | null;
+    businessType: string | null;
+    referralSource: string | null;
+    marketingNotes: string | null;
+    marketingTags: string[];
     isActive: boolean;
     createdAt: string;
     branchCount: number;
@@ -77,6 +85,42 @@ interface TenantDetail {
     createdAt: string;
   }[];
   subscription: Subscription | null;
+  activity: {
+    branchCount: number;
+    ownerCount: number;
+    cashierCount: number;
+    kitchenCount: number;
+    productCount: number;
+    orderCount: number;
+    lastOrderAt: string | null;
+    lastPaidOrderAt: string | null;
+  };
+  invoices: {
+    id: string;
+    invoiceNumber: string;
+    type: string;
+    targetPlanCode: string;
+    billingCycle: string;
+    amount: number;
+    status: string;
+    paidAt: string | null;
+    createdAt: string;
+  }[];
+  transactions: {
+    id: string;
+    invoiceNumber: string;
+    planName: string;
+    billingCycle: string;
+    amount: number;
+    discountAmount: number;
+    promoCode: string | null;
+    paymentMethod: string | null;
+    status: string;
+    paidAt: string | null;
+    periodStart: string;
+    periodEnd: string;
+    createdAt: string;
+  }[];
   revenue: { today: number; month: number; total: number };
 }
 
@@ -102,6 +146,32 @@ const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: "Pengelola Aplikasi",
 };
 
+const INVOICE_TYPE_LABELS: Record<string, string> = {
+  PLAN_UPGRADE: "Upgrade Paket",
+  BRANCH_ADDON: "Tambah Cabang",
+  RENEWAL: "Perpanjangan",
+};
+
+const BILLING_STATUS_LABELS: Record<string, string> = {
+  PENDING: "Menunggu",
+  PAID: "Lunas",
+  EXPIRED: "Kedaluwarsa",
+  FAILED: "Gagal",
+  REFUNDED: "Dikembalikan",
+};
+
+/** Sama dengan MARKETING_TAG_OPTIONS di server (client-safe, tanpa Prisma). */
+const MARKETING_TAG_CHOICES = [
+  "Baru Daftar",
+  "Masa Percobaan",
+  "Aktif Berbayar",
+  "Hampir Habis",
+  "Pasif / Belum Input Menu",
+  "Potensial Upgrade",
+  "VIP",
+  "Perlu Follow-up",
+] as const;
+
 function formatDate(value: string | null | undefined): string {
   if (!value) return "-";
   const date = new Date(value);
@@ -111,6 +181,13 @@ function formatDate(value: string | null | undefined): string {
     month: "short",
     year: "numeric",
   });
+}
+
+function remainingDays(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return Math.ceil((date.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
 function dateInputValue(value: string | null | undefined): string {
@@ -142,6 +219,10 @@ export default function SuperAdminTenantsPage() {
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(
     null
   );
+
+  const [notesDraft, setNotesDraft] = useState("");
+  const [tagsDraft, setTagsDraft] = useState<string[]>([]);
+  const [savingMarketing, setSavingMarketing] = useState(false);
 
   const load = async (q: string) => {
     setLoading(true);
@@ -194,6 +275,8 @@ export default function SuperAdminTenantsPage() {
         return;
       }
       setDetail(payload.data);
+      setNotesDraft(payload.data.tenant.marketingNotes ?? "");
+      setTagsDraft(payload.data.tenant.marketingTags ?? []);
       setPlanCode(payload.data.subscription?.planCode ?? "STARTER");
       setPlanStatus(payload.data.subscription?.status ?? "TRIAL");
       setPeriodEnd(
@@ -213,6 +296,13 @@ export default function SuperAdminTenantsPage() {
     setDetail(null);
     void loadDetail(id);
   };
+
+  // Deep link dari Database Marketing: /super-admin/tenants?tenant=<id>.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("tenant");
+    if (id) openDetail(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const patchTenant = async (id: string, body: Record<string, unknown>) => {
     const response = await fetch(`/api/super-admin/tenants/${id}`, {
@@ -302,6 +392,31 @@ export default function SuperAdminTenantsPage() {
     }
   };
 
+  const toggleMarketingTag = (tag: string) => {
+    setTagsDraft((prev) =>
+      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
+    );
+  };
+
+  const saveMarketing = async () => {
+    if (!selectedId || savingMarketing) return;
+    setSavingMarketing(true);
+    try {
+      await patchTenant(selectedId, {
+        marketingNotes: notesDraft.trim() || null,
+        marketingTags: tagsDraft,
+      });
+      toast.success("Catatan & label marketing disimpan");
+      await loadDetail(selectedId);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menyimpan catatan marketing."
+      );
+    } finally {
+      setSavingMarketing(false);
+    }
+  };
+
   const copyPassword = async () => {
     if (!temporaryPassword) return;
     try {
@@ -311,6 +426,13 @@ export default function SuperAdminTenantsPage() {
       toast.error("Gagal menyalin. Catat kata sandi secara manual.");
     }
   };
+
+  const ownerWhatsappUrl = detail
+    ? buildWhatsappUrl(
+        detail.tenant.phone,
+        `Halo ${detail.owner?.name ?? "Bapak/Ibu"}, terima kasih sudah mendaftar di ${detail.tenant.name}. Kami dari tim pengelola aplikasi ingin menanyakan apakah ada kendala saat menyiapkan menu atau butuh bantuan upgrade paket?`
+      )
+    : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -577,6 +699,64 @@ export default function SuperAdminTenantsPage() {
                 </Button>
               </div>
 
+              <section className="rounded-xl border border-slate-200 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Profil Lengkap Pemilik &amp; Usaha
+                  </h3>
+                  {ownerWhatsappUrl ? (
+                    <a
+                      href={ownerWhatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Chat WhatsApp
+                    </a>
+                  ) : (
+                    <span className="text-[11px] text-slate-400">
+                      Nomor WhatsApp belum diisi
+                    </span>
+                  )}
+                </div>
+
+                <dl className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ["Nama Pemilik", detail.owner?.name ?? "-"],
+                    ["Email", detail.tenant.email ?? detail.owner?.email ?? "-"],
+                    ["Nomor WhatsApp", detail.tenant.phone ?? "-"],
+                    ["Nama Toko", detail.tenant.name],
+                    [
+                      "Link Toko",
+                      `${detail.tenant.slug}.${ROOT_DOMAIN}`,
+                    ],
+                    ["Kota / Lokasi", detail.tenant.city ?? "-"],
+                    ["Jenis Usaha", detail.tenant.businessType ?? "-"],
+                    ["Tanggal Daftar", formatDate(detail.tenant.createdAt)],
+                    [
+                      "Sumber Pendaftaran / Promo",
+                      detail.tenant.referralSource ?? "-",
+                    ],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        {label}
+                      </dt>
+                      <dd className="mt-0.5 break-words text-xs font-medium text-slate-800">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                {detail.tenant.address ? (
+                  <p className="mt-3 text-[11px] text-slate-500">
+                    Alamat: {detail.tenant.address}
+                  </p>
+                ) : null}
+              </section>
+
               <section className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-slate-200 p-3">
                   <p className="text-[11px] font-semibold text-slate-500">
@@ -693,6 +873,225 @@ export default function SuperAdminTenantsPage() {
                     </div>
                   ))}
                 </div>
+              </section>
+
+              <section className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Ringkasan Aktivitas Penggunaan
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Indikator kesehatan toko: aktif bertransaksi, baru mulai, atau
+                  butuh bantuan setup.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {[
+                    ["Cabang", String(detail.activity.branchCount)],
+                    ["Kasir", String(detail.activity.cashierCount)],
+                    ["Staf Dapur", String(detail.activity.kitchenCount)],
+                    ["Menu Diinput", String(detail.activity.productCount)],
+                    ["Total Transaksi", String(detail.activity.orderCount)],
+                    [
+                      "Terakhir Transaksi",
+                      formatDate(detail.activity.lastPaidOrderAt),
+                    ],
+                    [
+                      "Terakhir Ada Pesanan",
+                      formatDate(detail.activity.lastOrderAt),
+                    ],
+                  ].map(([label, value]) => (
+                    <div
+                      key={label}
+                      className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5"
+                    >
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        {label}
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-slate-900">
+                        {value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {detail.activity.orderCount === 0 ? (
+                  <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+                    Toko ini belum pernah bertransaksi. Prioritaskan bantuan
+                    setup menu dan pelatihan kasir.
+                  </p>
+                ) : null}
+              </section>
+
+              <section className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+                <div className="flex items-center gap-2">
+                  <StickyNote className="h-4 w-4 text-indigo-600" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Catatan &amp; Label Marketing
+                  </h3>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Catatan ini hanya terlihat oleh pengelola aplikasi, tidak
+                  tampil ke pemilik toko.
+                </p>
+
+                <div className="mt-3 space-y-1.5">
+                  <Label htmlFor="marketing-notes" className="text-xs">
+                    Catatan Follow-up
+                  </Label>
+                  <textarea
+                    id="marketing-notes"
+                    value={notesDraft}
+                    onChange={(event) => setNotesDraft(event.target.value)}
+                    rows={3}
+                    maxLength={5000}
+                    placeholder="Contoh: sudah dihubungi 2x, minta demo ulang minggu depan."
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+
+                <div className="mt-3 space-y-1.5">
+                  <p className="text-xs font-medium text-slate-700">
+                    Label Segmen
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MARKETING_TAG_CHOICES.map((tag) => {
+                      const active = tagsDraft.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => toggleMarketingTag(tag)}
+                          className={
+                            active
+                              ? "rounded-full bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              : "rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-700"
+                          }
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    size="sm"
+                    onClick={() => void saveMarketing()}
+                    disabled={savingMarketing}
+                  >
+                    {savingMarketing ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    Simpan Catatan Marketing
+                  </Button>
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-slate-200 p-4">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Riwayat Tagihan &amp; Pembayaran Langganan
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Seluruh tagihan paket, perpanjangan, add-on cabang, dan promo
+                  yang pernah dipakai.
+                </p>
+
+                {detail.subscription ? (
+                  <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                    Paket saat ini{" "}
+                    <span className="font-semibold text-slate-900">
+                      {detail.subscription.planLabel}
+                    </span>{" "}
+                    · berlaku sampai{" "}
+                    {formatDate(detail.subscription.currentPeriodEnd)}
+                    {remainingDays(detail.subscription.currentPeriodEnd) !== null
+                      ? ` · sisa ${remainingDays(
+                          detail.subscription.currentPeriodEnd
+                        )} hari`
+                      : ""}
+                  </p>
+                ) : null}
+
+                <p className="mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Tagihan
+                </p>
+                {detail.invoices.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Belum ada tagihan langganan.
+                  </p>
+                ) : (
+                  <div className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200">
+                    {detail.invoices.map((invoice) => (
+                      <div
+                        key={invoice.id}
+                        className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-[11px] font-semibold text-slate-800">
+                            {invoice.invoiceNumber}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {INVOICE_TYPE_LABELS[invoice.type] ?? invoice.type} ·{" "}
+                            {invoice.targetPlanCode} · {formatDate(invoice.createdAt)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-900">
+                            {formatRupiah(invoice.amount)}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {BILLING_STATUS_LABELS[invoice.status] ?? invoice.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="mt-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Transaksi &amp; Promo
+                </p>
+                {detail.transactions.length === 0 ? (
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Belum ada transaksi langganan.
+                  </p>
+                ) : (
+                  <div className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200">
+                    {detail.transactions.map((transaction) => (
+                      <div
+                        key={transaction.id}
+                        className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-slate-800">
+                            {transaction.planName} · {transaction.billingCycle}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {transaction.invoiceNumber} ·{" "}
+                            {formatDate(transaction.paidAt ?? transaction.createdAt)}
+                            {transaction.promoCode
+                              ? ` · promo ${transaction.promoCode}`
+                              : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-900">
+                            {formatRupiah(transaction.amount)}
+                          </span>
+                          {transaction.discountAmount > 0 ? (
+                            <span className="text-[10px] font-semibold text-emerald-600">
+                              −{formatRupiah(transaction.discountAmount)}
+                            </span>
+                          ) : null}
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            {BILLING_STATUS_LABELS[transaction.status] ??
+                              transaction.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
 
               <section className="rounded-xl border border-slate-200 p-4">

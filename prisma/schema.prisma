@@ -387,6 +387,16 @@ model Restaurant {
   address   String?
   phone     String?
   email     String?
+  /// Kota / lokasi usaha, diisi saat pendaftaran.
+  city      String?
+  /// Jenis usaha: Kafe, Restoran, Kedai Kopi, Warung Makan, Lainnya.
+  businessType String?
+  /// Sumber tahu aplikasi / kode promo yang dipakai saat mendaftar.
+  referralSource String?
+  /// Catatan follow-up tim marketing (CRM internal, tidak tampil ke pemilik).
+  marketingNotes String? @db.Text
+  /// Label segmen marketing (array JSON string), mis. ["VIP"].
+  marketingTags  Json?
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

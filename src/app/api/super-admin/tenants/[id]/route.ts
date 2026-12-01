@@ -22,6 +22,12 @@ const PatchTenantSchema = z
       .optional(),
     // HTML date input value (`YYYY-MM-DD`) or an ISO timestamp.
     currentPeriodEnd: z.string().trim().min(1).optional(),
+    // Panel catatan & label marketing (CRM internal).
+    marketingNotes: z.string().trim().max(5000).nullable().optional(),
+    marketingTags: z
+      .array(z.string().trim().min(1).max(60))
+      .max(20)
+      .optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "Tidak ada perubahan yang dikirim",
@@ -72,6 +78,11 @@ export async function GET(
     }
 
     const owner = detail.owner;
+    const marketingTags = Array.isArray(detail.restaurant.marketingTags)
+      ? detail.restaurant.marketingTags.filter(
+          (tag): tag is string => typeof tag === "string"
+        )
+      : [];
     return NextResponse.json({
       success: true,
       data: {
@@ -82,6 +93,11 @@ export async function GET(
           email: detail.restaurant.email,
           phone: detail.restaurant.phone,
           address: detail.restaurant.address,
+          city: detail.restaurant.city,
+          businessType: detail.restaurant.businessType,
+          referralSource: detail.restaurant.referralSource,
+          marketingNotes: detail.restaurant.marketingNotes,
+          marketingTags,
           isActive: detail.restaurant.isActive,
           createdAt: detail.restaurant.createdAt,
           branchCount: detail.restaurant._count.branches,
@@ -124,6 +140,9 @@ export async function GET(
                 detail.restaurant.subscription.extraBranchesCount,
             }
           : null,
+        activity: detail.activity,
+        invoices: detail.invoices,
+        transactions: detail.transactions,
         revenue: detail.revenue,
       },
     });
@@ -169,6 +188,12 @@ export async function PATCH(
         : {}),
       ...(parsed.data.currentPeriodEnd !== undefined
         ? { currentPeriodEnd: parseDate(parsed.data.currentPeriodEnd) }
+        : {}),
+      ...(parsed.data.marketingNotes !== undefined
+        ? { marketingNotes: parsed.data.marketingNotes }
+        : {}),
+      ...(parsed.data.marketingTags !== undefined
+        ? { marketingTags: parsed.data.marketingTags }
         : {}),
     });
 

@@ -149,6 +149,9 @@ const tenantListSelect = {
   email: true,
   phone: true,
   address: true,
+  city: true,
+  businessType: true,
+  referralSource: true,
   isActive: true,
   createdAt: true,
   subscription: {
@@ -195,7 +198,17 @@ export async function listTenants(query?: string): Promise<TenantListRow[]> {
 
 /** One tenant with owner, staff, branches and revenue summary. */
 export async function getTenantDetail(restaurantId: string) {
-  const [restaurant, users, todayAgg, monthAgg, totalAgg] = await Promise.all([
+  const [
+    restaurant,
+    users,
+    todayAgg,
+    monthAgg,
+    totalAgg,
+    lastOrderAgg,
+    lastPaidOrderAgg,
+    saasInvoices,
+    saasTransactions,
+  ] = await Promise.all([
     prisma.restaurant.findUnique({
       where: { id: restaurantId },
       select: {
@@ -205,6 +218,11 @@ export async function getTenantDetail(restaurantId: string) {
         email: true,
         phone: true,
         address: true,
+        city: true,
+        businessType: true,
+        referralSource: true,
+        marketingNotes: true,
+        marketingTags: true,
         isActive: true,
         createdAt: true,
         subscription: true,
@@ -235,6 +253,52 @@ export async function getTenantDetail(restaurantId: string) {
       where: { restaurantId, ...REVENUE_WHERE },
       _sum: { grandTotal: true },
     }),
+    // Engagement: kapan toko terakhir menerima pesanan (aktif vs pasif) dan
+    // kapan terakhir benar-benar ada transaksi lunas.
+    prisma.order.aggregate({
+      where: { restaurantId },
+      _max: { createdAt: true },
+    }),
+    prisma.order.aggregate({
+      where: { restaurantId, ...REVENUE_WHERE },
+      _max: { createdAt: true },
+    }),
+    prisma.saasInvoice.findMany({
+      where: { restaurantId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        invoiceNumber: true,
+        type: true,
+        targetPlanCode: true,
+        billingCycle: true,
+        amount: true,
+        status: true,
+        paidAt: true,
+        createdAt: true,
+      },
+    }),
+    prisma.saaSSubscriptionTransaction.findMany({
+      where: { restaurantId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        invoiceNumber: true,
+        planName: true,
+        billingCycle: true,
+        amount: true,
+        discountAmount: true,
+        promoCode: true,
+        paymentMethod: true,
+        status: true,
+        paidAt: true,
+        periodStart: true,
+        periodEnd: true,
+        createdAt: true,
+      },
+    }),
   ]);
 
   if (!restaurant) return null;
@@ -245,6 +309,18 @@ export async function getTenantDetail(restaurantId: string) {
     restaurant,
     owner,
     users,
+    activity: {
+      branchCount: restaurant._count.branches,
+      ownerCount: users.filter((user) => user.role === "ADMIN").length,
+      cashierCount: users.filter((user) => user.role === "CASHIER").length,
+      kitchenCount: users.filter((user) => user.role === "KITCHEN").length,
+      productCount: restaurant._count.products,
+      orderCount: restaurant._count.orders,
+      lastOrderAt: lastOrderAgg._max.createdAt,
+      lastPaidOrderAt: lastPaidOrderAgg._max.createdAt,
+    },
+    invoices: saasInvoices,
+    transactions: saasTransactions,
     revenue: {
       today: money(todayAgg._sum.grandTotal),
       month: money(monthAgg._sum.grandTotal),
@@ -259,6 +335,10 @@ export interface UpdateTenantInput {
   billingCycle?: "MONTHLY" | "YEARLY";
   subscriptionStatus?: "TRIAL" | "ACTIVE" | "PAST_DUE" | "CANCELLED" | "EXPIRED";
   currentPeriodEnd?: Date | null;
+  /** Catatan follow-up marketing; null = hapus catatan. */
+  marketingNotes?: string | null;
+  /** Label segmen marketing, mis. ["VIP", "Potensial Upgrade"]. */
+  marketingTags?: string[];
 }
 
 /** Toggle a tenant and/or update its subscription. */
@@ -277,12 +357,22 @@ export async function updateTenant(
     input.billingCycle !== undefined ||
     input.subscriptionStatus !== undefined ||
     input.currentPeriodEnd !== undefined;
+  const hasMarketingChange =
+    input.marketingNotes !== undefined || input.marketingTags !== undefined;
 
   return prisma.$transaction(async (tx) => {
-    if (input.isActive !== undefined) {
+    if (input.isActive !== undefined || hasMarketingChange) {
       await tx.restaurant.update({
         where: { id: restaurantId },
-        data: { isActive: input.isActive },
+        data: {
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+          ...(input.marketingNotes !== undefined
+            ? { marketingNotes: input.marketingNotes }
+            : {}),
+          ...(input.marketingTags !== undefined
+            ? { marketingTags: input.marketingTags }
+            : {}),
+        },
       });
     }
 
@@ -356,6 +446,293 @@ export interface UpdatePlatformSettingsInput {
   bankAccountNumber?: string | null;
   bankAccountHolder?: string | null;
   paymentInstructions?: string | null;
+}
+
+// ============================================================
+// DATABASE MARKETING (CRM)
+//
+// Satu baris = satu pemilik usaha, lengkap dengan kontak WhatsApp, paket,
+// status segmen, dan catatan follow-up terakhir. Dipakai oleh
+// /super-admin/marketing-database dan ekspor CSV-nya.
+// ============================================================
+
+export const MARKETING_SEGMENTS = [
+  { key: "all", label: "Semua Pemilik Usaha" },
+  { key: "new", label: "Pendaftar Baru (7 Hari Terakhir)" },
+  { key: "trial", label: "Masa Percobaan / Hampir Habis" },
+  { key: "expired", label: "Sudah Kedaluwarsa (Perlu Follow-up)" },
+  { key: "busy", label: "Toko Ramai (Potensial Upgrade Paket)" },
+  { key: "passive", label: "Toko Pasif (Belum Ada Transaksi)" },
+] as const;
+
+export type MarketingSegmentKey =
+  (typeof MARKETING_SEGMENTS)[number]["key"];
+
+export const MARKETING_TAG_OPTIONS = [
+  "Baru Daftar",
+  "Masa Percobaan",
+  "Aktif Berbayar",
+  "Hampir Habis",
+  "Pasif / Belum Input Menu",
+  "Potensial Upgrade",
+  "VIP",
+  "Perlu Follow-up",
+] as const;
+
+export type MarketingStatusTone =
+  | "emerald"
+  | "amber"
+  | "red"
+  | "indigo"
+  | "slate"
+  | "violet";
+
+/** Toko dianggap "ramai" bila >= 20 transaksi lunas dalam 30 hari terakhir. */
+const BUSY_ORDER_THRESHOLD = 20;
+const RECENT_WINDOW_DAYS = 30;
+
+function isMarketingSegmentKey(value: string): value is MarketingSegmentKey {
+  return MARKETING_SEGMENTS.some((segment) => segment.key === value);
+}
+
+export function parseMarketingSegment(
+  value: string | null | undefined
+): MarketingSegmentKey {
+  return value && isMarketingSegmentKey(value) ? value : "all";
+}
+
+function jsonTags(value: Prisma.JsonValue | null): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((tag): tag is string => typeof tag === "string");
+}
+
+function daysLeftUntil(date: Date | null | undefined): number | null {
+  if (!date) return null;
+  return Math.ceil((date.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+}
+
+export interface MarketingContactRow {
+  id: string;
+  name: string;
+  slug: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  phone: string | null;
+  email: string | null;
+  city: string | null;
+  businessType: string | null;
+  referralSource: string | null;
+  planCode: string | null;
+  planLabel: string;
+  subscriptionStatus: string | null;
+  subscriptionStatusLabel: string;
+  subscriptionEndsAt: Date | null;
+  daysLeft: number | null;
+  createdAt: Date;
+  totalOrders: number;
+  recentOrders: number;
+  lastOrderAt: Date | null;
+  marketingNotes: string | null;
+  marketingTags: string[];
+  statusLabel: string;
+  statusTone: MarketingStatusTone;
+  isNew: boolean;
+  isTrialEnding: boolean;
+  isExpired: boolean;
+  isBusy: boolean;
+  isPassive: boolean;
+}
+
+/**
+ * Ambil database kontak pemilik usaha beserta segmen siap pakai.
+ * `segment` menyaring hasil; `counts` tetap dihitung dari seluruh toko agar
+ * badge jumlah di setiap filter konsisten.
+ */
+export async function getMarketingDatabase(options?: {
+  segment?: string | null;
+  query?: string | null;
+}) {
+  const segment = parseMarketingSegment(options?.segment);
+  const q = (options?.query ?? "").trim();
+  const sinceRecent = new Date(
+    Date.now() - RECENT_WINDOW_DAYS * 24 * 60 * 60 * 1000
+  );
+  const sinceNew = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const where: Prisma.RestaurantWhereInput | undefined = q
+    ? {
+        OR: [
+          { name: { contains: q } },
+          { slug: { contains: q } },
+          { city: { contains: q } },
+          { businessType: { contains: q } },
+          { phone: { contains: q } },
+          { email: { contains: q } },
+          { users: { some: { name: { contains: q } } } },
+          { users: { some: { email: { contains: q } } } },
+        ],
+      }
+    : undefined;
+
+  const [restaurants, recentGroups, lastOrderGroups] = await Promise.all([
+    prisma.restaurant.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        phone: true,
+        email: true,
+        city: true,
+        businessType: true,
+        referralSource: true,
+        marketingNotes: true,
+        marketingTags: true,
+        isActive: true,
+        createdAt: true,
+        users: {
+          where: { role: "ADMIN" },
+          orderBy: { createdAt: "asc" },
+          take: 1,
+          select: { name: true, email: true },
+        },
+        subscription: {
+          select: {
+            planCode: true,
+            status: true,
+            currentPeriodEnd: true,
+          },
+        },
+        _count: { select: { orders: true } },
+      },
+    }),
+    prisma.order.groupBy({
+      by: ["restaurantId"],
+      where: { createdAt: { gte: sinceRecent } },
+      _count: { _all: true },
+    }),
+    prisma.order.groupBy({
+      by: ["restaurantId"],
+      _max: { createdAt: true },
+    }),
+  ]);
+
+  const recentByTenant = new Map(
+    recentGroups.map((group) => [group.restaurantId, group._count._all])
+  );
+  const lastOrderByTenant = new Map(
+    lastOrderGroups.map((group) => [
+      group.restaurantId,
+      group._max.createdAt ?? null,
+    ])
+  );
+
+  const items: MarketingContactRow[] = restaurants.map((restaurant) => {
+    const owner = restaurant.users[0] ?? null;
+    const subscription = restaurant.subscription;
+    const totalOrders = restaurant._count.orders;
+    const recentOrders = recentByTenant.get(restaurant.id) ?? 0;
+    const daysLeft = daysLeftUntil(subscription?.currentPeriodEnd);
+    const isExpired = Boolean(
+      subscription &&
+        (subscription.status === "EXPIRED" ||
+          subscription.status === "CANCELLED" ||
+          (daysLeft !== null && daysLeft < 0))
+    );
+    const isTrialEnding = Boolean(
+      subscription?.status === "TRIAL" &&
+        daysLeft !== null &&
+        daysLeft >= 0 &&
+        daysLeft <= 7
+    );
+    const isBusy = recentOrders >= BUSY_ORDER_THRESHOLD;
+    const isPassive = totalOrders === 0;
+    const isNew = restaurant.createdAt >= sinceNew;
+
+    let statusLabel = "Aktif";
+    let statusTone: MarketingStatusTone = "indigo";
+    if (!restaurant.isActive) {
+      statusLabel = "Toko Nonaktif";
+      statusTone = "slate";
+    } else if (subscription?.status === "CANCELLED") {
+      statusLabel = "Langganan Dibatalkan";
+      statusTone = "red";
+    } else if (isExpired) {
+      statusLabel = "Langganan Kedaluwarsa";
+      statusTone = "red";
+    } else if (isPassive) {
+      statusLabel = "Belum Pernah Transaksi";
+      statusTone = "amber";
+    } else if (isTrialEnding) {
+      statusLabel = "Masa Coba Hampir Habis";
+      statusTone = "amber";
+    } else if (isBusy) {
+      statusLabel = "Aktif & Ramai Transaksi";
+      statusTone = "emerald";
+    }
+
+    return {
+      id: restaurant.id,
+      name: restaurant.name,
+      slug: restaurant.slug,
+      ownerName: owner?.name ?? null,
+      ownerEmail: owner?.email ?? null,
+      phone: restaurant.phone,
+      email: restaurant.email ?? owner?.email ?? null,
+      city: restaurant.city,
+      businessType: restaurant.businessType,
+      referralSource: restaurant.referralSource,
+      planCode: subscription?.planCode ?? null,
+      planLabel: subscription
+        ? (PLAN_LABELS[subscription.planCode] ?? subscription.planCode)
+        : "Tanpa paket",
+      subscriptionStatus: subscription?.status ?? null,
+      subscriptionStatusLabel: subscription
+        ? (SUBSCRIPTION_STATUS_LABELS[subscription.status] ??
+          subscription.status)
+        : "Tanpa paket",
+      subscriptionEndsAt: subscription?.currentPeriodEnd ?? null,
+      daysLeft,
+      createdAt: restaurant.createdAt,
+      totalOrders,
+      recentOrders,
+      lastOrderAt: lastOrderByTenant.get(restaurant.id) ?? null,
+      marketingNotes: restaurant.marketingNotes,
+      marketingTags: jsonTags(restaurant.marketingTags),
+      statusLabel,
+      statusTone,
+      isNew,
+      isTrialEnding,
+      isExpired,
+      isBusy,
+      isPassive,
+    };
+  });
+
+  const counts: Record<MarketingSegmentKey, number> = {
+    all: items.length,
+    new: items.filter((item) => item.isNew).length,
+    trial: items.filter((item) => item.isTrialEnding).length,
+    expired: items.filter((item) => item.isExpired).length,
+    busy: items.filter((item) => item.isBusy).length,
+    passive: items.filter((item) => item.isPassive).length,
+  };
+
+  const matches: Record<MarketingSegmentKey, (row: MarketingContactRow) => boolean> = {
+    all: () => true,
+    new: (row) => row.isNew,
+    trial: (row) => row.isTrialEnding,
+    expired: (row) => row.isExpired,
+    busy: (row) => row.isBusy,
+    passive: (row) => row.isPassive,
+  };
+
+  return {
+    segment,
+    counts,
+    items: items.filter(matches[segment]),
+  };
 }
 
 export async function updatePlatformSettings(
