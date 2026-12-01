@@ -312,10 +312,10 @@ function CustomizationModal({
       {/* Modal */}
       <div className="relative bg-white w-full sm:max-w-md max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl">
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between">
+        <div className="sticky top-0 bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between">
           <div>
             <h2 className="font-bold text-base">{product.name}</h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-500">
               Rp{Number(product.price).toLocaleString("id-ID")}
             </p>
           </div>
@@ -336,12 +336,12 @@ function CustomizationModal({
               <div className="flex items-center gap-2 mb-2">
                 <h3 className="text-sm font-medium">{group.name}</h3>
                 {group.isRequired && (
-                  <span className="text-[10px] bg-red-50 text-red-600 px-1.5 py-0.5 rounded-full font-medium">
+                  <span className="text-[10px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded-full font-medium">
                     Wajib
                   </span>
                 )}
                 {isMulti && (
-                  <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">
+                  <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">
                     {group.minSelect > 0 ? `Pilih ${group.minSelect}-${group.maxSelect}` : `Hingga ${group.maxSelect}`}
                   </span>
                 )}
@@ -362,7 +362,7 @@ function CustomizationModal({
                       className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors text-sm ${
                         isOptionSelected
                           ? "border-brand-primary bg-brand-secondary text-brand-secondary-foreground"
-                          : "border-gray-200 hover:border-brand-accent"
+                          : "border-slate-200 hover:border-brand-accent"
                       }`}
                     >
                       <div className="flex items-center gap-2">
@@ -371,7 +371,7 @@ function CustomizationModal({
                             className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
                               isOptionSelected
                                 ? "border-brand-primary bg-brand-primary"
-                                : "border-gray-300"
+                                : "border-slate-300"
                             }`}
                           >
                             {isOptionSelected && (
@@ -385,7 +385,7 @@ function CustomizationModal({
                             className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
                               isOptionSelected
                                 ? "border-brand-primary"
-                                : "border-gray-300"
+                                : "border-slate-300"
                             }`}
                           >
                             {isOptionSelected && (
@@ -396,7 +396,7 @@ function CustomizationModal({
                         <span>{option.name}</span>
                       </div>
                       {Number(option.priceAdjustment) !== 0 && (
-                        <span className={`${isOptionSelected ? "text-brand-secondary-foreground/70" : "text-gray-500"} text-xs`}>
+                        <span className={`${isOptionSelected ? "text-brand-secondary-foreground/70" : "text-slate-500"} text-xs`}>
                           {Number(option.priceAdjustment) > 0 ? "+" : ""} Rp{Math.abs(Number(option.priceAdjustment)).toLocaleString("id-ID")}
                         </span>
                       )}
@@ -405,7 +405,7 @@ function CustomizationModal({
                 })}
               </div>
               {isMulti && group.isRequired && group.minSelect > 0 && (
-                <p className="text-[10px] text-gray-400 mt-1 ml-1">
+                <p className="text-[10px] text-slate-400 mt-1 ml-1">
                   Minimal pilih {group.minSelect}
                 </p>
               )}
@@ -423,7 +423,7 @@ function CustomizationModal({
                   return (
                     <div
                       key={addon.id}
-                      className="flex items-center justify-between p-3 rounded-lg border border-gray-200"
+                      className="flex items-center justify-between p-3 rounded-lg border border-slate-200"
                     >
                       <div className="flex items-center gap-2">
                         <button
@@ -431,7 +431,7 @@ function CustomizationModal({
                           className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
                             qty > 0
                               ? "border-brand-primary bg-brand-primary"
-                              : "border-gray-300"
+                              : "border-slate-300"
                           }`}
                         >
                           {qty > 0 && (
@@ -452,7 +452,7 @@ function CustomizationModal({
                         </button>
                         <span className="text-sm">{addon.name}</span>
                       </div>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-slate-500">
                         + Rp{Number(addon.price).toLocaleString("id-ID")}
                       </span>
                     </div>
@@ -498,7 +498,7 @@ function CustomizationModal({
           <div>
             <h3 className="text-sm font-medium mb-2">
               Catatan untuk Kasir
-              <span className="text-gray-400 font-normal ml-1">(opsional)</span>
+              <span className="text-slate-400 font-normal ml-1">(opsional)</span>
             </h3>
             <textarea
               value={state.notes}
@@ -507,7 +507,7 @@ function CustomizationModal({
               }
               placeholder="Contoh: Es batu sedikit, tanpa sambal..."
               rows={2}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
             />
           </div>
 
@@ -530,20 +530,20 @@ function CustomizationModal({
                     key={related.id}
                     type="button"
                     onClick={() => onSelectRelated?.(related)}
-                    className="w-full flex items-center justify-between gap-2 p-3 rounded-lg border border-gray-200 hover:border-brand-accent transition-colors text-left"
+                    className="w-full flex items-center justify-between gap-2 p-3 rounded-lg border border-slate-200 hover:border-brand-accent transition-colors text-left"
                   >
                     <span className="min-w-0">
                       <span className="block text-sm truncate">
                         {related.name}
                       </span>
-                      <span className="block text-xs text-gray-500">
+                      <span className="block text-xs text-slate-500">
                         Rp{Number(related.price).toLocaleString("id-ID")}
                       </span>
                     </span>
                     <span
                       className={`flex-shrink-0 text-xs font-medium rounded-full px-2.5 py-1 ${
                         isSoldOut(related)
-                          ? "text-gray-400 bg-gray-100"
+                          ? "text-slate-400 bg-slate-100"
                           : "text-brand-primary border border-brand-primary/30"
                       }`}
                     >
@@ -557,7 +557,7 @@ function CustomizationModal({
         </div>
 
         {/* Sticky Footer */}
-        <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 py-3">
+        <div className="sticky bottom-0 bg-white border-t border-slate-100 px-4 py-3">
           <button
             onClick={handleAdd}
             disabled={!is_valid}
@@ -580,7 +580,7 @@ function CustomizationModal({
 
 function ProductCardSkeleton() {
   return (
-    <div className="bg-white rounded-xl overflow-hidden">
+    <div className="bg-white rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm">
       <div className="p-3 sm:p-4 flex flex-col gap-1.5">
         <Skeleton className="h-4 sm:h-5 w-4/5" />
         <Skeleton className="h-3 sm:h-3.5 w-full" />
@@ -607,10 +607,10 @@ function NoResults({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
-        <Search className="h-6 w-6 text-gray-300" />
+      <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+        <Search className="h-6 w-6 text-slate-300" />
       </div>
-      <p className="text-gray-500 text-sm font-medium">
+      <p className="text-slate-500 text-sm font-medium">
         Tidak ada produk yang cocok
       </p>
       {hasFilters && (
@@ -651,7 +651,7 @@ function FilterChipGroup({
 }) {
   return (
     <div>
-      <h3 className="mb-3 text-sm font-semibold text-gray-900">{label}</h3>
+      <h3 className="mb-3 text-sm font-semibold text-slate-900">{label}</h3>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
         {options.map((option) => {
           const isSelected = value === option.value;
@@ -665,7 +665,7 @@ function FilterChipGroup({
               className={`${filterChipBase} ${
                 isSelected
                   ? "border-brand-primary bg-brand-primary text-brand-primary-foreground"
-                  : "border-gray-200 bg-white text-gray-600 hover:border-brand-accent hover:bg-gray-50"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-brand-accent hover:bg-slate-50"
               }`}
             >
               {option.label}
@@ -691,8 +691,8 @@ function SafeMenuImage({ url, alt }: { url: string; alt: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-gray-100">
-        <UtensilsCrossed className="h-6 w-6 text-gray-300" />
+      <div className="w-full h-full flex items-center justify-center bg-slate-100">
+        <UtensilsCrossed className="h-6 w-6 text-slate-300" />
       </div>
     );
   }
@@ -736,10 +736,10 @@ function ProductCard({
   const soldOut = isSoldOut(product);
 
   return (
-    <div className="bg-white rounded-xl overflow-hidden flex flex-col relative">
+    <div className="bg-white rounded-2xl overflow-hidden flex flex-col relative border border-slate-200/80 shadow-sm">
       {/* Image — only when available; 4:3, object-cover, top corners rounded */}
       {product.imageUrl && (
-        <div className="relative w-full aspect-[4/3] bg-gray-100 overflow-hidden flex-shrink-0">
+        <div className="relative w-full aspect-[4/3] bg-slate-100 overflow-hidden flex-shrink-0">
           <SafeMenuImage url={product.imageUrl} alt={product.name} />
           {soldOut && (
             <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
@@ -753,23 +753,23 @@ function ProductCard({
 
       {/* Content */}
       <div className="p-3 sm:p-4 flex flex-col flex-1 min-w-0">
-        <h3 className="text-sm sm:text-base font-semibold leading-snug line-clamp-2 text-gray-900">
+        <h3 className="text-sm sm:text-base font-semibold leading-snug line-clamp-2 text-slate-900">
           {product.name}
           {soldOut && !product.imageUrl && (
-            <span className="ml-1.5 align-middle inline-block bg-gray-800 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
+            <span className="ml-1.5 align-middle inline-block bg-slate-800 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
               Habis
             </span>
           )}
         </h3>
         {product.description && (
-          <p className="text-xs sm:text-sm text-gray-400 mt-1 leading-relaxed line-clamp-2">
+          <p className="text-xs sm:text-sm text-slate-400 mt-1 leading-relaxed line-clamp-2">
             {product.description}
           </p>
         )}
 
         {/* Footer — mt-auto keeps price + action aligned on each grid row */}
         <div className="mt-auto pt-2.5 sm:pt-3">
-          <p className="text-sm sm:text-base font-bold text-gray-900 tabular-nums">
+          <p className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
             Rp{Number(product.price).toLocaleString("id-ID")}
           </p>
 
@@ -779,7 +779,7 @@ function ProductCard({
                 type="button"
                 disabled
                 aria-label={`${product.name} habis`}
-                className="w-full min-h-10 rounded-lg bg-gray-100 text-gray-400 text-xs sm:text-sm font-medium px-3 cursor-not-allowed"
+                className="w-full min-h-10 rounded-lg bg-slate-100 text-slate-400 text-xs sm:text-sm font-medium px-3 cursor-not-allowed"
               >
                 Habis
               </button>
@@ -1642,7 +1642,7 @@ function MenuContent() {
           <h1 className="text-xl sm:text-2xl font-bold text-brand-primary">
             {restaurant.branding?.siteName || restaurant.name}
           </h1>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Pesan langsung dari website
           </p>
           {customerBranch && !tableContext && (
@@ -1680,7 +1680,7 @@ function MenuContent() {
             </button>
             <Link
               href="/reservasi"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:border-brand-accent hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-brand-accent hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2"
             >
               <CalendarDays className="h-4 w-4" />
               Reservasi Meja
@@ -1697,18 +1697,18 @@ function MenuContent() {
         <div className="flex items-center gap-2">
           {/* Search — always visible, never moved into the panel. */}
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari produk..."
-              className="w-full border border-gray-200 rounded-full pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent bg-white"
+              className="w-full border border-slate-200 rounded-full pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent bg-white"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 aria-label="Bersihkan pencarian"
               >
                 <X className="h-4 w-4" />
@@ -1731,7 +1731,7 @@ function MenuContent() {
                   className={`flex-shrink-0 h-[42px] gap-2 rounded-full px-4 text-sm bg-white hover:bg-white ${
                     activeFilterCount > 0
                       ? "border-brand-primary/40 text-brand-primary hover:border-brand-primary/40"
-                      : "border-gray-200 text-gray-700 hover:border-brand-accent"
+                      : "border-slate-200 text-slate-700 hover:border-brand-accent"
                   }`}
                 />
               }
@@ -1749,10 +1749,10 @@ function MenuContent() {
             <SheetContent
               side="bottom"
               showCloseButton={false}
-              className="z-[60] flex max-h-[85vh] flex-col gap-0 overflow-y-auto rounded-t-2xl border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-lg sm:rounded-2xl"
+              className="z-[60] flex max-h-[85vh] flex-col gap-0 overflow-y-auto rounded-t-2xl border-t border-slate-100 bg-white pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-lg sm:rounded-2xl"
             >
-              <SheetHeader className="flex-row items-center justify-between gap-4 border-b border-gray-100 px-5 pt-5 pb-4 sm:px-6">
-                <SheetTitle className="font-sans text-lg font-semibold text-gray-900">
+              <SheetHeader className="flex-row items-center justify-between gap-4 border-b border-slate-100 px-5 pt-5 pb-4 sm:px-6">
+                <SheetTitle className="font-sans text-lg font-semibold text-slate-900">
                   Filter
                 </SheetTitle>
                 <SheetClose
@@ -1761,7 +1761,7 @@ function MenuContent() {
                       variant="ghost"
                       size="icon"
                       aria-label="Tutup"
-                      className="h-9 w-9 flex-shrink-0 rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                      className="h-9 w-9 flex-shrink-0 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                     />
                   }
                 >
@@ -1819,7 +1819,7 @@ function MenuContent() {
                   variant="outline"
                   onClick={resetMenuFilters}
                   disabled={activeFilterCount === 0}
-                  className="h-12 w-full rounded-xl border-gray-200 bg-white text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                  className="h-12 w-full rounded-xl border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 >
                   Reset Filter
                 </Button>
@@ -1844,7 +1844,7 @@ function MenuContent() {
           while a search or a quick view (Terlaris/Rekomendasi) is active. */}
       {recVisible.length > 0 && (
         <section aria-label="Rekomendasi">
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4 flex items-center gap-1.5">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4 flex items-center gap-1.5">
             <span aria-hidden>⭐</span>
             {recommendationSource === "personalized"
               ? "Rekomendasi Untuk Kamu"
@@ -1875,7 +1875,7 @@ function MenuContent() {
           while a search or a quick view is active. */}
       {bestVisible.length > 0 && (
         <section aria-label="Terlaris">
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4 flex items-center gap-1.5">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4 flex items-center gap-1.5">
             <span aria-hidden>🔥</span>
             Terlaris
           </h2>
@@ -1905,7 +1905,7 @@ function MenuContent() {
           <NoResults hasFilters={hasActiveFilters} onReset={resetFilters} />
         ) : (
           <section aria-label={quickView === "best" ? "Terlaris" : "Rekomendasi"}>
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4 flex items-center gap-1.5">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4 flex items-center gap-1.5">
               <span aria-hidden>{quickView === "best" ? "🔥" : "⭐"}</span>
               {quickView === "best" ? "Terlaris" : "Rekomendasi"}
             </h2>
@@ -1934,10 +1934,10 @@ function MenuContent() {
         )
       ) : products.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-24 text-center">
-          <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
-            <UtensilsCrossed className="h-6 w-6 text-gray-300" />
+          <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+            <UtensilsCrossed className="h-6 w-6 text-slate-300" />
           </div>
-          <p className="text-gray-500 text-sm font-medium">
+          <p className="text-slate-500 text-sm font-medium">
             Menu belum tersedia
           </p>
         </div>
@@ -1952,7 +1952,7 @@ function MenuContent() {
             if (visible.length === 0) return null;
             return (
               <section key={section.id} aria-label={section.name}>
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-3 sm:mb-4">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3 sm:mb-4">
                   {section.name}
                 </h2>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -1985,7 +1985,7 @@ function MenuContent() {
               <div className="flex items-center gap-3">
                 <div className="relative">
                   <ShoppingCart className="h-5 w-5" />
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-red-500 text-[10px] flex items-center justify-center font-bold px-1">
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-500 text-[10px] flex items-center justify-center font-bold px-1">
                     {totalCartItems}
                   </span>
                 </div>
@@ -2002,7 +2002,7 @@ function MenuContent() {
                 <span className="text-sm font-bold tabular-nums">
                   Rp{totalCartPrice.toLocaleString("id-ID")}
                 </span>
-                <span className="bg-white text-gray-900 text-xs font-bold px-3 py-2 rounded-lg">
+                <span className="bg-white text-slate-900 text-xs font-bold px-3 py-2 rounded-lg">
                   Lihat Keranjang &amp; Pesan
                 </span>
               </Link>

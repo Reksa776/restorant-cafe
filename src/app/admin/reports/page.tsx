@@ -42,6 +42,15 @@ import {
 } from "@/services/report.service";
 import { ReportSubNav } from "@/components/admin/reports/report-nav";
 import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
+import {
+  HeroMetricCard,
+  PageHeader,
+  PageStack,
+  SectionCard,
+  StatCard,
+  SummaryStatGrid,
+  type StatTone,
+} from "@/components/ui/saas-surface";
 
 // ============================================================
 // Sales Report / Rekapitulasi Penjualan
@@ -64,11 +73,11 @@ const PAYMENT_META: Record<
   cash: { label: "Tunai (Kasir)", color: "bg-green-100 text-green-800" },
   qris: { label: "QRIS", color: "bg-blue-100 text-blue-800" },
   va: { label: "Virtual Account", color: "bg-purple-100 text-purple-800" },
-  other: { label: "Lainnya", color: "bg-gray-100 text-gray-700" },
+  other: { label: "Lainnya", color: "bg-slate-100 text-slate-700" },
   unpaid: { label: "Belum Dibayar", color: "bg-yellow-100 text-yellow-800" },
   failed: { label: "Gagal / Kedaluwarsa", color: "bg-red-100 text-red-800" },
   refunded: { label: "Uang Dikembalikan", color: "bg-orange-100 text-orange-800" },
-  cancelled: { label: "Dibatalkan", color: "bg-gray-200 text-gray-600" },
+  cancelled: { label: "Dibatalkan", color: "bg-slate-200 text-slate-600" },
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -213,40 +222,42 @@ export default function ReportsPage() {
   const promoPerformance = report?.promoPerformance ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan</h1>
-          <p className="text-gray-500">Rekapitulasi penjualan restoran</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadReport()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Muat Ulang
-          </Button>
-          {role === "ADMIN" && (
-            <Button size="sm" onClick={handleExport} disabled={isExporting}>
-              {isExporting ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4 mr-2" />
-              )}
-              Export CSV
+    <PageStack>
+      <PageHeader
+        eyebrow="Keuangan & Laporan"
+        title="Laporan Penjualan"
+        description="Rekap pemasukan, pesanan, dan pengembalian dana pada periode yang Anda pilih."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => loadReport()}
+              disabled={isLoading}
+            >
+              <RefreshCw
+                className={`mr-1.5 h-4 w-4 ${isLoading ? "animate-spin" : ""}`}
+              />
+              Muat Ulang
             </Button>
-          )}
-        </div>
-      </div>
+            {role === "ADMIN" && (
+              <Button onClick={handleExport} disabled={isExporting}>
+                {isExporting ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-1.5 h-4 w-4" />
+                )}
+                Unduh Laporan
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <ReportSubNav />
 
       {/* Period + filter bar */}
-      <Card>
-        <CardContent className="pt-6 space-y-4">
+      <SectionCard>
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {PERIODS.map((p) => (
               <button
@@ -255,8 +266,8 @@ export default function ReportsPage() {
                 onClick={() => setPeriod(p.value)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -266,19 +277,19 @@ export default function ReportsPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <Button variant="secondary" size="sm" onClick={() => loadReport()}>
                 Terapkan
@@ -287,11 +298,11 @@ export default function ReportsPage() {
           )}
 
           {/* Filter row: Branch | Tipe | Pembayaran | Status */}
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Tipe</span>
+              <span className="text-xs text-slate-500">Tipe</span>
               <Select value={orderTypeFilter} onValueChange={(v) => v !== null && setOrderTypeFilter(v)}>
                 <SelectTrigger className="w-[150px] text-sm h-8">
                   <SelectValue>
@@ -310,7 +321,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Pembayaran</span>
+              <span className="text-xs text-slate-500">Pembayaran</span>
               <Select
                 value={paymentMethodFilter}
                 onValueChange={(v) => v !== null && setPaymentMethodFilter(v)}
@@ -333,7 +344,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Status</span>
+              <span className="text-xs text-slate-500">Status</span>
               <Select value={statusFilter} onValueChange={(v) => v !== null && setStatusFilter(v)}>
                 <SelectTrigger className="w-[150px] text-sm h-8">
                   <SelectValue>
@@ -353,59 +364,79 @@ export default function ReportsPage() {
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
         </div>
       ) : !report ? null : (
-        <div className="space-y-6">
-          {/* Summary — 3×3 grid (9 cards) */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {summaryCards.map((card) => (
-              <Card key={card.label}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.label}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-xl font-bold">{card.value}</div>
-                  {card.hint && (
-                    <p className="text-xs text-muted-foreground mt-1">{card.hint}</p>
-                  )}
-                </CardContent>
-              </Card>
+        <div className="space-y-5">
+          <HeroMetricCard
+            label="Total Penjualan Setelah Pengembalian"
+            value={rupiah(report.summary.netSales)}
+            hint={
+              report.summary.totalOrders > 0
+                ? `${report.summary.totalOrders} pesanan tercatat pada periode ini, ${report.summary.paidOrders} di antaranya sudah lunas.`
+                : "Belum ada pesanan pada periode ini."
+            }
+            icon={TrendingUp}
+            tone="emerald"
+            stats={[
+              { label: "Penjualan kotor", value: rupiah(report.summary.totalSales) },
+              { label: "Uang dikembalikan", value: rupiah(report.summary.totalRefund) },
+              { label: "Item terjual", value: `${report.summary.totalItemsSold}` },
+            ]}
+          />
+
+          {/* Ringkasan metrik */}
+          <SummaryStatGrid columns={3}>
+            {summaryCards.map((card, index) => (
+              <StatCard
+                key={card.label}
+                label={card.label}
+                value={card.value}
+                hint={card.hint ?? "Pada periode yang dipilih"}
+                icon={card.icon}
+                tone={
+                  ([
+                    "emerald",
+                    "indigo",
+                    "violet",
+                    "sky",
+                    "amber",
+                    "rose",
+                    "slate",
+                    "slate",
+                    "emerald",
+                  ] as StatTone[])[index % 9]
+                }
+              />
             ))}
-          </div>
+          </SummaryStatGrid>
 
           {/* Payment + Order type */}
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Pembayaran</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
+            <SectionCard title="Cara Pelanggan Membayar" description="Rincian jumlah dan nominal per metode pembayaran.">
+              <div className="space-y-2">
                 {report.summary.totalOrders === 0 &&
                 report.summary.paidOrders === 0 ? (
-                  <p className="text-sm text-gray-500 py-4 text-center">
+                  <p className="text-sm text-slate-500 py-4 text-center">
                     Belum ada data pada periode ini
                   </p>
                 ) : (
@@ -429,8 +460,8 @@ export default function ReportsPage() {
                     );
                   })
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </SectionCard>
 
             <Card>
               <CardHeader>
@@ -459,7 +490,7 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent>
               {report.bestSellingProducts.length === 0 ? (
-                <p className="text-sm text-gray-500 py-4 text-center">
+                <p className="text-sm text-slate-500 py-4 text-center">
                   Belum ada produk terjual pada periode ini
                 </p>
               ) : (
@@ -470,7 +501,7 @@ export default function ReportsPage() {
                       className="flex items-center justify-between gap-3 py-1.5"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-xs text-gray-400 w-4">
+                        <span className="text-xs text-slate-400 w-4">
                           {i + 1}.
                         </span>
                         {p.imageUrl && (
@@ -483,7 +514,7 @@ export default function ReportsPage() {
                         )}
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">{p.name}</p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-slate-500">
                             {p.categoryName || "—"}
                           </p>
                         </div>
@@ -492,7 +523,7 @@ export default function ReportsPage() {
                         <p className="text-sm font-medium tabular-nums">
                           {p.quantitySold} terjual
                         </p>
-                        <p className="text-xs text-gray-500 tabular-nums">
+                        <p className="text-xs text-slate-500 tabular-nums">
                           {rupiah(p.revenue)}
                         </p>
                       </div>
@@ -510,7 +541,7 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent>
               {promoPerformance.length === 0 ? (
-                <p className="text-sm text-gray-500 py-4 text-center">
+                <p className="text-sm text-slate-500 py-4 text-center">
                   Belum ada penggunaan promo pada periode ini.
                 </p>
               ) : (
@@ -529,12 +560,12 @@ export default function ReportsPage() {
                       <TableRow key={promo.promoId}>
                         <TableCell>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-semibold bg-gray-100 rounded px-1.5 py-0.5">
+                            <span className="font-mono text-xs font-semibold bg-slate-100 rounded px-1.5 py-0.5">
                               {promo.code}
                             </span>
                             <span className="font-medium">{promo.name}</span>
                             {!promo.isActive && (
-                              <Badge className="bg-gray-100 text-gray-600">
+                              <Badge className="bg-slate-100 text-slate-600">
                                 Nonaktif
                               </Badge>
                             )}
@@ -584,10 +615,10 @@ export default function ReportsPage() {
                         title={`${h.hour}:00 — ${h.orders} order`}
                       >
                         <div
-                          className="w-full rounded-t bg-gray-800"
+                          className="w-full rounded-t bg-slate-800"
                           style={{ height: `${height}%` }}
                         />
-                        <span className="text-[10px] text-gray-500">
+                        <span className="text-[10px] text-slate-500">
                           {h.hour}
                         </span>
                       </div>
@@ -599,6 +630,6 @@ export default function ReportsPage() {
           )}
         </div>
       )}
-    </div>
+    </PageStack>
   );
 }

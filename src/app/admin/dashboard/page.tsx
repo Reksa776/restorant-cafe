@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { orderService, type Order } from "@/services/order.service";
 import { ingredientService } from "@/services/ingredient.service";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
@@ -18,8 +17,7 @@ import {
   Clock,
   ChefHat,
   Package,
-  CheckCircle,
-  DollarSign,
+  CheckCircle2,
   CreditCard,
   AlertCircle,
   RefreshCw,
@@ -28,8 +26,22 @@ import {
   BarChart3,
   Boxes,
   ArrowRight,
+  Wallet,
+  Receipt,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  HeroMetricCard,
+  PageHeader,
+  PageStack,
+  SectionCard,
+  StatCard,
+  StatusBadge,
+  SummaryStatGrid,
+  formatRupiah,
+  COMMON_STATUS_TONE,
+} from "@/components/ui/saas-surface";
+import { cn } from "@/lib/utils";
 import {
   normalizeApiError,
   isUnauthorized,
@@ -60,8 +72,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const { isLoading: branchCtxLoading } = useBranchContext();
   const { role } = useUserRole();
-  // Application brand for the OWNER header only; staff screens never render
-  // central SaaS branding (they keep the store identity from the sidebar).
+  // Nama aplikasi hanya untuk header pemilik; layar staf tetap memakai
+  // identitas toko dari sidebar.
   const platform = usePublicPlatformSettings();
   const isOwner = role === "ADMIN";
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -71,17 +83,15 @@ export default function DashboardPage() {
   const [statsError, setStatsError] = useState<NormalizedApiError | null>(null);
   const [ordersError, setOrdersError] = useState<NormalizedApiError | null>(null);
 
-  // Load stats and recent orders independently so a failure in one section
-  // (e.g. an authorization 403) is surfaced with its own error instead of
-  // blanking the whole dashboard. A rejected section is never shown as "no
-  // data" — the error is displayed explicitly.
+  // Setiap bagian dimuat sendiri-sendiri supaya satu bagian yang gagal tidak
+  // mengosongkan seluruh halaman.
   const loadStats = async () => {
     setStatsError(null);
     try {
       const statsData = await orderService.getDashboardStats();
       setStats(statsData);
     } catch (error) {
-      if (isUnauthorized(error)) return; // 401 handled by the axios interceptor
+      if (isUnauthorized(error)) return;
       console.error("Failed to load dashboard stats:", error);
       setStatsError(normalizeApiError(error));
     }
@@ -93,21 +103,17 @@ export default function DashboardPage() {
       const ordersData = await orderService.getOrders({ limit: 5 });
       setRecentOrders(ordersData.items);
     } catch (error) {
-      if (isUnauthorized(error)) return; // 401 handled by the axios interceptor
+      if (isUnauthorized(error)) return;
       console.error("Failed to load recent orders:", error);
       setOrdersError(normalizeApiError(error));
     }
   };
 
-  // "Bahan hampir habis" — counts ingredient stock rows that are already
-  // empty at the branches this account can see. The product data model has no
-  // minimum-stock field, so an empty shelf is the only reliable signal.
+  // "Bahan hampir habis" — bahan yang stoknya sudah kosong di cabang ini.
   const loadStockAlert = async () => {
     try {
       const { items } = await ingredientService.getStock();
-      setStockAlertCount(
-        items.filter((row) => Number(row.stock) <= 0).length
-      );
+      setStockAlertCount(items.filter((row) => Number(row.stock) <= 0).length);
     } catch (error) {
       if (isUnauthorized(error)) return;
       console.error("Failed to load ingredient stock:", error);
@@ -122,18 +128,13 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    // Wait for the branch context to resolve first so a stale
-    // admin_branch_id in localStorage has already been cleared/validated
-    // before data requests fire. Without this, a leftover branch id from a
-    // previous session is sent as x-branch-id and the server correctly
-    // rejects it with 403 (root cause of the Main Outlet cashier 403s).
+    // Tunggu cabang aktif selesai divalidasi agar tidak mengirim cabang lama.
     if (branchCtxLoading) return;
     loadDashboardData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchCtxLoading]);
 
-  // Realtime: refresh stats + recent orders without a page reload whenever
-  // orders/payments change (e.g. a QR-table customer places an order).
+  // Perubahan pesanan/pembayaran langsung menyegarkan angka di halaman ini.
   useRealtimeListener(
     [
       REALTIME_EVENT_TYPES.ORDER_CREATED,
@@ -150,11 +151,7 @@ export default function DashboardPage() {
   );
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <p className="text-gray-500">Sedang memuat…</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   const revenue = Number(stats?.todayRevenue || 0);
@@ -162,251 +159,271 @@ export default function DashboardPage() {
     (stats?.pendingOrders || 0) + (stats?.processingOrders || 0);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          {isOwner ? (
-            <p className="mb-1 truncate text-[11px] font-semibold text-gray-400">
-              {platform.appName}
-              <span className="ml-1.5 font-normal">· {platform.tagline}</span>
-            </p>
-          ) : null}
-          <h1 className="text-3xl font-bold">Ringkasan Hari Ini</h1>
-          <p className="text-gray-500">
-            Penjualan, pesanan, dan stok bahan toko Anda hari ini.
-          </p>
-        </div>
-        <OrderScanner
-          onScan={(num) => router.push(`/admin/orders/${num}`)}
-          triggerLabel="Scan QR Pesanan"
-        />
-      </div>
+    <PageStack>
+      <PageHeader
+        eyebrow={isOwner ? `${platform.appName} · ${platform.tagline}` : undefined}
+        title="Ringkasan Hari Ini"
+        description="Penjualan, pesanan, dan stok bahan toko Anda hari ini — semuanya dalam satu layar."
+        actions={
+          <>
+            <OrderScanner
+              onScan={(num) => router.push(`/admin/orders/${num}`)}
+              triggerLabel="Scan QR Pesanan"
+            />
+            <Button onClick={() => router.push("/admin/orders/new")}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              Buat Pesanan
+            </Button>
+          </>
+        }
+      />
 
-      {/* Quick actions — the three things an owner does most often. */}
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => router.push("/admin/orders/new")}>
-          <Plus className="mr-2 h-4 w-4" />
-          Buat Pesanan Kasir
-        </Button>
-        <Button variant="outline" onClick={() => router.push("/admin/menu")}>
-          <UtensilsCrossed className="mr-2 h-4 w-4" />
-          Tambah Menu Baru
-        </Button>
-        <Button variant="outline" onClick={() => router.push("/admin/reports")}>
-          <BarChart3 className="mr-2 h-4 w-4" />
-          Lihat Laporan
-        </Button>
-      </div>
-
-      {statsError && (
-        <DashboardErrorBanner error={statsError} onRetry={loadStats} />
-      )}
-
-      {/* The four numbers an owner checks first. */}
-      {!statsError && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Penjualan Hari Ini
-              </CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold tabular-nums">
-                Rp{revenue.toLocaleString("id-ID")}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                {stats?.completedOrders || 0} pesanan selesai
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Jumlah Pesanan Hari Ini
-              </CardTitle>
-              <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold tabular-nums">
-                {stats?.todayOrders || 0}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                {stats?.paidOrders || 0} sudah dibayar
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Pesanan Sedang Diproses
-              </CardTitle>
-              <ChefHat className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold tabular-nums text-orange-600">
-                {inProgress}
-              </div>
-              <p className="mt-1 text-xs text-gray-500">
-                Menunggu konfirmasi atau sedang dimasak
-              </p>
-            </CardContent>
-          </Card>
-
-          <Link
-            href="/admin/stock/ingredients"
-            className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2"
-          >
-            <Card className="h-full transition-colors group-hover:border-gray-300">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">
-                  Bahan yang Hampir Habis
-                </CardTitle>
-                <Boxes className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold tabular-nums text-red-600">
-                  {stockAlertCount ?? "—"}
+      {statsError ? (
+        <ErrorCard error={statsError} onRetry={loadStats} />
+      ) : (
+        <>
+          <HeroMetricCard
+            label="Penjualan Hari Ini"
+            value={formatRupiah(revenue)}
+            hint={
+              revenue > 0
+                ? `${stats?.completedOrders || 0} pesanan sudah selesai dan masuk hitungan omzet.`
+                : "Belum ada penjualan hari ini. Pesanan baru akan muncul di sini."
+            }
+            icon={Wallet}
+            tone="emerald"
+            stats={[
+              { label: "Pesanan hari ini", value: `${stats?.todayOrders || 0}` },
+              { label: "Sudah dibayar", value: `${stats?.paidOrders || 0}` },
+              { label: "Belum dibayar", value: `${stats?.pendingPayments || 0}` },
+            ]}
+            action={
+              <div className="rounded-xl bg-white p-4 text-slate-900 shadow-sm">
+                <p className="text-sm font-semibold">Aksi Cepat</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Pekerjaan yang paling sering Anda lakukan.
+                </p>
+                <div className="mt-3 grid gap-2">
+                  <Button
+                    className="h-10 w-full justify-start"
+                    onClick={() => router.push("/admin/orders/new")}
+                  >
+                    <ShoppingCart className="mr-2 h-4 w-4" />
+                    Buat Pesanan Kasir
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-10 w-full justify-start"
+                    onClick={() => router.push("/admin/menu")}
+                  >
+                    <UtensilsCrossed className="mr-2 h-4 w-4" />
+                    Kelola Menu
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-10 w-full justify-start"
+                    onClick={() => router.push("/admin/reports")}
+                  >
+                    <BarChart3 className="mr-2 h-4 w-4" />
+                    Lihat Laporan Penjualan
+                  </Button>
                 </div>
-                <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
-                  Stok sudah kosong — klik untuk melihat daftar bahan
-                  <ArrowRight className="h-3 w-3" />
-                </p>
-              </CardContent>
-            </Card>
-          </Link>
-        </div>
+              </div>
+            }
+          />
+
+          <SummaryStatGrid>
+            <StatCard
+              label="Pesanan Hari Ini"
+              value={String(stats?.todayOrders || 0)}
+              hint={`${stats?.paidOrders || 0} pesanan sudah dibayar`}
+              icon={Receipt}
+              tone="indigo"
+              href="/admin/orders"
+            />
+            <StatCard
+              label="Sedang Diproses"
+              value={String(inProgress)}
+              hint="Menunggu konfirmasi atau sedang dimasak"
+              icon={ChefHat}
+              tone="amber"
+              href="/admin/kitchen"
+            />
+            <StatCard
+              label="Siap Disajikan"
+              value={String(stats?.readyOrders || 0)}
+              hint="Sudah matang dan siap diantar ke meja"
+              icon={Package}
+              tone="violet"
+              href="/admin/orders"
+            />
+            <StatCard
+              label="Bahan Hampir Habis"
+              value={stockAlertCount === null ? "—" : String(stockAlertCount)}
+              hint="Stok sudah kosong — klik untuk melihat daftar"
+              icon={Boxes}
+              tone="rose"
+              href="/admin/stock/ingredients"
+            />
+          </SummaryStatGrid>
+        </>
       )}
 
-      {/* Secondary numbers — available without competing with the four above. */}
-      {!statsError && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs text-gray-500">Perlu Dikonfirmasi</p>
-                <p className="text-xl font-semibold tabular-nums">
-                  {stats?.pendingOrders || 0}
-                </p>
-              </div>
-              <Clock className="h-4 w-4 text-muted-foreground" />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs text-gray-500">Siap Disajikan</p>
-                <p className="text-xl font-semibold tabular-nums">
-                  {stats?.readyOrders || 0}
-                </p>
-              </div>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs text-gray-500">Selesai Hari Ini</p>
-                <p className="text-xl font-semibold tabular-nums">
-                  {stats?.completedOrders || 0}
-                </p>
-              </div>
-              <CheckCircle className="h-4 w-4 text-muted-foreground" />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs text-gray-500">Belum Dibayar</p>
-                <p className="text-xl font-semibold tabular-nums">
-                  {stats?.pendingPayments || 0}
-                </p>
-              </div>
-              <CreditCard className="h-4 w-4 text-muted-foreground" />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Analytics — role-aware (kasir tidak melihat modal bahan/pembelian) */}
+      {/* Analitik mengikuti peran: kasir tidak melihat modal bahan. */}
       <DashboardAnalytics />
 
-      {/* Recent Orders */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Pesanan Terbaru</CardTitle>
-          {ordersError && ordersError.retryable && (
-            <Button variant="outline" size="sm" onClick={loadRecentOrders}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Coba Lagi
+      <SectionCard
+        title="Pesanan Terbaru"
+        description="Lima pesanan terakhir yang masuk ke toko Anda."
+        padded={false}
+        action={
+          <>
+            {ordersError?.retryable ? (
+              <Button variant="outline" size="sm" onClick={loadRecentOrders}>
+                <RefreshCw className="mr-1.5 h-4 w-4" />
+                Coba Lagi
+              </Button>
+            ) : null}
+            <Button variant="outline" size="sm" onClick={() => router.push("/admin/orders")}>
+              Semua Pesanan
+              <ArrowRight className="ml-1.5 h-4 w-4" />
             </Button>
-          )}
-        </CardHeader>
-        <CardContent>
-          {ordersError ? (
-            <div className="flex flex-col items-center justify-center py-6 space-y-3 text-center">
-              <AlertCircle className="h-8 w-8 text-red-500" />
-              <p className="text-sm text-gray-600">{ordersError.message}</p>
-              {!ordersError.retryable && (
-                <p className="text-xs text-gray-400">
-                  Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi
-                  pemilik usaha.
-                </p>
-              )}
-              {ordersError.retryable && (
-                <Button variant="outline" size="sm" onClick={loadRecentOrders}>
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Coba Lagi
-                </Button>
-              )}
-            </div>
-          ) : recentOrders.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">
-              Belum ada pesanan
+          </>
+        }
+      >
+        {ordersError ? (
+          <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+            <AlertCircle className="h-7 w-7 text-rose-500" />
+            <p className="text-sm text-slate-700">{ordersError.message}</p>
+            {!ordersError.retryable ? (
+              <p className="max-w-sm text-xs text-slate-500">
+                Pilih cabang yang sesuai dengan akun Anda, atau hubungi pemilik
+                usaha.
+              </p>
+            ) : null}
+          </div>
+        ) : recentOrders.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-5 py-12 text-center">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-400">
+              <ShoppingCart className="h-5 w-5" />
+            </span>
+            <p className="text-sm font-semibold text-slate-900">
+              Belum ada pesanan hari ini
             </p>
-          ) : (
-            <div className="space-y-4">
-              {recentOrders.map((order) => (
-                <div
-                  key={order.id}
-                  className="flex items-center justify-between border-b pb-4 last:border-0"
+            <p className="max-w-xs text-xs text-slate-500">
+              Pesanan dari kasir maupun QR meja akan tampil di sini begitu masuk.
+            </p>
+            <Button
+              size="sm"
+              className="mt-2"
+              onClick={() => router.push("/admin/orders/new")}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              Buat Pesanan Pertama
+            </Button>
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {recentOrders.map((order) => (
+              <li key={order.id}>
+                <Link
+                  href={`/admin/orders/${order.orderNumber}`}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50/70"
                 >
-                  <div>
-                    <p className="font-medium">{order.orderNumber}</p>
-                    <p className="text-sm text-gray-500">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 font-mono text-sm font-semibold text-slate-900">
+                      #{order.orderNumber}
+                      <StatusBadge
+                        label={
+                          ORDER_STATUS_LABEL[order.status] ?? order.status
+                        }
+                        tone={COMMON_STATUS_TONE[order.status] ?? "neutral"}
+                      />
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
                       {order.customer.name || "Tamu"}
-                      {order.table && ` • Meja ${order.table.number}`}
-                      {order.branch &&
-                        ` • ${order.branch.name || order.branch.code}`}
+                      {order.table ? ` · Meja ${order.table.number}` : ""}
+                      {order.branch
+                        ? ` · ${order.branch.name || order.branch.code}`
+                        : ""}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-medium">
-                      Rp{Number(order.grandTotal).toLocaleString("id-ID")}
+                  <div className="flex items-center gap-3">
+                    <p className="text-sm font-bold tabular-nums text-slate-900">
+                      {formatRupiah(order.grandTotal)}
                     </p>
-                    <p className="text-sm text-gray-500">
-                      {ORDER_STATUS_LABEL[order.status] ?? order.status}
-                    </p>
+                    <ArrowRight className="h-4 w-4 text-slate-300" />
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+
+      {/* Angka pendukung — tidak bersaing dengan empat kartu utama. */}
+      {!statsError ? (
+        <SectionCard
+          title="Angka Pendukung"
+          description="Rincian kecil yang membantu Anda memantau hari ini."
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <MiniStat
+              icon={Clock}
+              label="Perlu Dikonfirmasi"
+              value={String(stats?.pendingOrders || 0)}
+              tone="bg-amber-50 text-amber-600"
+            />
+            <MiniStat
+              icon={Package}
+              label="Siap Disajikan"
+              value={String(stats?.readyOrders || 0)}
+              tone="bg-sky-50 text-sky-600"
+            />
+            <MiniStat
+              icon={CheckCircle2}
+              label="Selesai Hari Ini"
+              value={String(stats?.completedOrders || 0)}
+              tone="bg-emerald-50 text-emerald-600"
+            />
+            <MiniStat
+              icon={CreditCard}
+              label="Belum Dibayar"
+              value={String(stats?.pendingPayments || 0)}
+              tone="bg-rose-50 text-rose-600"
+            />
+          </div>
+        </SectionCard>
+      ) : null}
+    </PageStack>
+  );
+}
+
+function MiniStat({
+  icon: Icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: typeof Clock;
+  label: string;
+  value: string;
+  tone: string;
+}) {
+  return (
+    <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 px-3.5 py-3">
+      <div className="min-w-0">
+        <p className="truncate text-xs text-slate-500">{label}</p>
+        <p className="text-xl font-bold tabular-nums text-slate-900">{value}</p>
+      </div>
+      <span className={cn("grid h-8 w-8 place-items-center rounded-lg", tone)}>
+        <Icon className="h-4 w-4" />
+      </span>
     </div>
   );
 }
 
-/**
- * Reusable inline error banner for a dashboard section that failed to load.
- * Differentiates a hard 403 (do not retry, point the user to their branch)
- * from transient failures (429/5xx/network) that offer "Coba Lagi".
- */
-function DashboardErrorBanner({
+function ErrorCard({
   error,
   onRetry,
 }: {
@@ -414,20 +431,42 @@ function DashboardErrorBanner({
   onRetry: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 px-4 py-6 space-y-3 text-center">
-      <AlertCircle className="h-8 w-8 text-red-500" />
-      <p className="text-sm text-gray-700">{error.message}</p>
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-10 text-center">
+      <AlertCircle className="h-8 w-8 text-rose-500" />
+      <p className="text-sm font-medium text-rose-900">{error.message}</p>
       {error.retryable ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          <RefreshCw className="h-4 w-4 mr-2" />
+          <RefreshCw className="mr-1.5 h-4 w-4" />
           Coba Lagi
         </Button>
       ) : (
-        <p className="text-xs text-gray-400">
+        <p className="max-w-sm text-xs text-rose-700/80">
           Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi pemilik
           usaha.
         </p>
       )}
     </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <PageStack>
+      <div className="space-y-2">
+        <div className="h-3 w-40 animate-pulse rounded bg-slate-200" />
+        <div className="h-8 w-64 animate-pulse rounded-lg bg-slate-200" />
+        <div className="h-3 w-96 max-w-full animate-pulse rounded bg-slate-100" />
+      </div>
+      <div className="h-56 animate-pulse rounded-2xl bg-gradient-to-br from-emerald-600/80 to-teal-800/80" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white"
+          />
+        ))}
+      </div>
+      <div className="h-64 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />
+    </PageStack>
   );
 }

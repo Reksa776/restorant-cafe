@@ -2,12 +2,14 @@
 
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StatusBadge, type StatusTone } from "@/components/ui/saas-surface";
 
 // ============================================================
-// Shared presentation primitives for /super-admin/**.
+// Presentational primitives for /super-admin/**.
 //
-// Plain, dependency-free building blocks so every management page reads the
-// same way. All copy here is intentionally non-technical Indonesian.
+// Semua halaman pengelola aplikasi memakai bahasa visual yang sama dengan
+// halaman pemilik usaha: kartu putih rounded-2xl, border halus, shadow tipis,
+// pill status berwarna lembut, dan teks Indonesia sehari-hari.
 // ============================================================
 
 export function formatRupiah(value: number | null | undefined): string {
@@ -60,17 +62,21 @@ export function PageHeader({
 }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+      <div className="min-w-0">
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-100">
           <Icon className="h-3.5 w-3.5" />
           {badge}
         </p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
           {title}
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">{description}</p>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">
+          {description}
+        </p>
       </div>
-      {actions ? <div className="shrink-0">{actions}</div> : null}
+      {actions ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+      ) : null}
     </div>
   );
 }
@@ -91,19 +97,27 @@ export function SectionCard({
   return (
     <section
       className={cn(
-        "rounded-2xl border border-slate-200 bg-white",
+        "overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm",
         className
       )}
     >
       {title ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold tracking-tight text-slate-900">
+              {title}
+            </h2>
             {description ? (
-              <p className="text-[11px] text-slate-500">{description}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                {description}
+              </p>
             ) : null}
           </div>
-          {action}
+          {action ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {action}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {children}
@@ -117,6 +131,8 @@ const TONES = {
   amber: "bg-amber-50 text-amber-600",
   violet: "bg-violet-50 text-violet-600",
   rose: "bg-rose-50 text-rose-600",
+  sky: "bg-sky-50 text-sky-600",
+  slate: "bg-slate-100 text-slate-600",
 } as const;
 
 export function StatCard({
@@ -133,7 +149,7 @@ export function StatCard({
   hint: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-slate-500">{label}</p>
         <span
@@ -145,7 +161,7 @@ export function StatCard({
           <Icon className="h-4 w-4" />
         </span>
       </div>
-      <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+      <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
         {value}
       </p>
       <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">{hint}</p>
@@ -153,32 +169,24 @@ export function StatCard({
   );
 }
 
-const PILL_TONES = {
-  emerald: "bg-emerald-50 text-emerald-700",
-  amber: "bg-amber-50 text-amber-700",
-  red: "bg-red-50 text-red-700",
-  indigo: "bg-indigo-50 text-indigo-700",
-  slate: "bg-slate-100 text-slate-600",
-  violet: "bg-violet-50 text-violet-700",
-} as const;
+const PILL_TO_STATUS: Record<string, StatusTone> = {
+  emerald: "success",
+  amber: "warning",
+  red: "danger",
+  indigo: "info",
+  slate: "neutral",
+  violet: "violet",
+  sky: "info",
+};
 
 export function StatusPill({
   label,
   tone = "slate",
 }: {
   label: string;
-  tone?: keyof typeof PILL_TONES;
+  tone?: keyof typeof PILL_TO_STATUS;
 }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
-        PILL_TONES[tone]
-      )}
-    >
-      {label}
-    </span>
-  );
+  return <StatusBadge label={label} tone={PILL_TO_STATUS[tone] ?? "neutral"} />;
 }
 
 export function Field({
@@ -202,7 +210,7 @@ export function Field({
 }
 
 export const selectClass =
-  "h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-50";
+  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-3 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-50";
 
 export function EmptyState({ message }: { message: string }) {
   return (
@@ -221,7 +229,7 @@ export function LoadingRow({ message }: { message: string }) {
 
 export const SUBSCRIPTION_TONE: Record<
   string,
-  keyof typeof PILL_TONES
+  keyof typeof PILL_TO_STATUS
 > = {
   ACTIVE: "emerald",
   TRIAL: "indigo",
@@ -230,7 +238,7 @@ export const SUBSCRIPTION_TONE: Record<
   SUSPENDED: "slate",
 };
 
-export const TX_TONE: Record<string, keyof typeof PILL_TONES> = {
+export const TX_TONE: Record<string, keyof typeof PILL_TO_STATUS> = {
   PAID: "emerald",
   PENDING: "amber",
   FAILED: "red",

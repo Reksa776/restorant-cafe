@@ -141,12 +141,12 @@ export default function PricingSection({
                 key={code}
                 className={`relative flex flex-col rounded-2xl border bg-white p-5 ${
                   isPro
-                    ? "border-2 border-slate-900 shadow-lg shadow-slate-900/10"
+                    ? "border-2 border-emerald-600 shadow-lg shadow-emerald-600/15"
                     : "border-slate-200"
                 }`}
               >
                 {isPro && (
-                  <span className="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-slate-900 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                  <span className="absolute -top-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
                     <Sparkles className="h-3 w-3" />
                     Paling Laris
                   </span>
@@ -235,7 +235,7 @@ export default function PricingSection({
                     href={`/register?plan=${code}`}
                     className={`mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition-colors ${
                       isPro
-                        ? "bg-slate-900 text-white hover:bg-slate-800"
+                        ? "bg-emerald-600 text-white hover:bg-emerald-500"
                         : "border border-slate-300 text-slate-800 hover:bg-slate-50"
                     }`}
                   >

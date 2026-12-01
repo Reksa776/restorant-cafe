@@ -55,7 +55,7 @@ export function ReportBranchFilter() {
 
   return (
     <div className="flex items-center gap-2">
-      <Building2 className="h-4 w-4 shrink-0 text-gray-400" />
+      <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
       <Select
         value={value}
         onValueChange={(v) => {

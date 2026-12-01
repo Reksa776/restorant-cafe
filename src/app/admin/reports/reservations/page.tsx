@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/saas-surface";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -66,7 +67,7 @@ const STATUS_COLOR: Record<string, string> = {
   SEATED: "bg-purple-100 text-purple-800",
   COMPLETED: "bg-green-100 text-green-800",
   CANCELLED: "bg-red-100 text-red-800",
-  NO_SHOW: "bg-gray-200 text-gray-700",
+  NO_SHOW: "bg-slate-200 text-slate-700",
 };
 
 const rupiah = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
@@ -182,28 +183,29 @@ export default function ReservationReportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan Reservasi</h1>
-          <p className="text-gray-500">Ringkasan reservasi dan pendapatannya</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Muat Ulang
+      <PageHeader
+        eyebrow="Laporan"
+        title="Laporan Reservasi"
+        description="Ringkasan reservasi dan pendapatannya"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          Muat Ulang
+        </Button>
+        {role === "ADMIN" && (
+          <Button size="sm" onClick={handleExport} disabled={isExporting}>
+            {isExporting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4 mr-2" />
+            )}
+            Export CSV
           </Button>
-          {role === "ADMIN" && (
-            <Button size="sm" onClick={handleExport} disabled={isExporting}>
-              {isExporting ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4 mr-2" />
-              )}
-              Export CSV
-            </Button>
-          )}
-        </div>
-      </div>
+        )}
+          </div>
+        }
+      />
 
       <ReportSubNav />
 
@@ -217,8 +219,8 @@ export default function ReservationReportPage() {
                 onClick={() => setPeriod(p.value)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -228,19 +230,19 @@ export default function ReservationReportPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <Button variant="secondary" size="sm" onClick={() => loadReport()}>
                 Terapkan
@@ -248,12 +250,12 @@ export default function ReservationReportPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Tanggal reservasi: {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
             </p>
@@ -263,12 +265,12 @@ export default function ReservationReportPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
@@ -292,7 +294,7 @@ export default function ReservationReportPage() {
             ))}
           </div>
 
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-slate-500">
             Catatan: Pendapatan dan uang yang dikembalikan dihitung berdasarkan tanggal pesanan dan tanggal persetujuan pengembalian, bukan tanggal reservasi.
           </p>
 
@@ -303,7 +305,7 @@ export default function ReservationReportPage() {
             </CardHeader>
             <CardContent>
               {report.summary.totalReservations === 0 ? (
-                <p className="text-sm text-gray-500 py-4 text-center">
+                <p className="text-sm text-slate-500 py-4 text-center">
                   Belum ada reservasi pada periode ini
                 </p>
               ) : (
@@ -311,26 +313,26 @@ export default function ReservationReportPage() {
                   <div className="flex flex-wrap items-center gap-3">
                     {funnelStages.map((stage, i) => (
                       <div key={stage.label} className="flex items-center gap-3">
-                        <div className="rounded-lg border border-gray-200 px-4 py-2 text-center">
-                          <p className="text-xs text-gray-500">{stage.label}</p>
+                        <div className="rounded-lg border border-slate-200 px-4 py-2 text-center">
+                          <p className="text-xs text-slate-500">{stage.label}</p>
                           <p className="text-lg font-bold tabular-nums">{stage.value}</p>
                         </div>
                         {i < funnelStages.length - 1 && (
-                          <ArrowRight className="h-4 w-4 text-gray-300" />
+                          <ArrowRight className="h-4 w-4 text-slate-300" />
                         )}
                       </div>
                     ))}
                   </div>
-                  <div className="flex flex-wrap items-center gap-4 mt-4 pt-3 border-t border-gray-100">
-                    <span className="text-sm text-gray-500">
+                  <div className="flex flex-wrap items-center gap-4 mt-4 pt-3 border-t border-slate-100">
+                    <span className="text-sm text-slate-500">
                       Dibatalkan:{" "}
                       <span className="font-medium text-red-600 tabular-nums">
                         {report.funnel.cancelled}
                       </span>
                     </span>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-slate-500">
                       Tidak Hadir:{" "}
-                      <span className="font-medium text-gray-700 tabular-nums">
+                      <span className="font-medium text-slate-700 tabular-nums">
                         {report.funnel.noShow}
                       </span>
                     </span>
@@ -347,7 +349,7 @@ export default function ReservationReportPage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {report.byStatus.length === 0 ? (
-                  <p className="text-sm text-gray-500 py-4 text-center">
+                  <p className="text-sm text-slate-500 py-4 text-center">
                     Belum ada data pada periode ini
                   </p>
                 ) : (
@@ -357,7 +359,7 @@ export default function ReservationReportPage() {
                         <Badge className={STATUS_COLOR[s.status] || ""}>
                           {STATUS_LABEL[s.status] || s.status}
                         </Badge>
-                        <span className="text-xs text-gray-500">{s.guests} tamu</span>
+                        <span className="text-xs text-slate-500">{s.guests} tamu</span>
                       </div>
                       <span className="text-sm font-medium tabular-nums">{s.count}</span>
                     </div>
@@ -370,7 +372,7 @@ export default function ReservationReportPage() {
             <Card>
               <CardHeader><CardTitle>Jam Kedatangan Populer</CardTitle></CardHeader>
               <CardContent>
-                {report.byHour.length === 0 ? <p className="text-sm text-gray-500">Belum ada data.</p> : (
+                {report.byHour.length === 0 ? <p className="text-sm text-slate-500">Belum ada data.</p> : (
                   <div className="space-y-2">{report.byHour.map((row) => (
                     <div key={row.hour} className="flex items-center justify-between text-sm">
                       <span>{String(row.hour).padStart(2, "0")}:00–{String(row.hour + 1).padStart(2, "0")}:00</span>
@@ -383,7 +385,7 @@ export default function ReservationReportPage() {
             <Card>
               <CardHeader><CardTitle>Alasan Pembatalan</CardTitle></CardHeader>
               <CardContent>
-                {report.cancellationReasons.length === 0 ? <p className="text-sm text-gray-500">Belum ada data.</p> : (
+                {report.cancellationReasons.length === 0 ? <p className="text-sm text-slate-500">Belum ada data.</p> : (
                   <div className="space-y-2">{report.cancellationReasons.map((row) => (
                     <div key={row.reason} className="flex items-center justify-between gap-3 text-sm">
                       <span className="truncate">{row.reason}</span><span className="tabular-nums">{row.count}</span>
@@ -398,7 +400,7 @@ export default function ReservationReportPage() {
             <Card>
               <CardHeader><CardTitle>Ukuran Rombongan</CardTitle></CardHeader>
               <CardContent>
-                {report.byPartySize.length === 0 ? <p className="text-sm text-gray-500">Belum ada data.</p> : (
+                {report.byPartySize.length === 0 ? <p className="text-sm text-slate-500">Belum ada data.</p> : (
                   <div className="space-y-2">{report.byPartySize.map((row) => (
                     <div key={row.partySize} className="flex items-center justify-between text-sm">
                       <span>{row.partySize} orang</span><span className="tabular-nums">{row.count} reservasi</span>
@@ -410,7 +412,7 @@ export default function ReservationReportPage() {
             <Card>
               <CardHeader><CardTitle>Per Meja</CardTitle></CardHeader>
               <CardContent>
-                {report.byTable.length === 0 ? <p className="text-sm text-gray-500">Belum ada data meja.</p> : (
+                {report.byTable.length === 0 ? <p className="text-sm text-slate-500">Belum ada data meja.</p> : (
                   <div className="space-y-2">{report.byTable.map((row) => (
                     <div key={row.tableId ?? "unassigned"} className="flex items-center justify-between text-sm">
                       <span>{row.name || (row.number ? `Meja ${row.number}` : "Belum dipilih")}</span><span className="tabular-nums">{row.count} reservasi · {row.guests} tamu</span>
@@ -462,7 +464,7 @@ export default function ReservationReportPage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {Object.entries(report.paymentStatus).length === 0 ? (
-                  <p className="text-sm text-gray-500 py-4 text-center">
+                  <p className="text-sm text-slate-500 py-4 text-center">
                     Tidak ada order terkait reservasi
                   </p>
                 ) : (
@@ -483,7 +485,7 @@ export default function ReservationReportPage() {
             </CardHeader>
             <CardContent>
               {report.byDate.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada data pada periode ini
                 </p>
               ) : (

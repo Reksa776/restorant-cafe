@@ -103,7 +103,7 @@ export function FloorLayoutToolbar({
         >
           <ZoomOut className="h-4 w-4" />
         </Button>
-        <span className="w-14 text-center text-xs font-medium text-gray-600 tabular-nums">
+        <span className="w-14 text-center text-xs font-medium text-slate-600 tabular-nums">
           {Math.round(zoom * 100)}%
         </span>
         <Button

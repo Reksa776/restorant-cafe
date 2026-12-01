@@ -58,19 +58,19 @@ function TableRow({
       className={cn(
         "flex items-center gap-2 rounded-lg border px-2.5 py-2",
         muted
-          ? "border-gray-100 bg-gray-50/60"
+          ? "border-slate-100 bg-slate-50/60"
           : onClick
-            ? "cursor-pointer border-transparent hover:bg-gray-50"
+            ? "cursor-pointer border-transparent hover:bg-slate-50"
             : "border-transparent"
       )}
       onClick={onClick}
     >
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-sm font-medium", muted ? "text-gray-400" : "text-gray-800")}>
+        <p className={cn("truncate text-sm font-medium", muted ? "text-slate-400" : "text-gray-800")}>
           Meja {table.number}
           {table.name ? ` · ${table.name}` : ""}
         </p>
-        <p className={cn("text-xs", muted ? "text-gray-400" : "text-gray-500")}>
+        <p className={cn("text-xs", muted ? "text-slate-400" : "text-slate-500")}>
           Kapasitas {table.capacity} org
         </p>
       </div>
@@ -122,7 +122,7 @@ export function FloorLayoutSidebar({
     <Card className="h-full">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg">Meja</CardTitle>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-slate-500">
           {activeItems.length} ditempatkan · {unplacedTables.length} belum
           ditempatkan
         </p>
@@ -136,14 +136,14 @@ export function FloorLayoutSidebar({
                 Meja {selectedTable.number}{" "}
                 {selectedTable.name ? `· ${selectedTable.name}` : ""}
               </p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-slate-500">
                 Kapasitas {selectedTable.capacity} org ·{" "}
                 {statusLabels[selectedTable.status]}
               </p>
             </div>
 
             <div>
-              <p className="mb-1 text-xs font-medium text-gray-600">Bentuk</p>
+              <p className="mb-1 text-xs font-medium text-slate-600">Bentuk</p>
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -171,7 +171,7 @@ export function FloorLayoutSidebar({
             <div>
               <label
                 htmlFor="layout-rotation"
-                className="mb-1 block text-xs font-medium text-gray-600"
+                className="mb-1 block text-xs font-medium text-slate-600"
               >
                 Rotasi ({Math.round(selectedItem.rotation)}°)
               </label>
@@ -197,7 +197,7 @@ export function FloorLayoutSidebar({
               <Trash2 className="h-4 w-4 mr-1.5" />
               Remove dari Layout
             </Button>
-            <p className="text-[11px] leading-snug text-gray-400">
+            <p className="text-[11px] leading-snug text-slate-400">
               Menghapus hanya mengubah layout lokal — meja, status, QR, pesanan,
               dan reservasi tidak terpengaruh. Tersimpan saat Simpan.
             </p>
@@ -206,11 +206,11 @@ export function FloorLayoutSidebar({
 
         {/* Placed tables */}
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-gray-400 uppercase">
+          <h3 className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
             Ditempatkan ({placedTables.length})
           </h3>
           {placedTables.length === 0 ? (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-slate-400">
               Belum ada meja di canvas. Tempatkan meja dari daftar di bawah.
             </p>
           ) : (
@@ -225,7 +225,7 @@ export function FloorLayoutSidebar({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      className="text-gray-400 hover:text-red-600"
+                      className="text-slate-400 hover:text-red-600"
                       title="Hapus dari kanvas (lokal, belum tersimpan)"
                       aria-label={`Hapus meja ${table.number} dari layout`}
                       onClick={(e) => {
@@ -244,11 +244,11 @@ export function FloorLayoutSidebar({
 
         {/* Unplaced tables */}
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-gray-400 uppercase">
+          <h3 className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
             Belum Ditempatkan ({unplacedTables.length})
           </h3>
           {unplacedTables.length === 0 ? (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-slate-400">
               Semua meja sudah di canvas.
               {allTables.length === 0 && " Tambah meja untuk mulai."}
             </p>
@@ -282,7 +282,7 @@ export function FloorLayoutSidebar({
         {/* Inactive tables */}
         {inactiveTables.length > 0 && (
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold tracking-wide text-gray-400 uppercase">
+            <h3 className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
               Meja Nonaktif ({inactiveTables.length})
             </h3>
             <div className="space-y-2">
@@ -295,7 +295,7 @@ export function FloorLayoutSidebar({
                     muted
                     trailing={
                       stillOnLayout ? (
-                        <Badge className="shrink-0 bg-gray-100 text-gray-500">
+                        <Badge className="shrink-0 bg-slate-100 text-slate-500">
                           di layout
                         </Badge>
                       ) : null
@@ -304,7 +304,7 @@ export function FloorLayoutSidebar({
                 );
               })}
             </div>
-            <p className="text-[11px] leading-snug text-gray-400">
+            <p className="text-[11px] leading-snug text-slate-400">
               Meja nonaktif tidak bisa ditempatkan dan tidak ikut tersimpan.
               Item lama di layout akan dihapus saat Simpan.
             </p>

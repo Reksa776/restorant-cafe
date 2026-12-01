@@ -25,7 +25,7 @@ function CartBadge() {
   if (totalItems === 0) return null;
 
   return (
-    <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 rounded-full bg-red-500 text-[9px] flex items-center justify-center font-bold px-1 text-white">
+    <span className="absolute -top-1 -right-1.5 min-w-[16px] h-4 rounded-full bg-rose-500 text-[9px] flex items-center justify-center font-bold px-1 text-white">
       {totalItems}
     </span>
   );
@@ -56,7 +56,7 @@ function CustomerHeader() {
   const [authOpen, setAuthOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-gray-100">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-slate-100">
       <div className="max-w-4xl mx-auto px-4 h-12 flex items-center justify-between">
         <Link href="/menu" className="flex items-center gap-1.5">
           <BrandLogo url={branding.logoUrl} alt={branding.siteName} />
@@ -70,7 +70,7 @@ function CustomerHeader() {
             className={`text-xs font-medium transition-colors py-1 ${
               pathname === "/menu"
                 ? "text-brand-primary"
-                : "text-gray-400 hover:text-brand-primary/70"
+                : "text-slate-400 hover:text-brand-primary/70"
             }`}
           >
             Menu
@@ -80,14 +80,14 @@ function CustomerHeader() {
             className={`text-xs font-medium transition-colors py-1 ${
               pathname === "/reservasi"
                 ? "text-brand-primary"
-                : "text-gray-400 hover:text-brand-primary/70"
+                : "text-slate-400 hover:text-brand-primary/70"
             }`}
           >
             Reservasi
           </Link>
           <Link
             href="/cart"
-            className="relative text-gray-500 hover:text-brand-primary transition-colors p-1"
+            className="relative text-slate-500 hover:text-brand-primary transition-colors p-1"
           >
             <ShoppingCart className="h-4.5 w-4.5" />
             <CartBadge />
@@ -99,7 +99,7 @@ function CustomerHeader() {
             className={`text-xs font-medium transition-colors py-1 ${
               pathname === "/account"
                 ? "text-brand-primary"
-                : "text-gray-400 hover:text-brand-primary/70"
+                : "text-slate-400 hover:text-brand-primary/70"
             }`}
           >
             Akun
@@ -109,7 +109,7 @@ function CustomerHeader() {
               <div className="flex items-center gap-1">
                 <Link
                   href="/account"
-                  className="hidden sm:inline text-xs font-medium text-gray-700 hover:text-brand-primary max-w-[120px] truncate"
+                  className="hidden sm:inline text-xs font-medium text-slate-700 hover:text-brand-primary max-w-[120px] truncate"
                 >
                   {customer.name || customer.email}
                 </Link>
@@ -122,7 +122,7 @@ function CustomerHeader() {
                       // Logout failure is not blocking.
                     }
                   }}
-                  className="text-gray-400 hover:text-gray-600 transition-colors p-1"
+                  className="text-slate-400 hover:text-slate-600 transition-colors p-1"
                   aria-label="Keluar"
                 >
                   <LogOut className="h-4 w-4" />
@@ -163,7 +163,7 @@ export default function CustomerLayout({
               persisted restaurantId is known — covers hard refreshes on
               /cart, /checkout, /payment/*, /order/* and /pilih-cabang. */}
           <BrandingSync />
-          <div className="min-h-screen bg-gray-50">
+          <div className="min-h-screen bg-slate-50">
             <CustomerHeader />
             <main className="max-w-4xl mx-auto px-3 pt-3">{children}</main>
           </div>

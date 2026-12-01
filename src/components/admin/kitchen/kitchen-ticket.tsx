@@ -156,7 +156,7 @@ export function KitchenTicket({
       <div className="p-3.5 flex flex-col gap-2.5 flex-1">
         {/* Row 1: Order number + elapsed */}
         <div className="flex items-center justify-between">
-          <span className="font-mono font-bold text-base text-gray-900 truncate">
+          <span className="font-mono font-bold text-base text-slate-900 truncate">
             #{order.orderNumber}
           </span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
@@ -174,7 +174,7 @@ export function KitchenTicket({
             {typeMeta.label}
           </span>
           {order.orderType === "DINE_IN" && order.table && (
-            <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
               Meja {order.table.number}
             </span>
           )}
@@ -192,7 +192,7 @@ export function KitchenTicket({
             return (
               <div key={item.id} className="text-sm">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="font-semibold text-gray-900">
+                  <span className="font-semibold text-slate-900">
                     {item.quantity}x
                   </span>
                   <span className="text-gray-800 truncate">
@@ -201,7 +201,7 @@ export function KitchenTicket({
                 </div>
                 {/* Variants */}
                 {cust?.selections && cust.selections.length > 0 && (
-                  <div className="pl-5 text-xs text-gray-500">
+                  <div className="pl-5 text-xs text-slate-500">
                     {cust.selections.map((s, i) => (
                       <p key={i}>
                         {s.groupName}: {s.optionName}
@@ -211,7 +211,7 @@ export function KitchenTicket({
                 )}
                 {/* Addons */}
                 {cust?.addons && cust.addons.length > 0 && (
-                  <div className="pl-5 text-xs text-gray-500">
+                  <div className="pl-5 text-xs text-slate-500">
                     {cust.addons.map((a, i) => (
                       <p key={i}>
                         +{a.name}

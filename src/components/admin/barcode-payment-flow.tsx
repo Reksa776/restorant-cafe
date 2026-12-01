@@ -673,14 +673,14 @@ export function BarcodePaymentFlow({
                       className={`flex items-center gap-3 rounded-xl border-2 p-4 transition-colors ${
                         paymentMethod === "CASH"
                           ? "border-green-500 bg-green-50"
-                          : "border-gray-200 hover:border-green-300"
+                          : "border-slate-200 hover:border-green-300"
                       }`}
                     >
                       <Banknote
                         className={`h-8 w-8 flex-shrink-0 ${
                           paymentMethod === "CASH"
                             ? "text-green-600"
-                            : "text-gray-500"
+                            : "text-slate-500"
                         }`}
                       />
                       <div className="min-w-0">
@@ -711,14 +711,14 @@ export function BarcodePaymentFlow({
                       className={`flex items-center gap-3 rounded-xl border-2 p-4 transition-colors ${
                         paymentMethod === "QRIS"
                           ? "border-brand-primary bg-brand-secondary"
-                          : "border-gray-200 hover:border-brand-primary/40"
+                          : "border-slate-200 hover:border-brand-primary/40"
                       }`}
                     >
                       <QrCode
                         className={`h-8 w-8 flex-shrink-0 ${
                           paymentMethod === "QRIS"
                             ? "text-brand-primary"
-                            : "text-gray-500"
+                            : "text-slate-500"
                         }`}
                       />
                       <div className="min-w-0">
@@ -794,7 +794,7 @@ export function BarcodePaymentFlow({
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-gray-100 p-3 flex items-center justify-between">
+                  <div className="rounded-xl bg-slate-100 p-3 flex items-center justify-between">
                     <span className="text-sm text-muted-foreground flex items-center gap-1.5">
                       <Banknote className="h-4 w-4" />
                       Kembalian
@@ -851,7 +851,7 @@ export function BarcodePaymentFlow({
                   </div>
 
                   {isQrisPayment && (
-                    <div className="bg-white rounded-xl border border-gray-200 p-4">
+                    <div className="bg-white rounded-xl border border-slate-200 p-4">
                       {isQrisPending ? (
                         <div className="flex flex-col items-center gap-3 py-2">
                           <div className="w-48 h-48 flex items-center justify-center">
@@ -866,13 +866,13 @@ export function BarcodePaymentFlow({
                                 onError={() => setQrBrokenSrc(qrImgSrc)}
                               />
                             ) : qrPreparing ? (
-                              <Loader2 className="h-8 w-8 text-gray-400 animate-spin" />
+                              <Loader2 className="h-8 w-8 text-slate-400 animate-spin" />
                             ) : (
-                              <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
+                              <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
                                 {qrUnavailable ? (
                                   <XCircle className="h-8 w-8 text-red-400" />
                                 ) : (
-                                  <QrCode className="h-8 w-8 text-gray-400" />
+                                  <QrCode className="h-8 w-8 text-slate-400" />
                                 )}
                               </div>
                             )}
@@ -882,12 +882,12 @@ export function BarcodePaymentFlow({
                             Menunggu pembayaran...
                           </div>
                           {qrCountdown && pendingPayment.expiresAt && (
-                            <p className="text-xs text-gray-500 flex items-center gap-1">
+                            <p className="text-xs text-slate-500 flex items-center gap-1">
                               <Clock className="h-3 w-3" />
                               Berlaku hingga: {qrCountdown}
                             </p>
                           )}
-                          <p className="text-xs text-gray-500 text-center">
+                          <p className="text-xs text-slate-500 text-center">
                             Scan QRIS dengan aplikasi mobile banking atau e-wallet
                           </p>
                         </div>

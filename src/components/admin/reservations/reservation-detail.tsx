@@ -33,8 +33,8 @@ function DetailRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2 last:border-0">
-      <dt className="shrink-0 text-sm text-gray-500">{label}</dt>
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2 last:border-0">
+      <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
       <dd className="min-w-0 text-right text-sm font-medium break-words">
         {children}
       </dd>
@@ -129,8 +129,8 @@ export function ReservationDetail({
                   ? `${reservation.branch.name} (${reservation.branch.code})`
                   : "-"}
               </DetailRow>
-              <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2">
-                <dt className="shrink-0 text-sm text-gray-500">Status</dt>
+              <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2">
+                <dt className="shrink-0 text-sm text-slate-500">Status</dt>
                 <dd>
                   <ReservationStatusBadge status={reservation.status} />
                 </dd>
@@ -185,8 +185,8 @@ export function ReservationDetail({
               <p className="mb-1 text-sm font-semibold">Pembayaran</p>
               {reservation.payment ? (
                 <dl>
-                  <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2">
-                    <dt className="shrink-0 text-sm text-gray-500">Status</dt>
+                  <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2">
+                    <dt className="shrink-0 text-sm text-slate-500">Status</dt>
                     <dd>
                       <ReservationPaymentStatusBadge
                         status={reservation.payment.status}
@@ -216,7 +216,7 @@ export function ReservationDetail({
                   </DetailRow>
                 </dl>
               ) : (
-                <p className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-500">
                   Belum ada pembayaran
                 </p>
               )}

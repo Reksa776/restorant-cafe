@@ -52,7 +52,7 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-64 space-y-4">
-        <p className="text-gray-500 text-lg">Keranjang kosong</p>
+        <p className="text-slate-500 text-lg">Keranjang kosong</p>
         <Link
           href="/menu"
           className="bg-brand-primary text-brand-primary-foreground px-6 py-2 rounded-lg font-medium hover:bg-brand-primary/90 transition-colors"
@@ -68,14 +68,14 @@ export default function CartPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/menu" className="text-gray-500 hover:text-brand-primary">
+          <Link href="/menu" className="text-slate-500 hover:text-brand-primary">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <h1 className="text-2xl font-bold">Keranjang</h1>
         </div>
         <button
           onClick={clearCart}
-          className="text-sm text-red-500 hover:text-red-700"
+          className="text-sm text-rose-500 hover:text-rose-700"
         >
           Hapus Semua
         </button>
@@ -106,23 +106,23 @@ export default function CartPage() {
           return (
           <div
             key={`${item.productId}-${index}`}
-            className="bg-white rounded-lg border border-gray-200 p-4"
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4"
           >
             <div className="flex items-start gap-4">
               {/* Image */}
-              <div className="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center flex-shrink-0">
                 <CartItemThumb url={item.imageUrl} name={item.name} />
               </div>
 
               {/* Info */}
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium text-sm">{item.name}</h3>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-slate-500">
                   Rp{item.price.toLocaleString("id-ID")}
                 </p>
 
                 {soldOut ? (
-                  <p className="mt-1 inline-block rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-gray-500 uppercase tracking-wide">
+                  <p className="mt-1 inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-500 uppercase tracking-wide">
                     Habis
                   </p>
                 ) : overStock ? (
@@ -135,10 +135,10 @@ export default function CartPage() {
                 {item.selections && item.selections.length > 0 && (
                   <div className="mt-1 space-y-0.5">
                     {item.selections.map((s, i) => (
-                      <p key={i} className="text-[11px] text-gray-500">
+                      <p key={i} className="text-[11px] text-slate-500">
                         {s.groupName}: {s.optionName}
                         {s.priceAdjustment !== 0 && (
-                          <span className="text-gray-400">
+                          <span className="text-slate-400">
                             {" "}
                             {s.priceAdjustment > 0 ? "+" : ""}Rp{Math.abs(s.priceAdjustment).toLocaleString("id-ID")}
                           </span>
@@ -151,10 +151,10 @@ export default function CartPage() {
                 {item.addons && item.addons.length > 0 && (
                   <div className="mt-1 space-y-0.5">
                     {item.addons.map((a, i) => (
-                      <p key={i} className="text-[11px] text-gray-500">
+                      <p key={i} className="text-[11px] text-slate-500">
                         + {a.name} x{a.quantity}
                         {a.price > 0 && (
-                          <span className="text-gray-400">
+                          <span className="text-slate-400">
                             {" "}
                             +Rp{(a.price * a.quantity).toLocaleString("id-ID")}
                           </span>
@@ -165,7 +165,7 @@ export default function CartPage() {
                 )}
 
                 {item.notes && (
-                  <p className="text-[11px] text-gray-400 mt-1 italic">
+                  <p className="text-[11px] text-slate-400 mt-1 italic">
                     Catatan: {item.notes}
                   </p>
                 )}
@@ -200,7 +200,7 @@ export default function CartPage() {
               {((item.selections && item.selections.length > 0) || (item.addons && item.addons.length > 0) || item.notes) && (
                 <Link
                   href={`/menu?edit=${index}`}
-                  className="text-[10px] text-gray-400 hover:text-gray-600 flex items-center gap-0.5 mt-1"
+                  className="text-[10px] text-slate-400 hover:text-slate-600 flex items-center gap-0.5 mt-1"
                 >
                   <Pencil className="h-2.5 w-2.5" />
                   Ubah
@@ -214,7 +214,7 @@ export default function CartPage() {
                 </p>
                 <button
                   onClick={() => removeItem(index)}
-                  className="text-red-400 hover:text-red-600 mt-1"
+                  className="text-rose-400 hover:text-rose-600 mt-1"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -226,10 +226,10 @@ export default function CartPage() {
       </div>
 
       {/* Order Summary */}
-      <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
         <h2 className="font-medium">Ringkasan Pesanan</h2>          <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">Subtotal ({totalItems} item)</span>
+              <span className="text-slate-500">Subtotal ({totalItems} item)</span>
               <span>Rp{subtotal.toLocaleString("id-ID")}</span>
             </div>
             {/* H5 — no tax/service charge line: the server bills exactly the

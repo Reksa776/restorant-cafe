@@ -6,7 +6,7 @@ import { orderService, type Order } from "@/services/order.service";
 import { paymentService } from "@/services/payment.service";
 import { OrderScanner } from "@/components/admin/order-scanner";
 import { toast } from "sonner";
-import { AlertCircle, RefreshCw, Plus } from "lucide-react";
+import { AlertCircle, RefreshCw, Plus, ShoppingCart } from "lucide-react";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import { useBranchContext } from "@/hooks/use-branch-context";
@@ -28,6 +28,12 @@ import {
   OrderCardSkeleton,
   OrderSummarySkeleton,
 } from "@/components/admin/orders/order-skeleton";
+import {
+  EmptyStateCard,
+  FilterToolbar,
+  PageHeader,
+  PageStack,
+} from "@/components/ui/saas-surface";
 
 const AUTO_PRINT_STORAGE_KEY = "restaurant-auto-printed-orders";
 
@@ -282,7 +288,7 @@ export default function OrdersPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Pesanan</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Pesanan</h1>
           <p className="text-muted-foreground">Kelola pesanan restoran</p>
         </div>
         <OrderSummarySkeleton />
@@ -303,7 +309,7 @@ export default function OrdersPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Pesanan</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Pesanan</h1>
           <p className="text-muted-foreground">Kelola pesanan restoran</p>
         </div>
         <div className="flex flex-col items-center justify-center py-16 space-y-4">
@@ -338,41 +344,36 @@ export default function OrdersPage() {
   // ============================================================
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Pesanan</h1>
-          <p className="text-muted-foreground">Kelola pesanan restoran</p>
-        </div>
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-          <OrderScanner
-            onScan={(num) => router.push(`/admin/orders/${num}`)}
-            triggerLabel="Scan QR Pesanan"
-          />
-          <Button
-            variant="default"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => router.push("/admin/orders/new")}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Buat Pesanan
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full sm:w-auto"
-            onClick={() => loadOrders(true)}
-            disabled={isRefreshing}
-          >
-            <RefreshCw
-              className={`h-4 w-4 mr-2 ${isRefreshing ? "animate-spin" : ""}`}
+    <PageStack>
+      <PageHeader
+        eyebrow="Operasional Harian"
+        title="Daftar Pesanan"
+        description="Pantau pesanan yang masuk, sedang dibuat, dan siap disajikan — semuanya di satu tempat."
+        actions={
+          <>
+            <OrderScanner
+              onScan={(num) => router.push(`/admin/orders/${num}`)}
+              triggerLabel="Scan QR Pesanan"
             />
-            Refresh
-          </Button>
-        </div>
-      </div>
+            <Button
+              onClick={() => router.push("/admin/orders/new")}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              Buat Pesanan
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => loadOrders(true)}
+              disabled={isRefreshing}
+            >
+              <RefreshCw
+                className={`mr-1.5 h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+              />
+              Muat Ulang
+            </Button>
+          </>
+        }
+      />
 
       {/* Summary Cards */}
       {stats && (
@@ -385,44 +386,56 @@ export default function OrdersPage() {
       )}
 
       {/* Filters */}
-      <OrderFilters
-        search={search}
-        statusFilter={statusFilter}
-        typeFilter={typeFilter}
-        onSearchChange={setSearch}
-        onSearchSubmit={handleSearchSubmit}
-        onStatusChange={handleStatusChange}
-        onTypeChange={handleTypeChange}
-      />
+      <FilterToolbar>
+        <OrderFilters
+          search={search}
+          statusFilter={statusFilter}
+          typeFilter={typeFilter}
+          onSearchChange={setSearch}
+          onSearchSubmit={handleSearchSubmit}
+          onStatusChange={handleStatusChange}
+          onTypeChange={handleTypeChange}
+        />
+      </FilterToolbar>
 
       {/* Order Cards Grid */}
       {!hasOrders ? (
-        <div className="flex flex-col items-center justify-center py-16 space-y-3">
-          <div className="text-4xl">📋</div>
-          <p className="text-lg font-medium text-muted-foreground">
-            {hasActiveFilters
-              ? "Tidak ada pesanan ditemukan"
-              : "Belum ada pesanan"}
-          </p>
-          {!hasActiveFilters && (
-            <p className="text-sm text-muted-foreground text-center max-w-sm">
-              Pesanan dari website pelanggan akan muncul di sini.
-            </p>
-          )}
-          {hasActiveFilters && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("all");
-                setTypeFilter("all");
-              }}
-            >
-              Reset Filter
-            </Button>
-          )}
-        </div>
+        <EmptyStateCard
+          icon={ShoppingCart}
+          title={
+            hasActiveFilters
+              ? "Tidak ada pesanan yang cocok"
+              : "Belum ada pesanan"
+          }
+          description={
+            hasActiveFilters
+              ? "Coba ubah kata pencarian atau filter status dan tipe pesanan."
+              : "Pesanan dari kasir maupun QR meja akan muncul di sini begitu masuk."
+          }
+          action={
+            hasActiveFilters ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                  setTypeFilter("all");
+                }}
+              >
+                Hapus Filter
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => router.push("/admin/orders/new")}
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Buat Pesanan Pertama
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {orders.map((order) => (
@@ -463,6 +476,6 @@ export default function OrdersPage() {
         autoPrint
         onOpenChange={handleAutoPrintOpenChange}
       />
-    </div>
+    </PageStack>
   );
 }

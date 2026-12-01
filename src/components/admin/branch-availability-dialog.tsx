@@ -129,10 +129,10 @@ export function BranchAvailabilityDialog({
 
         {loading ? (
           <div className="flex items-center justify-center py-10">
-            <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
           </div>
         ) : branches.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-400">
+          <p className="py-8 text-center text-sm text-slate-400">
             Belum ada cabang. Tambahkan cabang dahulu di menu Cabang.
           </p>
         ) : (
@@ -149,7 +149,7 @@ export function BranchAvailabilityDialog({
                   className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-2">
-                    <Store className="h-4 w-4 shrink-0 text-gray-400" />
+                    <Store className="h-4 w-4 shrink-0 text-slate-400" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">
                         {b.name}{" "}
@@ -203,7 +203,7 @@ export function BranchAvailabilityDialog({
         )}
 
         <DialogFooter className="justify-between">
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-slate-400">
             Kosongkan harga = pakai harga dasar.
           </span>
           <div className="flex gap-2">

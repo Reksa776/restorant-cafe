@@ -30,7 +30,7 @@ export function ReportSubNav() {
   const pathname = usePathname();
   const { role } = useUserRole();
   return (
-    <nav className="flex flex-wrap items-center gap-2">
+    <nav className="-mx-1 flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
       {REPORTS.map((r) => {
         // Hide admin-only links for non-admin users.
         if ("adminOnly" in r && r.adminOnly && role !== "ADMIN") return null;
@@ -41,10 +41,10 @@ export function ReportSubNav() {
             key={r.href}
             href={r.href}
             className={cn(
-              "rounded-full px-4 py-1.5 text-sm font-medium border transition-colors",
+              "rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors",
               isActive
-                ? "bg-gray-900 text-white border-gray-900"
-                : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                : "border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             )}
           >
             {r.label}

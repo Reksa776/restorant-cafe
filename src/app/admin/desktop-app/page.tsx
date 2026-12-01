@@ -126,13 +126,13 @@ export default function DesktopAppPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Aplikasi Kasir Desktop</h1>
-          <p className="text-gray-500">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Aplikasi Kasir Desktop</h1>
+          <p className="text-slate-500">
             Aplikasi native untuk kasir: cetak struk thermal otomatis, shortcut
             keyboard, dan sesi login yang tetap tersimpan.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-600">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600">
           <Monitor className="h-3.5 w-3.5" />
           Windows 10/11 · 64-bit
         </span>
@@ -147,7 +147,7 @@ export default function DesktopAppPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-600">
               Installer berisi aplikasi kasir RestoPOS lengkap dengan dukungan
               printer thermal. Ukuran unduhan ±80–120 MB, tidak perlu memasang
               Node.js atau komponen tambahan.
@@ -162,7 +162,7 @@ export default function DesktopAppPage() {
                   <Download className="h-4 w-4" />
                   Unduh Installer Windows
                 </a>
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-slate-500">
                   Versi terbaru · NSIS installer · 64-bit
                 </span>
               </div>
@@ -190,9 +190,9 @@ export default function DesktopAppPage() {
               </div>
             )}
 
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-              <p className="text-xs leading-relaxed text-gray-600">
-                <span className="font-semibold text-gray-700">Catatan instalasi:</span>{" "}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="text-xs leading-relaxed text-slate-600">
+                <span className="font-semibold text-slate-700">Catatan instalasi:</span>{" "}
                 installer belum ditandatangani sertifikat code-signing, sehingga
                 Windows dapat menampilkan peringatan SmartScreen. Pilih{" "}
                 <span className="font-medium">More info → Run anyway</span>.
@@ -209,18 +209,18 @@ export default function DesktopAppPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-600">
               Masukkan kode ini saat pertama kali membuka aplikasi desktop.
             </p>
 
             {isLoading ? (
-              <div className="flex items-center justify-center py-8 text-gray-400">
+              <div className="flex items-center justify-center py-8 text-slate-400">
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
             ) : (
               <>
-                <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-4 text-center">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-500">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4 text-center">
+                  <p className="text-[11px] uppercase tracking-wide text-slate-500">
                     Kode Toko Anda
                   </p>
                   <p className="mt-1 break-all font-mono text-xl font-bold text-brand-primary">
@@ -249,13 +249,13 @@ export default function DesktopAppPage() {
                     href={profile.subdomainUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700"
+                    className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {profile.subdomainUrl}
                   </a>
                 )}
-                <p className="text-[11px] leading-relaxed text-gray-400">
+                <p className="text-[11px] leading-relaxed text-slate-400">
                   Kode toko bersifat permanen dan sama dengan alamat subdomain
                   toko Anda.
                 </p>
@@ -275,14 +275,14 @@ export default function DesktopAppPage() {
             {FEATURES.map((feature) => (
               <div
                 key={feature.title}
-                className="flex gap-3 rounded-lg border border-gray-200 p-4"
+                className="flex gap-3 rounded-lg border border-slate-200 p-4"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-secondary text-brand-primary">
                   <feature.icon className="h-4.5 w-4.5" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{feature.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
                     {feature.description}
                   </p>
                 </div>
@@ -306,7 +306,7 @@ export default function DesktopAppPage() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{step.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
                     {step.description}
                   </p>
                 </div>
@@ -339,10 +339,10 @@ export default function DesktopAppPage() {
             ].map((shortcut) => (
               <div
                 key={shortcut.keys}
-                className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
+                className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
               >
-                <span className="text-xs text-gray-600">{shortcut.label}</span>
-                <kbd className="shrink-0 rounded border border-gray-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-gray-700">
+                <span className="text-xs text-slate-600">{shortcut.label}</span>
+                <kbd className="shrink-0 rounded border border-gray-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-700">
                   {shortcut.keys}
                 </kbd>
               </div>

@@ -635,8 +635,8 @@ export default function CheckoutPage() {
   if (step === "creating") {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-gray-400" />
-        <p className="text-gray-500 font-medium">Menyiapkan pesanan...</p>
+        <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+        <p className="text-slate-500 font-medium">Menyiapkan pesanan...</p>
       </div>
     );
   }
@@ -644,13 +644,13 @@ export default function CheckoutPage() {
   if (step === "paying") {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-gray-400" />
-        <p className="text-gray-500 font-medium">
+        <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+        <p className="text-slate-500 font-medium">
           {isDineIn
             ? "Menyiapkan pembayaran QRIS..."
             : "Membuka halaman pembayaran..."}
         </p>
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-slate-400">
           {isDineIn
             ? "Anda akan dialihkan ke halaman pembayaran QRIS"
             : "Anda akan dialihkan ke iPaymu"}
@@ -666,7 +666,7 @@ export default function CheckoutPage() {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-64 space-y-4">
-        <p className="text-gray-500 text-lg">Keranjang kosong</p>
+        <p className="text-slate-500 text-lg">Keranjang kosong</p>
         <Link
           href="/menu"
           className="bg-brand-primary text-brand-primary-foreground px-6 py-2 rounded-lg font-medium hover:bg-brand-primary/90 transition-colors"
@@ -685,7 +685,7 @@ export default function CheckoutPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Link href="/cart" className="text-gray-500 hover:text-brand-primary">
+        <Link href="/cart" className="text-slate-500 hover:text-brand-primary">
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <h1 className="text-2xl font-bold">Checkout</h1>
@@ -708,42 +708,42 @@ export default function CheckoutPage() {
         )}
 
         {/* Customer Information — Guest Checkout */}
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
           <div className="flex items-center gap-2">
-            <User className="h-4 w-4 text-gray-500" />
+            <User className="h-4 w-4 text-slate-500" />
             <h2 className="font-medium">Data Pelanggan</h2>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Nama <span className="text-red-500">*</span>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Nama <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Masukkan nama Anda"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-slate-700 mb-1">
               Nomor WhatsApp{" "}
-              <span className="text-gray-400 font-normal">(opsional)</span>
+              <span className="text-slate-400 font-normal">(opsional)</span>
             </label>
             <div className="relative">
-              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="tel"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="081234567890"
-                className="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+                className="w-full border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
               />
             </div>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               Untuk notifikasi WhatsApp jika pesanan sudah selesai
             </p>
           </div>
@@ -751,7 +751,7 @@ export default function CheckoutPage() {
 
         {/* Order Type — only show if not from QR */}
         {!tableContext && (
-          <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
             <h2 className="font-medium">Tipe Pesanan</h2>
 
             <div className="grid grid-cols-3 gap-3">
@@ -769,7 +769,7 @@ export default function CheckoutPage() {
                   className={`p-3 rounded-lg border-2 text-center transition-colors ${
                     orderType === type.value
                       ? "border-brand-primary bg-brand-secondary"
-                      : "border-gray-200 hover:border-brand-accent"
+                      : "border-slate-200 hover:border-brand-accent"
                   }`}
                 >
                   <span className="text-2xl block mb-1">{type.icon}</span>
@@ -781,13 +781,13 @@ export default function CheckoutPage() {
             {/* Table Selection for DINE_IN without QR */}
             {orderType === "DINE_IN" && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Pilih Meja <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Pilih Meja <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={tableId}
                   onChange={(e) => setTableId(e.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
                   required
                 >
                   <option value="">Pilih meja...</option>
@@ -805,15 +805,15 @@ export default function CheckoutPage() {
 
         {/* Delivery — address + coordinates + live courier quote */}
         {!tableContext && orderType === "DELIVERY" && (
-          <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
             <div className="flex items-center gap-2">
-              <Truck className="h-4 w-4 text-gray-500" />
+              <Truck className="h-4 w-4 text-slate-500" />
               <h2 className="font-medium">Alamat Pengiriman</h2>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Alamat Lengkap <span className="text-red-500">*</span>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Alamat Lengkap <span className="text-rose-500">*</span>
               </label>
               <textarea
                 value={deliveryAddress}
@@ -821,15 +821,15 @@ export default function CheckoutPage() {
                 placeholder="Nama gedung/jalan, nomor rumah, RT/RW, kelurahan, kecamatan, patokan"
                 rows={3}
                 maxLength={500}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
                 required
               />
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-sm font-medium text-gray-700">
-                  Koordinat <span className="text-red-500">*</span>
+                <label className="text-sm font-medium text-slate-700">
+                  Koordinat <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -847,7 +847,7 @@ export default function CheckoutPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-slate-500 mb-1">
                     Latitude
                   </label>
                   <input
@@ -856,11 +856,11 @@ export default function CheckoutPage() {
                     value={deliveryLatitude}
                     onChange={(e) => setDeliveryLatitude(e.target.value)}
                     placeholder="-6.175392"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-gray-500 mb-1">
+                  <label className="block text-[11px] text-slate-500 mb-1">
                     Longitude
                   </label>
                   <input
@@ -869,20 +869,20 @@ export default function CheckoutPage() {
                     value={deliveryLongitude}
                     onChange={(e) => setDeliveryLongitude(e.target.value)}
                     placeholder="106.827152"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-gray-400">
+              <p className="text-[11px] text-slate-400">
                 Koordinat dipakai untuk menghitung ongkir dan titik antar
                 kurir. Aktifkan izin lokasi pada browser Anda.
               </p>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Catatan untuk Kurir{" "}
-                <span className="text-gray-400 font-normal">(opsional)</span>
+                <span className="text-slate-400 font-normal">(opsional)</span>
               </label>
               <input
                 type="text"
@@ -890,26 +890,26 @@ export default function CheckoutPage() {
                 onChange={(e) => setDeliveryNotes(e.target.value)}
                 maxLength={300}
                 placeholder="Contoh: titip ke satpam, jangan ketuk pintu"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
               />
             </div>
 
             {/* Live courier quote */}
             <div className="space-y-2 border-t pt-3">
               <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-gray-500" />
+                <MapPin className="h-4 w-4 text-slate-500" />
                 <p className="text-sm font-medium">Ongkir Instan</p>
               </div>
 
               {isLoadingRates ? (
-                <div className="flex items-center gap-2 py-2 text-sm text-gray-500">
+                <div className="flex items-center gap-2 py-2 text-sm text-slate-500">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Menghitung ongkir...
                 </div>
               ) : ratesError ? (
-                <p className="text-xs text-red-600">{ratesError}</p>
+                <p className="text-xs text-rose-600">{ratesError}</p>
               ) : !deliveryLocationValid || deliveryRates.length === 0 ? (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-slate-400">
                   Isi alamat dan koordinat untuk melihat tarif kurir.
                 </p>
               ) : (
@@ -928,14 +928,14 @@ export default function CheckoutPage() {
                         className={`w-full flex items-center justify-between gap-3 rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
                           selected
                             ? "border-brand-primary bg-brand-secondary"
-                            : "border-gray-200 hover:border-brand-accent"
+                            : "border-slate-200 hover:border-brand-accent"
                         }`}
                       >
                         <span className="min-w-0">
                           <span className="block text-sm font-medium">
                             {rate.courierName} — {rate.serviceName}
                           </span>
-                          <span className="block text-[11px] text-gray-500">
+                          <span className="block text-[11px] text-slate-500">
                             {formatEta(rate) || "Estimasi instan"}
                           </span>
                         </span>
@@ -945,7 +945,7 @@ export default function CheckoutPage() {
                       </button>
                     );
                   })}
-                  <p className="text-[11px] text-gray-400">
+                  <p className="text-[11px] text-slate-400">
                     Ongkir final dihitung ulang oleh server saat pesanan dibuat.
                   </p>
                 </div>
@@ -957,14 +957,14 @@ export default function CheckoutPage() {
         {/* Voucher — F2: requires login; preview → confirm → apply at submit.
             The server is always authoritative (re-validates + recomputes the
             discount when the order is created). */}
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
           <div className="flex items-center gap-2">
-            <BadgePercent className="h-4 w-4 text-gray-500" />
+            <BadgePercent className="h-4 w-4 text-slate-500" />
             <h2 className="font-medium">Voucher</h2>
           </div>
 
           {!customer ? (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-500">
               <Link
                 href="/menu"
                 className="text-brand-primary font-medium hover:underline"
@@ -975,7 +975,7 @@ export default function CheckoutPage() {
             </p>
           ) : confirmedVoucher ? (
             /* ---- Confirmed voucher — order can proceed ---- */
-            <div className="rounded-lg border border-green-200 bg-green-50 p-3 space-y-1.5">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold">
                   Voucher:{" "}
@@ -984,15 +984,15 @@ export default function CheckoutPage() {
                 <button
                   type="button"
                   onClick={cancelVoucher}
-                  className="text-xs text-gray-500 underline hover:text-gray-700"
+                  className="text-xs text-slate-500 underline hover:text-slate-700"
                 >
                   Batalkan
                 </button>
               </div>
-              <p className="text-xs text-gray-500">{confirmedVoucher.name}</p>
+              <p className="text-xs text-slate-500">{confirmedVoucher.name}</p>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Diskon</span>
-                <span className="font-medium text-green-700 tabular-nums">
+                <span className="text-slate-600">Diskon</span>
+                <span className="font-medium text-emerald-700 tabular-nums">
                   -Rp{confirmedVoucher.discount.toLocaleString("id-ID")}
                 </span>
               </div>
@@ -1009,31 +1009,31 @@ export default function CheckoutPage() {
               <button
                 type="button"
                 onClick={() => setVoucherShowMine((v) => !v)}
-                className="w-full flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                className="w-full flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
               >
                 <span>Voucher Saya ({claimedPromos.length})</span>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-slate-400">
                   {voucherShowMine ? "▲" : "▼"}
                 </span>
               </button>
               {voucherShowMine && (
                 <div className="space-y-1.5">
                   {claimedPromos.length === 0 ? (
-                    <p className="text-xs text-gray-400 px-1">
+                    <p className="text-xs text-slate-400 px-1">
                       Belum ada voucher yang diklaim.
                     </p>
                   ) : (
                     claimedPromos.map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-medium">
                             <span className="font-mono">{p.code}</span> ·{" "}
                             {p.name}
                           </p>
-                          <p className="text-[11px] text-gray-500">
+                          <p className="text-[11px] text-slate-500">
                             {voucherDiscountLabel(p)}
                             {p.minOrder > 0 &&
                               ` · Min. ${Math.round(p.minOrder).toLocaleString("id-ID")}`}
@@ -1066,7 +1066,7 @@ export default function CheckoutPage() {
                     setVoucherPreview(null);
                   }}
                   placeholder="Masukkan kode voucher (contoh: HEMAT10)"
-                  className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
+                  className="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
                 />
                 <button
                   type="button"
@@ -1079,26 +1079,26 @@ export default function CheckoutPage() {
               </div>
 
               {voucherError && (
-                <p className="text-xs text-red-600">{voucherError}</p>
+                <p className="text-xs text-rose-600">{voucherError}</p>
               )}
 
               {/* ---- Preview (validated server-side, non-mutating) ---- */}
               {voucherPreview && (
-                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-1.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                     Preview Voucher
                   </p>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm font-semibold">
                       {voucherPreview.promo.code}
                     </span>
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-slate-500">
                       {voucherDiscountLabel(voucherPreview.promo)}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Potongan</span>
-                    <span className="font-medium text-green-700 tabular-nums">
+                    <span className="text-slate-600">Potongan</span>
+                    <span className="font-medium text-emerald-700 tabular-nums">
                       Rp{voucherPreview.discount.toLocaleString("id-ID")}
                     </span>
                   </div>
@@ -1112,14 +1112,14 @@ export default function CheckoutPage() {
                     <button
                       type="button"
                       onClick={cancelVoucher}
-                      className="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-white"
+                      className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-white"
                     >
                       Ganti Voucher
                     </button>
                     <button
                       type="button"
                       onClick={() => confirmVoucher(voucherPreview)}
-                      className="flex-1 rounded-lg bg-green-600 text-white px-3 py-1.5 text-xs font-medium hover:bg-green-700"
+                      className="flex-1 rounded-lg bg-emerald-600 text-white px-3 py-1.5 text-xs font-medium hover:bg-emerald-700"
                     >
                       Konfirmasi Voucher
                     </button>
@@ -1131,19 +1131,19 @@ export default function CheckoutPage() {
         </div>
 
         {/* Notes */}
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
           <h2 className="font-medium">Catatan</h2>
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Contoh: Tanpa sambal, extra pedas, dll."
             rows={3}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
+            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
           />
         </div>
 
         {/* Order Summary */}
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
           <h2 className="font-medium">Ringkasan Pesanan</h2>
 
           {/* Items */}
@@ -1151,7 +1151,7 @@ export default function CheckoutPage() {
             {items.map((item, index) => (
               <div key={`${item.productId}-${index}`} className="space-y-0.5">
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">
+                  <span className="text-slate-600">
                     {item.name} x{item.quantity}
                   </span>
                   <span>
@@ -1162,7 +1162,7 @@ export default function CheckoutPage() {
                 {item.selections && item.selections.length > 0 && (
                   <div className="pl-2">
                     {item.selections.map((s, i) => (
-                      <p key={i} className="text-[11px] text-gray-400">
+                      <p key={i} className="text-[11px] text-slate-400">
                         {s.groupName}: {s.optionName}
                       </p>
                     ))}
@@ -1171,14 +1171,14 @@ export default function CheckoutPage() {
                 {item.addons && item.addons.length > 0 && (
                   <div className="pl-2">
                     {item.addons.map((a, i) => (
-                      <p key={i} className="text-[11px] text-gray-400">
+                      <p key={i} className="text-[11px] text-slate-400">
                         + {a.name} x{a.quantity}
                       </p>
                     ))}
                   </div>
                 )}
                 {item.notes && (
-                  <p className="pl-2 text-[11px] text-gray-400 italic">
+                  <p className="pl-2 text-[11px] text-slate-400 italic">
                     Catatan: {item.notes}
                   </p>
                 )}
@@ -1187,7 +1187,7 @@ export default function CheckoutPage() {
                   if (stock == null) return null;
                   if (stock <= 0) {
                     return (
-                      <p className="pl-2 text-[11px] font-semibold text-red-600">
+                      <p className="pl-2 text-[11px] font-semibold text-rose-600">
                         Produk sudah habis — tidak dapat dibeli
                       </p>
                     );
@@ -1207,11 +1207,11 @@ export default function CheckoutPage() {
 
           <div className="border-t pt-3 space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">Subtotal</span>
+              <span className="text-slate-500">Subtotal</span>
               <span>Rp{subtotal.toLocaleString("id-ID")}</span>
             </div>
             {confirmedVoucher && (
-              <div className="flex justify-between text-green-700">
+              <div className="flex justify-between text-emerald-700">
                 <span>Diskon ({confirmedVoucher.code})</span>
                 <span className="tabular-nums">
                   -Rp{confirmedVoucher.discount.toLocaleString("id-ID")}
@@ -1220,7 +1220,7 @@ export default function CheckoutPage() {
             )}
             {orderType === "DELIVERY" && deliveryFee > 0 && (
               <div className="flex justify-between">
-                <span className="text-gray-500">
+                <span className="text-slate-500">
                   Ongkir
                   {selectedDeliveryRate
                     ? ` (${selectedDeliveryRate.courierName})`
@@ -1240,7 +1240,7 @@ export default function CheckoutPage() {
 
       {/* Payment Method — DINE_IN only: QRIS or Kasir (nothing else) */}
       {isDineIn && (
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
           <h2 className="font-medium">Metode Pembayaran</h2>
           <div className="grid grid-cols-1 gap-3">
             {[
@@ -1268,13 +1268,13 @@ export default function CheckoutPage() {
                   className={`flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-colors ${
                     isSelected
                       ? "border-brand-primary bg-brand-secondary"
-                      : "border-gray-200 hover:border-brand-accent"
+                      : "border-slate-200 hover:border-brand-accent"
                   }`}
                 >
                   {/* Radio dot */}
                   <span
                     className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                      isSelected ? "border-brand-primary" : "border-gray-300"
+                      isSelected ? "border-brand-primary" : "border-slate-300"
                     }`}
                   >
                     {isSelected && (
@@ -1285,14 +1285,14 @@ export default function CheckoutPage() {
                     className={`h-5 w-5 flex-shrink-0 ${
                       isSelected
                         ? "text-brand-secondary-foreground"
-                        : "text-gray-400"
+                        : "text-slate-400"
                     }`}
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">
                       {opt.label}
                     </span>
-                    <span className={`block text-xs ${isSelected ? "text-brand-secondary-foreground/70" : "text-gray-500"}`}>
+                    <span className={`block text-xs ${isSelected ? "text-brand-secondary-foreground/70" : "text-slate-500"}`}>
                       {opt.desc}
                     </span>
                   </span>
@@ -1305,7 +1305,7 @@ export default function CheckoutPage() {
 
       {/* Payment Info */}
       {isDineIn ? (
-        <div className="bg-gray-50 rounded-lg p-3 text-xs text-gray-500 text-center">
+        <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-500 text-center">
           {paymentMethod === "KASIR" ? (
             <>Bayar langsung di kasir setelah pesanan Anda diterima restoran.</>
           ) : (
@@ -1313,7 +1313,7 @@ export default function CheckoutPage() {
           )}
         </div>
       ) : (
-        <div className="bg-gray-50 rounded-lg p-3 text-xs text-gray-500 text-center">
+        <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-500 text-center">
           Pembayaran diproses oleh iPaymu. Anda akan dialihkan ke halaman pembayaran setelah pesanan dibuat.
         </div>
       )}

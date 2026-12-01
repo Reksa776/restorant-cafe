@@ -292,11 +292,11 @@ export default function WhatsAppPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px] flex items-center gap-2">
             <MessageSquare className="h-8 w-8" />
             WhatsApp
           </h1>
-          <p className="text-gray-500">
+          <p className="text-slate-500">
             Kelola koneksi WhatsApp restoran
           </p>
         </div>
@@ -335,14 +335,14 @@ export default function WhatsAppPage() {
             </div>
 
             {/* Status Description */}
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-600">
               {statusConfig.description}
             </p>
 
             {/* Connected Phone */}
             {status?.phone && (
               <div className="flex items-center gap-2 text-sm">
-                <Phone className="h-4 w-4 text-gray-500" />
+                <Phone className="h-4 w-4 text-slate-500" />
                 <span className="font-medium">Nomor:</span>
                 <span>{status.phone}</span>
               </div>
@@ -358,7 +358,7 @@ export default function WhatsAppPage() {
 
             {/* Last Active */}
             {status?.lastActiveAt && (
-              <div className="flex items-center gap-2 text-sm text-gray-500">
+              <div className="flex items-center gap-2 text-sm text-slate-500">
                 <Clock className="h-4 w-4" />
                 <span>
                   Terakhir aktif:{" "}
@@ -448,7 +448,7 @@ export default function WhatsAppPage() {
             {status?.status === "QR_REQUIRED" && qrCode ? (
               <div className="space-y-4">
                 {/* QR Code Image */}
-                <div className="p-3 sm:p-4 bg-white rounded-lg border-2 border-dashed border-gray-200">
+                <div className="p-3 sm:p-4 bg-white rounded-lg border-2 border-dashed border-slate-200">
                   <Image
                     src={qrCode}
                     alt="WhatsApp QR Code"
@@ -458,7 +458,7 @@ export default function WhatsAppPage() {
                     className="w-52 h-52 sm:w-64 sm:h-64 max-w-full"
                   />
                 </div>
-                <p className="text-sm text-center text-gray-600">
+                <p className="text-sm text-center text-slate-600">
                   Buka WhatsApp → Settings → Linked Devices → Link a Device
                 </p>
                 {/* QR Actions */}
@@ -492,7 +492,7 @@ export default function WhatsAppPage() {
                   WhatsApp Terhubung
                 </p>
                 {status.phone && (
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-slate-600">
                     Nomor: {status.phone}
                   </p>
                 )}
@@ -506,7 +506,7 @@ export default function WhatsAppPage() {
                     ? "Menghubungkan..."
                     : "Menghubungkan Ulang..."}
                 </p>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-slate-600">
                   Menunggu QR code...
                 </p>
               </div>
@@ -516,7 +516,7 @@ export default function WhatsAppPage() {
                 <p className="text-lg font-medium text-red-700">
                   Koneksi Error
                 </p>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-slate-600">
                   {status.lastError || "Terjadi kesalahan koneksi"}
                 </p>
                 <Button
@@ -533,11 +533,11 @@ export default function WhatsAppPage() {
               </div>
             ) : (
               <div className="text-center space-y-2">
-                <WifiOff className="h-16 w-16 text-gray-400 mx-auto" />
-                <p className="text-lg font-medium text-gray-700">
+                <WifiOff className="h-16 w-16 text-slate-400 mx-auto" />
+                <p className="text-lg font-medium text-slate-700">
                   Belum Terhubung
                 </p>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-slate-600">
                   Klik &quot;Hubungkan&quot; untuk memulai
                 </p>
               </div>
@@ -559,23 +559,23 @@ export default function WhatsAppPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="text-center">
                 <p className="text-2xl font-bold">{status.queue.waiting}</p>
-                <p className="text-sm text-gray-500">Menunggu</p>
+                <p className="text-sm text-slate-500">Menunggu</p>
               </div>
               <div className="text-center">
                 <p className="text-2xl font-bold">{status.queue.active}</p>
-                <p className="text-sm text-gray-500">Aktif</p>
+                <p className="text-sm text-slate-500">Aktif</p>
               </div>
               <div className="text-center">
                 <p className="text-2xl font-bold text-green-600">
                   {status.queue.completed}
                 </p>
-                <p className="text-sm text-gray-500">Selesai</p>
+                <p className="text-sm text-slate-500">Selesai</p>
               </div>
               <div className="text-center">
                 <p className="text-2xl font-bold text-red-600">
                   {status.queue.failed}
                 </p>
-                <p className="text-sm text-gray-500">Gagal</p>
+                <p className="text-sm text-slate-500">Gagal</p>
               </div>
             </div>
           </CardContent>

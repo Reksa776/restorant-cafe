@@ -55,7 +55,7 @@ export function AnalyticsPeriodFilter({
                 className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
                   preset === p.value
                     ? "border-gray-900 bg-gray-900 text-white"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    : "border-gray-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -79,8 +79,8 @@ export function AnalyticsPeriodFilter({
         </div>
 
         {preset === "custom" && (
-          <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3">
-            <label className="text-sm text-gray-600" htmlFor="analytics-start">
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+            <label className="text-sm text-slate-600" htmlFor="analytics-start">
               Dari
             </label>
             <input
@@ -90,7 +90,7 @@ export function AnalyticsPeriodFilter({
               onChange={(e) => onStartDateChange(e.target.value)}
               className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
             />
-            <label className="text-sm text-gray-600" htmlFor="analytics-end">
+            <label className="text-sm text-slate-600" htmlFor="analytics-end">
               sampai
             </label>
             <input
@@ -103,7 +103,7 @@ export function AnalyticsPeriodFilter({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <ReportBranchFilter />
           {rangeLabel && (
             <p className="text-xs text-muted-foreground">Tanggal: {rangeLabel}</p>

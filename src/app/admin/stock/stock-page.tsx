@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/saas-surface";
+
 import { useEffect, useState, useCallback } from "react";
 import {
   branchService,
@@ -166,7 +168,7 @@ export default function StockPage({
 
   if (ctxLoading || roleLoading) {
     return (
-      <div className="flex items-center justify-center py-16 text-gray-400">
+      <div className="flex items-center justify-center py-16 text-slate-400">
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     );
@@ -174,21 +176,24 @@ export default function StockPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Stok</h1>
-          <p className="text-gray-500">
-            Stok produk menu bisa langsung disesuaikan kasir dengan alasan wajib, tanpa menunggu approval admin. Stok bahan baku tetap dikelola admin.
-          </p>
-        </div>
-        {workingBranch && (
-          <Badge className="inline-flex w-fit items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200">
-            <Store className="h-3.5 w-3.5" />
-            Cabang: {workingBranch.name} ({workingBranch.code})
-          </Badge>
-        )}
-        <ReportBranchFilter />
-      </div>
+      <PageHeader
+        eyebrow="Menu & Bahan Baku"
+        title="Stok & Bahan Baku"
+        description="Sesuaikan stok produk menu dan bahan baku per cabang. Kasir dapat mengubah stok produk dengan alasan, sedangkan bahan baku dikelola pemilik usaha."
+        actions={
+          workingBranch ? (
+            <Badge className="inline-flex w-fit items-center gap-1.5 border border-sky-200 bg-sky-50 text-sky-700">
+              <Store className="h-3.5 w-3.5" />
+              Cabang: {workingBranch.name} ({workingBranch.code})
+            </Badge>
+          ) : undefined
+        }
+        filters={
+          <div className="flex items-center justify-end">
+            <ReportBranchFilter />
+          </div>
+        }
+      />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
@@ -199,7 +204,7 @@ export default function StockPage({
         <TabsContent value="products">
       {!workingBranchId ? (
         <Card>
-          <CardContent className="py-10 text-center text-gray-500">
+          <CardContent className="py-10 text-center text-slate-500">
             Pilih cabang terlebih dahulu untuk mengelola stok.
           </CardContent>
         </Card>
@@ -209,7 +214,7 @@ export default function StockPage({
             <div className="flex items-center justify-between">
               <CardTitle className="text-base">Stok Produk Menu</CardTitle>
               {!canEditProductStock && (
-                <Badge variant="outline" className="gap-1 text-gray-500">
+                <Badge variant="outline" className="gap-1 text-slate-500">
                   <Lock className="h-3 w-3" />
                   Hanya baca
                 </Badge>
@@ -219,10 +224,10 @@ export default function StockPage({
           <CardContent className="pt-0">
             {loading ? (
               <div className="flex items-center justify-center py-10">
-                <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+                <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
               </div>
             ) : items.length === 0 ? (
-              <p className="py-8 text-center text-sm text-gray-400">
+              <p className="py-8 text-center text-sm text-slate-400">
                 Belum ada produk untuk cabang ini.
               </p>
             ) : (
@@ -230,11 +235,11 @@ export default function StockPage({
                 {items.map((p) => (
                   <li
                     key={p.productId}
-                    className="flex flex-col gap-2 rounded-lg border border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2 rounded-lg border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{p.name}</p>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-slate-400">
                         {!p.isAvailable && (
                           <span className="text-red-500 mr-2">Tidak tersedia</span>
                         )}
@@ -290,7 +295,7 @@ export default function StockPage({
                           </Button>
                         </>
                       ) : (
-                        <span className="text-right text-sm font-medium tabular-nums text-gray-600">
+                        <span className="text-right text-sm font-medium tabular-nums text-slate-600">
                           {p.stock} PCS
                         </span>
                       )}
@@ -612,7 +617,7 @@ function IngredientStockTab({
   if (!workingBranchId) {
     return (
       <Card>
-        <CardContent className="py-10 text-center text-gray-500">
+        <CardContent className="py-10 text-center text-slate-500">
           Pilih cabang terlebih dahulu.
         </CardContent>
       </Card>
@@ -627,7 +632,7 @@ function IngredientStockTab({
           <CardTitle className="text-base">Stok Bahan Baku</CardTitle>
           <div className="flex items-center gap-2">
             {!isAdmin && (
-              <Badge variant="outline" className="gap-1 text-gray-500">
+              <Badge variant="outline" className="gap-1 text-slate-500">
                 <Lock className="h-3 w-3" />
                 Hanya baca
               </Badge>
@@ -644,10 +649,10 @@ function IngredientStockTab({
       <CardContent className="pt-0">
         {loading ? (
           <div className="flex items-center justify-center py-10">
-            <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
           </div>
         ) : items.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-400">
+          <p className="py-8 text-center text-sm text-slate-400">
             Belum ada bahan baku untuk cabang ini.
           </p>
         ) : (
@@ -655,18 +660,18 @@ function IngredientStockTab({
             {items.map((item) => (
               <li
                 key={item.ingredientId}
-                className="flex flex-col gap-2 rounded-lg border border-gray-100 p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 rounded-lg border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
                     {item.ingredientName}
                     {!item.isActive && (
-                      <Badge variant="outline" className="ml-2 text-[10px] text-gray-500">
+                      <Badge variant="outline" className="ml-2 text-[10px] text-slate-500">
                         Tidak aktif
                       </Badge>
                     )}
                   </p>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-slate-400">
                     Satuan: {UNIT_LABELS[item.baseUnit] || item.baseUnit}
                     {" · "}
                     WAC: {item.averageCost != null ? rupiah(item.averageCost) : "—"}
@@ -720,7 +725,7 @@ function IngredientStockTab({
                     </>
                   ) : (
                     <>
-                      <span className="text-right text-sm font-medium tabular-nums text-gray-600">
+                      <span className="text-right text-sm font-medium tabular-nums text-slate-600">
                         {item.stock} {UNIT_LABELS[item.baseUnit] || item.baseUnit}
                       </span>
                       {isAdmin && (
@@ -1001,7 +1006,7 @@ function IngredientStockTab({
                 }
                 placeholder="Rp per satuan (boleh dikosongkan)"
               />
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-slate-400">
                 Hanya sebagai acuan harga. Nilai modal (HPP) tetap dihitung dari
                 harga pembelian yang benar-benar diterima.
               </p>
@@ -1063,9 +1068,9 @@ function IngredientStockTab({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Hapus Bahan Baku</DialogTitle>
-          <DialogDescription className="text-gray-600">
+          <DialogDescription className="text-slate-600">
             Apakah Anda yakin ingin menghapus bahan baku{" "}
-            <b className="text-gray-900">{deleteItem?.ingredientName}</b>?
+            <b className="text-slate-900">{deleteItem?.ingredientName}</b>?
             Tindakan ini tidak dapat dibatalkan.
           </DialogDescription>
         </DialogHeader>

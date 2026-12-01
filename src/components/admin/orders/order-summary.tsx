@@ -1,7 +1,11 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { Clock, ChefHat, Package, CheckCircle } from "lucide-react";
+import {
+  StatCard,
+  SummaryStatGrid,
+  type StatTone,
+} from "@/components/ui/saas-surface";
 
 interface OrderSummaryProps {
   pending: number;
@@ -16,52 +20,55 @@ export function OrderSummary({
   ready,
   todayTotal,
 }: OrderSummaryProps) {
-  const items = [
+  const items: Array<{
+    label: string;
+    value: number;
+    icon: typeof Clock;
+    tone: StatTone;
+    hint: string;
+  }> = [
     {
-      label: "Menunggu",
+      label: "Menunggu Konfirmasi",
       value: pending,
       icon: Clock,
-      color: "text-yellow-600",
-      bg: "bg-yellow-50",
+      tone: "amber",
+      hint: "Pesanan baru yang perlu diterima",
     },
     {
-      label: "Diproses",
+      label: "Sedang Dibuat",
       value: processing,
       icon: ChefHat,
-      color: "text-purple-600",
-      bg: "bg-purple-50",
+      tone: "violet",
+      hint: "Sedang dikerjakan dapur",
     },
     {
-      label: "Siap",
+      label: "Siap Disajikan",
       value: ready,
       icon: Package,
-      color: "text-orange-600",
-      bg: "bg-orange-50",
+      tone: "sky",
+      hint: "Sudah matang, siap diantar",
     },
     {
-      label: "Hari Ini",
+      label: "Pesanan Hari Ini",
       value: todayTotal,
       icon: CheckCircle,
-      color: "text-green-600",
-      bg: "bg-green-50",
+      tone: "emerald",
+      hint: "Total pesanan yang masuk hari ini",
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <SummaryStatGrid>
       {items.map((item) => (
-        <Card key={item.label} className="border shadow-sm">
-          <CardContent className="p-3 flex items-center gap-3">
-            <div className={`p-2 rounded-lg ${item.bg}`}>
-              <item.icon className={`h-4 w-4 ${item.color}`} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">{item.label}</p>
-              <p className="text-xl font-bold">{item.value}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <StatCard
+          key={item.label}
+          label={item.label}
+          value={String(item.value)}
+          hint={item.hint}
+          icon={item.icon}
+          tone={item.tone}
+        />
       ))}
-    </div>
+    </SummaryStatGrid>
   );
 }

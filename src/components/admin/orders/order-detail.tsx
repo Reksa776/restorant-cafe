@@ -79,7 +79,7 @@ const ORDER_TYPE_LABELS: Record<string, { label: string; icon: typeof UtensilsCr
 };
 
 const PAYMENT_STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  UNPAID: { label: "Belum Bayar", color: "bg-gray-100 text-gray-600" },
+  UNPAID: { label: "Belum Bayar", color: "bg-slate-100 text-slate-600" },
   PENDING: { label: "Menunggu Pembayaran", color: "bg-yellow-100 text-yellow-700" },
   PAID: { label: "Lunas", color: "bg-green-100 text-green-700" },
   FAILED: { label: "Pembayaran Gagal", color: "bg-red-100 text-red-700" },

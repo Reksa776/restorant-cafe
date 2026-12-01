@@ -103,8 +103,8 @@ export default function InventoryPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Persediaan</h1>
-        <p className="text-gray-500">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Persediaan</h1>
+        <p className="text-slate-500">
           Riwayat pergerakan stok: pembelian diterima, pesanan selesai, dan penyesuaian manual
         </p>
       </div>
@@ -115,7 +115,7 @@ export default function InventoryPage() {
             <CardTitle className="text-base">Riwayat Stok</CardTitle>
             <div className="grid grid-cols-2 gap-3 lg:flex lg:items-end">
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Jenis</Label>
+                <Label className="text-xs text-slate-500">Jenis</Label>
                 <Select value={filterType} onValueChange={(v) => setFilterType(v as Flow)}>
                   <SelectTrigger size="sm" className="w-full lg:w-36">
                     <SelectValue>
@@ -137,7 +137,7 @@ export default function InventoryPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Cabang</Label>
+                <Label className="text-xs text-slate-500">Cabang</Label>
                 <Select value={filterBranch} onValueChange={(v) => setFilterBranch(v || "")}>
                   <SelectTrigger size="sm" className="w-full lg:w-40">
                     <SelectValue>
@@ -158,7 +158,7 @@ export default function InventoryPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Produk</Label>
+                <Label className="text-xs text-slate-500">Produk</Label>
                 <Select value={filterProduct} onValueChange={(v) => setFilterProduct(v || "")}>
                   <SelectTrigger size="sm" className="w-full lg:w-44">
                     <SelectValue>
@@ -177,11 +177,11 @@ export default function InventoryPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Dari</Label>
+                <Label className="text-xs text-slate-500">Dari</Label>
                 <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Sampai</Label>
+                <Label className="text-xs text-slate-500">Sampai</Label>
                 <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9" />
               </div>
             </div>
@@ -190,10 +190,10 @@ export default function InventoryPage() {
         <CardContent className="pt-0">
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </div>
           ) : rows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-400">
+            <p className="py-8 text-center text-sm text-slate-400">
               Belum ada pergerakan stok.
             </p>
           ) : (
@@ -215,7 +215,7 @@ export default function InventoryPage() {
                 <TableBody>
                   {rows.map((m) => (
                     <TableRow key={m.id}>
-                      <TableCell className="whitespace-nowrap text-xs text-gray-500">
+                      <TableCell className="whitespace-nowrap text-xs text-slate-500">
                         {new Date(m.createdAt).toLocaleString("id-ID", {
                           day: "2-digit",
                           month: "short",
@@ -225,7 +225,7 @@ export default function InventoryPage() {
                         })}
                       </TableCell>
                       <TableCell className="text-sm font-medium">{m.productName || m.productId}</TableCell>
-                      <TableCell className="text-sm text-gray-500">
+                      <TableCell className="text-sm text-slate-500">
                         {m.branchCode ? `${m.branchCode} (${m.branchName})` : "—"}
                       </TableCell>
                       <TableCell>{typeBadge(m.type)}</TableCell>
@@ -233,7 +233,7 @@ export default function InventoryPage() {
                         {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{m.balanceAfter}</TableCell>
-                      <TableCell className="text-xs text-gray-500">
+                      <TableCell className="text-xs text-slate-500">
                         {m.refType ? (
                           <span className="font-mono">
                             {m.refType}
@@ -243,17 +243,17 @@ export default function InventoryPage() {
                           "—"
                         )}
                       </TableCell>
-                      <TableCell className="max-w-[160px] truncate text-sm text-gray-500">
+                      <TableCell className="max-w-[160px] truncate text-sm text-slate-500">
                         {m.reason || "—"}
                       </TableCell>
-                      <TableCell className="text-sm text-gray-500">{m.userName || "—"}</TableCell>
+                      <TableCell className="text-sm text-slate-500">{m.userName || "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
           )}
-          <p className="mt-3 text-xs text-gray-400">
+          <p className="mt-3 text-xs text-slate-400">
             Menampilkan {rows.length} dari {total} pergerakan
           </p>
         </CardContent>

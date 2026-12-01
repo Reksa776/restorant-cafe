@@ -269,8 +269,8 @@ export default function PaymentPage({
   if (loadState === "loading") {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
-        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-        <p className="text-gray-500 font-medium">Memuat pembayaran...</p>
+        <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+        <p className="text-slate-500 font-medium">Memuat pembayaran...</p>
       </div>
     );
   }
@@ -278,11 +278,11 @@ export default function PaymentPage({
   if (loadState === "not_found") {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 space-y-4">
-        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center">
-          <XCircle className="h-8 w-8 text-red-500" />
+        <div className="w-16 h-16 rounded-full bg-rose-50 flex items-center justify-center">
+          <XCircle className="h-8 w-8 text-rose-500" />
         </div>
         <h1 className="text-xl font-bold">Pesanan Tidak Ditemukan</h1>
-        <p className="text-gray-500 text-sm">
+        <p className="text-slate-500 text-sm">
           Pesanan dengan nomor tersebut tidak ditemukan.
         </p>
         <Link
@@ -298,7 +298,7 @@ export default function PaymentPage({
   if (loadState === "error") {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 space-y-4">
-        <p className="text-gray-500 text-sm">
+        <p className="text-slate-500 text-sm">
           Gagal memuat status pembayaran. Silakan coba lagi.
         </p>
         <button
@@ -326,7 +326,7 @@ export default function PaymentPage({
           <CreditCard className="h-8 w-8 text-amber-500" />
         </div>
         <h1 className="text-xl font-bold">Pembayaran Belum Dibuat</h1>
-        <p className="text-gray-500 text-sm max-w-sm">
+        <p className="text-slate-500 text-sm max-w-sm">
           Pembayaran belum dibuat untuk pesanan ini. Silakan kembali ke
           halaman pesanan untuk memilih metode pembayaran.
         </p>
@@ -354,27 +354,27 @@ export default function PaymentPage({
     if (effectiveStatus === "PAID") {
       return (
         <div className="max-w-md mx-auto py-6">
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 text-center space-y-4">
-            <div className="w-20 h-20 rounded-full mx-auto flex items-center justify-center bg-green-50">
-              <CheckCircle2 className="h-10 w-10 text-green-500" />
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-4">
+            <div className="w-20 h-20 rounded-full mx-auto flex items-center justify-center bg-emerald-50">
+              <CheckCircle2 className="h-10 w-10 text-emerald-500" />
             </div>
 
             <div>
-              <h1 className="text-2xl font-bold text-green-700">
+              <h1 className="text-2xl font-bold text-emerald-700">
                 Pembayaran Berhasil
               </h1>
-              <p className="text-gray-500 text-sm mt-1">
+              <p className="text-slate-500 text-sm mt-1">
                 Pesanan #{displayOrderNumber}
               </p>
             </div>
 
-            <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3">
-              <p className="text-sm font-medium text-green-800">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+              <p className="text-sm font-medium text-emerald-800">
                 {formatRupiah(payment.amount)} telah dibayar
                 {payment.method ? ` via ${payment.method}` : ""}
               </p>
               {payment.paidAt && (
-                <p className="text-xs text-green-700 mt-0.5">
+                <p className="text-xs text-emerald-700 mt-0.5">
                   {new Date(payment.paidAt).toLocaleString("id-ID")}
                 </p>
               )}
@@ -389,7 +389,7 @@ export default function PaymentPage({
               </Link>
               <Link
                 href="/menu"
-                className="text-sm text-gray-400 hover:text-gray-600 transition-colors py-1"
+                className="text-sm text-slate-400 hover:text-slate-600 transition-colors py-1"
               >
                 Kembali ke Menu
               </Link>
@@ -404,27 +404,27 @@ export default function PaymentPage({
     if (isQrisFallback) {
       return (
         <div className="max-w-md mx-auto py-6">
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 text-center space-y-4">
-            <div className="w-20 h-20 rounded-full mx-auto flex items-center justify-center bg-red-50">
-              <XCircle className="h-10 w-10 text-red-500" />
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-4">
+            <div className="w-20 h-20 rounded-full mx-auto flex items-center justify-center bg-rose-50">
+              <XCircle className="h-10 w-10 text-rose-500" />
             </div>
 
             <div>
-              <h1 className="text-2xl font-bold text-red-700">
+              <h1 className="text-2xl font-bold text-rose-700">
                 {effectiveStatus === "EXPIRED"
                   ? "Pembayaran Kedaluwarsa"
                   : "Pembayaran Gagal"}
               </h1>
-              <p className="text-gray-500 text-sm mt-1">
+              <p className="text-slate-500 text-sm mt-1">
                 Pesanan #{displayOrderNumber}
               </p>
             </div>
 
-            <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
-              <p className="text-sm font-semibold text-gray-800">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+              <p className="text-sm font-semibold text-slate-800">
                 Pembayaran QRIS tidak dapat digunakan.
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 {effectiveStatus === "EXPIRED"
                   ? "Waktu pembayaran QRIS telah habis. Buat QRIS baru atau bayar langsung di kasir."
                   : "Pembayaran QRIS tidak berhasil diproses. Buat QRIS baru atau bayar langsung di kasir."}
@@ -447,7 +447,7 @@ export default function PaymentPage({
               <button
                 onClick={switchToCashier}
                 disabled={actionBusy !== "idle"}
-                className="flex items-center justify-center gap-2 bg-green-600 text-white py-3 rounded-xl font-medium hover:bg-green-700 transition-colors disabled:opacity-50"
+                className="flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 rounded-xl font-medium hover:bg-emerald-700 transition-colors disabled:opacity-50"
               >
                 {actionBusy === "cashier" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -458,13 +458,13 @@ export default function PaymentPage({
               </button>
               <Link
                 href={`/order/${displayOrderNumber}`}
-                className="text-sm text-gray-400 hover:text-gray-600 transition-colors py-1"
+                className="text-sm text-slate-400 hover:text-slate-600 transition-colors py-1"
               >
                 Lihat Status Pesanan
               </Link>
               <Link
                 href="/menu"
-                className="text-sm text-gray-400 hover:text-gray-600 transition-colors py-1"
+                className="text-sm text-slate-400 hover:text-slate-600 transition-colors py-1"
               >
                 Kembali ke Menu
               </Link>
@@ -477,23 +477,23 @@ export default function PaymentPage({
     // EXPIRED / FAILED on a non-QRIS payment (legacy VA etc.) — existing view.
     return (
       <div className="max-w-md mx-auto py-6">
-        <div className="bg-white rounded-2xl border border-gray-200 p-6 text-center space-y-4">
-          <div className="w-20 h-20 rounded-full mx-auto flex items-center justify-center bg-red-50">
-            <XCircle className="h-10 w-10 text-red-500" />
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center space-y-4">
+          <div className="w-20 h-20 rounded-full mx-auto flex items-center justify-center bg-rose-50">
+            <XCircle className="h-10 w-10 text-rose-500" />
           </div>
 
           <div>
-            <h1 className="text-2xl font-bold text-red-700">
+            <h1 className="text-2xl font-bold text-rose-700">
               {effectiveStatus === "EXPIRED"
                 ? "Pembayaran Kedaluwarsa"
                 : "Pembayaran Gagal"}
             </h1>
-            <p className="text-gray-500 text-sm mt-1">
+            <p className="text-slate-500 text-sm mt-1">
               Pesanan #{displayOrderNumber}
             </p>
           </div>
 
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-slate-500">
             {effectiveStatus === "EXPIRED"
               ? "Waktu pembayaran telah habis. Silakan buat pembayaran baru dari halaman pesanan."
               : "Pembayaran tidak berhasil diproses. Silakan coba lagi dari halaman pesanan."}
@@ -508,7 +508,7 @@ export default function PaymentPage({
             </Link>
             <Link
               href="/menu"
-              className="text-sm text-gray-400 hover:text-gray-600 transition-colors py-1"
+              className="text-sm text-slate-400 hover:text-slate-600 transition-colors py-1"
             >
               Kembali ke Menu
             </Link>
@@ -528,7 +528,7 @@ export default function PaymentPage({
       <div className="max-w-md mx-auto py-6 space-y-4">
         <div className="text-center">
           <h1 className="text-2xl font-bold">Pembayaran Pesanan</h1>
-          <p className="text-gray-500 text-sm mt-1">
+          <p className="text-slate-500 text-sm mt-1">
             Pesanan #{displayOrderNumber}
           </p>
         </div>
@@ -547,25 +547,25 @@ export default function PaymentPage({
             </p>
           </div>
           <div className="bg-white rounded-xl border border-amber-200 px-4 py-3">
-            <p className="text-xs text-gray-500">Nomor Pesanan</p>
+            <p className="text-xs text-slate-500">Nomor Pesanan</p>
             <p className="text-lg font-bold font-mono">{displayOrderNumber}</p>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Tunjukkan nomor pesanan ini kepada kasir.
             </p>
           </div>
           <div className="bg-white rounded-xl px-4 py-3 flex items-center justify-between">
-            <span className="text-sm text-gray-500">Total Pembayaran</span>
+            <span className="text-sm text-slate-500">Total Pembayaran</span>
             <span className="text-xl font-bold">
               {formatRupiah(payment.amount)}
             </span>
           </div>
-          <div className="bg-white rounded-xl border border-gray-100 px-4 py-3 flex flex-col items-center gap-2">
+          <div className="bg-white rounded-xl border border-slate-100 px-4 py-3 flex flex-col items-center gap-2">
             <QrCodeDisplay
               value={displayOrderNumber}
               size={168}
               ariaLabel={`QR pesanan ${displayOrderNumber}`}
             />
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Tunjukkan QR ini ke kasir saat membayar.
             </p>
           </div>
@@ -580,7 +580,7 @@ export default function PaymentPage({
           </Link>
           <Link
             href="/menu"
-            className="text-sm text-gray-400 hover:text-gray-600 transition-colors text-center py-1"
+            className="text-sm text-slate-400 hover:text-slate-600 transition-colors text-center py-1"
           >
             Kembali ke Menu
           </Link>
@@ -598,21 +598,21 @@ export default function PaymentPage({
       {/* Header */}
       <div className="text-center">
         <h1 className="text-2xl font-bold">Pembayaran Pesanan</h1>
-        <p className="text-gray-500 text-sm mt-1">
+        <p className="text-slate-500 text-sm mt-1">
           Pesanan #{displayOrderNumber}
         </p>
       </div>
 
       {/* Amount */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-4 flex items-center justify-between">
-        <span className="text-sm text-gray-500">Total Pembayaran</span>
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+        <span className="text-sm text-slate-500">Total Pembayaran</span>
         <span className="text-xl font-bold">
           {formatRupiah(payment.amount)}
         </span>
       </div>
 
       {/* QR Code */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6">
         {hasQr ? (
           <div className="flex flex-col items-center gap-3">
             <Image
@@ -624,30 +624,30 @@ export default function PaymentPage({
               className="w-full max-w-[280px] h-auto mx-auto object-contain rounded-lg"
               onError={() => setQrFailed(true)}
             />
-            <div className="flex items-center gap-1.5 text-gray-400 text-xs">
+            <div className="flex items-center gap-1.5 text-slate-400 text-xs">
               <QrCode className="h-3.5 w-3.5" />
               <span>QRIS — iPaymu</span>
             </div>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
-            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
-              <QrCode className="h-8 w-8 text-gray-400" />
+            <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
+              <QrCode className="h-8 w-8 text-slate-400" />
             </div>
             {payment.qrString && !qrFailed ? (
-              <p className="text-sm text-gray-500">Menyiapkan QR...</p>
+              <p className="text-sm text-slate-500">Menyiapkan QR...</p>
             ) : isQris ? (
-              <p className="text-sm text-gray-500 max-w-xs">
+              <p className="text-sm text-slate-500 max-w-xs">
                 Kode QR tidak tersedia saat ini. Silakan muat ulang halaman
                 atau hubungi kasir.
               </p>
             ) : (
               <>
-                <p className="text-sm text-gray-500 max-w-xs">
+                <p className="text-sm text-slate-500 max-w-xs">
                   Pembayaran ini diproses melalui iPaymu.
                 </p>
                 {payment.reference && (
-                  <p className="text-xs text-gray-400 font-mono">
+                  <p className="text-xs text-slate-400 font-mono">
                     Ref: {payment.reference}
                   </p>
                 )}
@@ -656,17 +656,17 @@ export default function PaymentPage({
           </div>
         )}
 
-        <p className="text-center text-sm text-gray-600 mt-4 px-2">
+        <p className="text-center text-sm text-slate-600 mt-4 px-2">
           Scan QRIS menggunakan aplikasi mobile banking atau e-wallet yang
           mendukung QRIS.
         </p>
         {isQris && payment.transactionId && (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border bg-gray-50 px-3 py-2">
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2">
             <div className="min-w-0">
-              <p className="text-xs text-gray-500">Transaction ID iPaymu</p>
-              <p className="truncate font-mono text-sm text-gray-800">{payment.transactionId}</p>
+              <p className="text-xs text-slate-500">Transaction ID iPaymu</p>
+              <p className="truncate font-mono text-sm text-slate-800">{payment.transactionId}</p>
             </div>
-            <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-gray-100" onClick={async () => {
+            <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100" onClick={async () => {
               try { await navigator.clipboard.writeText(payment.transactionId!); toast.success("Transaction ID berhasil disalin."); }
               catch { toast.error("Tidak bisa menyalin Transaction ID."); }
             }}>
@@ -674,7 +674,7 @@ export default function PaymentPage({
             </button>
           </div>
         )}
-        {isQris && !payment.transactionId && <p className="mt-3 text-center text-xs text-gray-500">Transaction ID iPaymu belum tersedia.</p>}
+        {isQris && !payment.transactionId && <p className="mt-3 text-center text-xs text-slate-500">Transaction ID iPaymu belum tersedia.</p>}
       </div>
 
       {/* Status */}
@@ -697,20 +697,20 @@ export default function PaymentPage({
       <div className="flex flex-col gap-2.5 pt-1">
         <Link
           href={`/order/${displayOrderNumber}`}
-          className="flex items-center justify-center gap-2 border border-gray-300 bg-white text-gray-700 py-3 rounded-xl font-medium hover:bg-gray-50 transition-colors"
+          className="flex items-center justify-center gap-2 border border-slate-300 bg-white text-slate-700 py-3 rounded-xl font-medium hover:bg-slate-50 transition-colors"
         >
           Lihat Status Pesanan
         </Link>
         <Link
           href="/menu"
-          className="text-sm text-gray-400 hover:text-gray-600 transition-colors text-center py-1"
+          className="text-sm text-slate-400 hover:text-slate-600 transition-colors text-center py-1"
         >
           Kembali ke Menu
         </Link>
       </div>
 
       {/* Security note */}
-      <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400 pt-1">
+      <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 pt-1">
         <ShieldCheck className="h-3 w-3" />
         <span>Status pembayaran diperbarui otomatis dari server</span>
       </div>

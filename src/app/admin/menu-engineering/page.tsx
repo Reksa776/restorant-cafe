@@ -62,8 +62,8 @@ const CLASS_BG: Record<MenuEngineeringClassification, string> = {
   PUZZLE: "bg-amber-100 text-amber-800",
   DOG: "bg-red-100 text-red-800",
   NEW: "bg-indigo-100 text-indigo-800",
-  NO_DATA: "bg-gray-100 text-gray-500",
-  INSUFFICIENT_DATA: "bg-gray-100 text-gray-500",
+  NO_DATA: "bg-slate-100 text-slate-500",
+  INSUFFICIENT_DATA: "bg-slate-100 text-slate-500",
   UNCOSTED: "bg-orange-100 text-orange-800",
   NO_PRICE: "bg-red-50 text-red-700",
 };
@@ -189,8 +189,8 @@ export default function MenuEngineeringPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Analisis Performa Menu</h1>
-          <p className="text-gray-500">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Analisis Performa Menu</h1>
+          <p className="text-slate-500">
             Lihat menu yang laris, menguntungkan, atau perlu diperbaiki.
           </p>
         </div>
@@ -228,7 +228,7 @@ export default function MenuEngineeringPage() {
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
                     ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    : "border-gray-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -238,14 +238,14 @@ export default function MenuEngineeringPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
@@ -258,11 +258,11 @@ export default function MenuEngineeringPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Kategori</span>
+              <span className="text-xs text-slate-500">Kategori</span>
               <Select
                 value={categoryId}
                 onValueChange={(v) => {
@@ -308,7 +308,7 @@ export default function MenuEngineeringPage() {
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
@@ -319,19 +319,19 @@ export default function MenuEngineeringPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
         </div>
       ) : !report || !summary ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
-          <p className="text-gray-500">Belum ada data performa menu untuk periode ini.</p>
+          <p className="text-slate-500">Belum ada data performa menu untuk periode ini.</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -396,12 +396,12 @@ export default function MenuEngineeringPage() {
             ))}
           </div>
 
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-slate-500">
             Ringkasan mencakup seluruh produk pada periode dan cabang terpilih. Filter kategori, pencarian, dan kelompok hanya menyaring daftar produk.
           </p>
 
           {report.currentCostingBranchId && (
-            <p className="text-xs text-gray-600">
+            <p className="text-xs text-slate-600">
               HPP dan harga saat ini mengacu ke cabang {branches.find((b) => b.id === report.currentCostingBranchId)?.name ?? "yang dipilih"}.
             </p>
           )}
@@ -411,7 +411,7 @@ export default function MenuEngineeringPage() {
               <CardHeader><CardTitle>Ringkasan per Kategori</CardTitle></CardHeader>
               <CardContent className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="border-b text-left text-gray-500"><th className="py-2">Kategori</th><th className="py-2 text-right">Produk</th><th className="py-2 text-right">Terjual</th><th className="py-2 text-right">Penjualan bersih</th><th className="py-2 text-right">Laba kotor</th></tr></thead>
+                  <thead><tr className="border-b text-left text-slate-500"><th className="py-2">Kategori</th><th className="py-2 text-right">Produk</th><th className="py-2 text-right">Terjual</th><th className="py-2 text-right">Penjualan bersih</th><th className="py-2 text-right">Laba kotor</th></tr></thead>
                   <tbody>{report.categories.map((row) => <tr key={row.categoryId ?? "none"} className="border-b last:border-0"><td className="py-2">{row.categoryName ?? "Tanpa kategori"}</td><td className="py-2 text-right">{row.productCount}</td><td className="py-2 text-right">{row.qtySold}</td><td className="py-2 text-right">{rupiah(row.netSales)}</td><td className="py-2 text-right">{row.coverageComplete ? rupiah(row.grossProfit) : "Belum dapat dipastikan"}</td></tr>)}</tbody>
                 </table>
               </CardContent>
@@ -423,7 +423,7 @@ export default function MenuEngineeringPage() {
               <CardHeader><CardTitle>Perbandingan Cabang</CardTitle></CardHeader>
               <CardContent className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="border-b text-left text-gray-500"><th className="py-2">Cabang</th><th className="py-2 text-right">Pesanan</th><th className="py-2 text-right">Terjual</th><th className="py-2 text-right">Penjualan bersih</th><th className="py-2 text-right">Laba kotor</th></tr></thead>
+                  <thead><tr className="border-b text-left text-slate-500"><th className="py-2">Cabang</th><th className="py-2 text-right">Pesanan</th><th className="py-2 text-right">Terjual</th><th className="py-2 text-right">Penjualan bersih</th><th className="py-2 text-right">Laba kotor</th></tr></thead>
                   <tbody>{report.branches.map((row) => <tr key={row.branchId} className="border-b last:border-0"><td className="py-2">{row.branchName}</td><td className="py-2 text-right">{row.orders}</td><td className="py-2 text-right">{row.qtySold}</td><td className="py-2 text-right">{rupiah(row.netSales)}</td><td className="py-2 text-right">{rupiah(row.grossProfit)}</td></tr>)}</tbody>
                 </table>
               </CardContent>
@@ -432,16 +432,16 @@ export default function MenuEngineeringPage() {
 
           {/* M1 — header/order-basis reference, kept separate from the
               product-attributed total so the two bases can be reconciled. */}
-          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-gray-500">
+              <span className="text-slate-500">
               Penjualan bersih berdasarkan order — pembanding
               </span>
               <span className="font-semibold tabular-nums">
                 {rupiah(summary.netSalesHeaderBasis)}
               </span>
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Nilai order mencakup total order setelah pajak, service charge,
               dan refund. Penjualan bersih produk hanya menjumlahkan nilai yang
               bisa dihubungkan ke baris produk.
@@ -463,11 +463,11 @@ export default function MenuEngineeringPage() {
                 <CardTitle className="text-sm font-medium">
                 Peta Performa Menu
                 </CardTitle>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-slate-500">
                   Kelompok dihitung dari jumlah terjual dan laba per porsi, dibandingkan dengan nilai tengah pada cakupan laporan ini. Klik kelompok untuk menyaring daftar.
                 </p>
                 {report.threshold && (
-                  <p className="mt-2 text-xs text-gray-600">
+                  <p className="mt-2 text-xs text-slate-600">
                     Ambang nilai tengah: {report.threshold.qtyMedian.toLocaleString("id-ID")} porsi dan {rupiah(report.threshold.contributionProfitPerUnitMedian)} laba per porsi · cakupan {report.threshold.scope === "category" ? "kategori" : report.threshold.scope === "branch" ? "cabang" : "semua cabang"} · {report.threshold.productCount} produk pembanding.
                   </p>
                 )}
@@ -480,9 +480,9 @@ export default function MenuEngineeringPage() {
               <CardContent>
                 <div className="grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_1fr_auto] gap-1 text-center">
                   <div />
-                  <p className="text-[11px] font-medium text-gray-500 pb-1">LABA PER PORSI TINGGI</p>
+                  <p className="text-[11px] font-medium text-slate-500 pb-1">LABA PER PORSI TINGGI</p>
                   <div />
-                  <div className="flex items-center justify-end text-[11px] text-gray-400 pr-2">Kurang laris</div>
+                  <div className="flex items-center justify-end text-[11px] text-slate-400 pr-2">Kurang laris</div>
                   <div className="grid grid-cols-2 gap-1 bg-gray-200 p-1 rounded-lg">
                     {QUADRANT_CFG.map((q) => (
                       <button
@@ -502,20 +502,20 @@ export default function MenuEngineeringPage() {
                       >
                         <p className={`text-xs font-bold uppercase ${q.text}`}>{CLASS_LABEL[q.class]}</p>
                         <p className={`text-2xl font-bold ${q.text}`}>{(counts as unknown as Record<string, number>)[q.class] ?? 0}</p>
-                        <p className="text-[10px] text-gray-500 mt-1">{q.label}</p>
+                        <p className="text-[10px] text-slate-500 mt-1">{q.label}</p>
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center justify-start text-[11px] text-gray-400 pl-2">Laris</div>
+                  <div className="flex items-center justify-start text-[11px] text-slate-400 pl-2">Laris</div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 text-[11px] mt-1">
                     <button type="button" onClick={() => { setPage(1); setClassification(classification === "NEW" ? null : "NEW"); }} className={`rounded px-2 py-1 ${classification === "NEW" ? "bg-indigo-200" : "bg-indigo-50 hover:bg-indigo-100"} transition-colors`}>Menu baru {counts.NEW}</button>
-                    <button type="button" onClick={() => { setPage(1); setClassification(classification === "NO_DATA" ? null : "NO_DATA"); }} className={`rounded px-2 py-1 ${classification === "NO_DATA" ? "bg-gray-200" : "bg-gray-50 hover:bg-gray-100"} transition-colors`}>Belum terjual {counts.NO_DATA}</button>
-                    <button type="button" onClick={() => { setPage(1); setClassification(classification === "INSUFFICIENT_DATA" ? null : "INSUFFICIENT_DATA"); }} className={`rounded px-2 py-1 ${classification === "INSUFFICIENT_DATA" ? "bg-gray-200" : "bg-gray-50 hover:bg-gray-100"} transition-colors`}>Data kurang {counts.INSUFFICIENT_DATA}</button>
+                    <button type="button" onClick={() => { setPage(1); setClassification(classification === "NO_DATA" ? null : "NO_DATA"); }} className={`rounded px-2 py-1 ${classification === "NO_DATA" ? "bg-gray-200" : "bg-slate-50 hover:bg-slate-100"} transition-colors`}>Belum terjual {counts.NO_DATA}</button>
+                    <button type="button" onClick={() => { setPage(1); setClassification(classification === "INSUFFICIENT_DATA" ? null : "INSUFFICIENT_DATA"); }} className={`rounded px-2 py-1 ${classification === "INSUFFICIENT_DATA" ? "bg-gray-200" : "bg-slate-50 hover:bg-slate-100"} transition-colors`}>Data kurang {counts.INSUFFICIENT_DATA}</button>
                     <button type="button" onClick={() => { setPage(1); setClassification(classification === "UNCOSTED" ? null : "UNCOSTED"); }} className={`rounded px-2 py-1 ${classification === "UNCOSTED" ? "bg-orange-200" : "bg-orange-50 hover:bg-orange-100"} transition-colors`}>HPP belum lengkap {counts.UNCOSTED}</button>
                     <button type="button" onClick={() => { setPage(1); setClassification(classification === "NO_PRICE" ? null : "NO_PRICE"); }} className={`rounded px-2 py-1 ${classification === "NO_PRICE" ? "bg-red-200" : "bg-red-50 hover:bg-red-100"} transition-colors`}>Harga belum diatur {counts.NO_PRICE}</button>
                   </div>
                   <div />
-                  <p className="text-[11px] font-medium text-gray-500 pt-1">LABA PER PORSI RENDAH</p>
+                  <p className="text-[11px] font-medium text-slate-500 pt-1">LABA PER PORSI RENDAH</p>
                   <div />
                 </div>
               </CardContent>
@@ -534,16 +534,16 @@ export default function MenuEngineeringPage() {
               <CardContent>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
                   <div>
-                    <p className="text-gray-500">Produk</p>
+                    <p className="text-slate-500">Produk</p>
                     <p className="font-medium">{selectedProduct.productName}</p>
-                    {selectedProduct.isActive === false && <Badge className="mt-1 bg-gray-100 text-gray-700">Nonaktif, masih terjual pada periode ini</Badge>}
+                    {selectedProduct.isActive === false && <Badge className="mt-1 bg-slate-100 text-slate-700">Nonaktif, masih terjual pada periode ini</Badge>}
                   </div>
                   <div>
-                    <p className="text-gray-500">Kategori</p>
+                    <p className="text-slate-500">Kategori</p>
                     <p>{selectedProduct.categoryName ?? "—"}</p>
                   </div>
                   <div>
-                    <p className="text-gray-500">Classification</p>
+                    <p className="text-slate-500">Classification</p>
                     <Badge className={CLASS_BG[selectedProduct.classification]}>
                       {CLASS_LABEL[selectedProduct.classification]}
                     </Badge>
@@ -553,12 +553,12 @@ export default function MenuEngineeringPage() {
                     )}
                   </div>
                   <div>
-                    <p className="text-gray-500">Saran</p>
-                    <p className="text-gray-700">{selectedProduct.insight}</p>
+                    <p className="text-slate-500">Saran</p>
+                    <p className="text-slate-700">{selectedProduct.insight}</p>
                   </div>
 
                   <div className="border-t pt-3 space-y-1">
-                    <p className="text-gray-500">Saat transaksi terjadi</p>
+                    <p className="text-slate-500">Saat transaksi terjadi</p>
                     <p>Terjual: {selectedProduct.qtySold} porsi · {selectedProduct.orderCount} order</p>
                     <p>Penjualan bersih: {rupiah(selectedProduct.netSales)}</p>
                     <p>HPP historis: {rupiah(selectedProduct.historicalCogs)}</p>
@@ -569,7 +569,7 @@ export default function MenuEngineeringPage() {
                   </div>
 
                   <div className="border-t pt-3 space-y-1">
-                    <p className="text-gray-500">Kondisi saat ini · {branches.find((b) => b.id === report.currentCostingBranchId)?.name ?? "cabang terpilih"}</p>
+                    <p className="text-slate-500">Kondisi saat ini · {branches.find((b) => b.id === report.currentCostingBranchId)?.name ?? "cabang terpilih"}</p>
                     <p>HPP: {selectedProduct.currentHpp !== null ? rupiah(selectedProduct.currentHpp) : "—"}</p>
                     <p>Harga jual: {selectedProduct.currentSellingPrice !== null ? rupiah(selectedProduct.currentSellingPrice) : "—"}</p>
                     <p>Margin saat ini: {pct(selectedProduct.currentMarginPct)}</p>
@@ -577,11 +577,11 @@ export default function MenuEngineeringPage() {
                   </div>
 
                   <div className="border-t pt-3 space-y-1">
-                    <p className="text-gray-500">Kelengkapan HPP</p>
+                    <p className="text-slate-500">Kelengkapan HPP</p>
                     <p>HPP tercatat: {selectedProduct.costedItems} · Belum tercatat: {selectedProduct.uncostedItems} · Data lama: {selectedProduct.legacyItems}</p>
                   </div>
                 </div>
-                <p className="text-[11px] text-gray-400 mt-2">
+                <p className="text-[11px] text-slate-400 mt-2">
                   * Current margin berdasarkan harga cabang terpilih. Historical margin berdasarkan harga aktual order.
                 </p>
               </CardContent>
@@ -607,7 +607,7 @@ export default function MenuEngineeringPage() {
             </CardHeader>
             <CardContent>
               {report.products.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Tidak ada data performa menu untuk periode ini.
                 </p>
               ) : (
@@ -615,7 +615,7 @@ export default function MenuEngineeringPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b text-left text-gray-500">
+                        <tr className="border-b text-left text-slate-500">
                           <th className="pb-2 font-medium">No.</th>
                           <th className="pb-2 font-medium">Produk</th>
                           <th className="pb-2 font-medium">Kategori</th>
@@ -636,17 +636,17 @@ export default function MenuEngineeringPage() {
                           <tr
                             key={p.productId}
                             onClick={() => setSelectedProduct(p)}
-                            className="border-b last:border-0 cursor-pointer hover:bg-gray-50 transition-colors"
+                            className="border-b last:border-0 cursor-pointer hover:bg-slate-50 transition-colors"
                           >
-                            <td className="py-2 text-gray-400">{p.rank}</td>
+                            <td className="py-2 text-slate-400">{p.rank}</td>
                             <td className="py-2 font-medium">
                               {p.productName}
-                              {p.isActive === false && <Badge className="ml-1 bg-gray-100 text-gray-700 text-[10px]">Nonaktif</Badge>}
+                              {p.isActive === false && <Badge className="ml-1 bg-slate-100 text-slate-700 text-[10px]">Nonaktif</Badge>}
                               {p.currentPriceOverrideActive && (
                                 <Badge className="ml-1 bg-amber-100 text-amber-800 text-[10px]">Harga cabang berbeda</Badge>
                               )}
                             </td>
-                            <td className="py-2 text-gray-500">{p.categoryName ?? "—"}</td>
+                            <td className="py-2 text-slate-500">{p.categoryName ?? "—"}</td>
                             <td className="py-2 text-right tabular-nums">{p.qtySold}</td>
                             <td className="py-2 text-right tabular-nums">{p.orderCount}</td>
                             <td className="py-2 text-right tabular-nums">{rupiah(p.netSales)}</td>
@@ -661,7 +661,7 @@ export default function MenuEngineeringPage() {
                               </Badge>
                               {p.negativeMargin && <Badge className="ml-1 bg-red-100 text-red-800">Di bawah HPP</Badge>}
                             </td>
-                            <td className="py-2 text-xs text-gray-500">
+                            <td className="py-2 text-xs text-slate-500">
                               {p.costedItems}/{p.uncostedItems}/{p.legacyItems}
                             </td>
                           </tr>
@@ -670,7 +670,7 @@ export default function MenuEngineeringPage() {
                     </table>
                   </div>
                   <div className="flex items-center justify-between pt-4">
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-slate-500">
                       {report.pagination.total} produk · Halaman {report.pagination.page}/{report.pagination.totalPages}
                     </p>
                     <div className="flex gap-2">

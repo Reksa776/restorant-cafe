@@ -164,7 +164,7 @@ export default function IngredientsPage() {
   if (roleLoading) {
     return (
       <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
       </div>
     );
   }
@@ -173,8 +173,8 @@ export default function IngredientsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Bahan Baku</h1>
-          <p className="text-gray-500">Kelola daftar bahan baku restoran</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Bahan Baku</h1>
+          <p className="text-slate-500">Kelola daftar bahan baku restoran</p>
         </div>
         {isAdmin && (
           <Button onClick={openCreate}>
@@ -187,7 +187,7 @@ export default function IngredientsPage() {
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-1">
-              <Label className="text-xs text-gray-500">Cari</Label>
+              <Label className="text-xs text-slate-500">Cari</Label>
               <Input
                 placeholder="Nama bahan baku..."
                 value={search}
@@ -199,7 +199,7 @@ export default function IngredientsPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-gray-500">Status</Label>
+              <Label className="text-xs text-slate-500">Status</Label>
               <Select
                 value={filterActive || "all"}
                 onValueChange={(v: string | null) => {
@@ -228,12 +228,12 @@ export default function IngredientsPage() {
         <CardContent className="pt-0">
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </div>
           ) : items.length === 0 ? (
             <div className="py-12 text-center">
               <Leaf className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-500">Belum ada bahan baku</p>
+              <p className="text-slate-500">Belum ada bahan baku</p>
               {isAdmin && (
                 <Button
                   variant="outline"
@@ -274,13 +274,13 @@ export default function IngredientsPage() {
                             className={
                               item.isActive
                                 ? "bg-green-100 text-green-700 border-green-200"
-                                : "bg-gray-100 text-gray-500"
+                                : "bg-slate-100 text-slate-500"
                             }
                           >
                             {item.isActive ? "Aktif" : "Nonaktif"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right text-sm text-gray-500">
+                        <TableCell className="text-right text-sm text-slate-500">
                           {item.branchCount} cabang
                         </TableCell>
                         <TableCell className="text-right">
@@ -301,7 +301,7 @@ export default function IngredientsPage() {
                                 {item.isActive ? (
                                   <ToggleRight className="h-4 w-4 text-green-600" />
                                 ) : (
-                                  <ToggleLeft className="h-4 w-4 text-gray-400" />
+                                  <ToggleLeft className="h-4 w-4 text-slate-400" />
                                 )}
                               </Button>
                             </div>
@@ -314,7 +314,7 @@ export default function IngredientsPage() {
               </div>
               {totalPages > 1 && (
                 <div className="flex items-center justify-between mt-4">
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-slate-500">
                     {total} bahan baku
                   </p>
                   <div className="flex gap-2">

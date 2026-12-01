@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader, StatCard } from "@/components/ui/saas-surface";
 import {
   Loader2,
   RefreshCw,
@@ -185,33 +186,32 @@ export default function InventoryReportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan Inventory</h1>
-          <p className="text-gray-500">
-            Riwayat pergerakan stok dan ringkasan stok per produk
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadReport()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Muat Ulang
-          </Button>
-          <Button size="sm" onClick={handleExport} disabled={isExporting}>
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4 mr-2" />
-            )}
-            Unduh Laporan
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Laporan"
+        title="Laporan Inventory"
+        description="Riwayat pergerakan stok dan ringkasan stok per produk"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => loadReport()}
+          disabled={isLoading}
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          Muat Ulang
+        </Button>
+        <Button size="sm" onClick={handleExport} disabled={isExporting}>
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
+          Unduh Laporan
+        </Button>
+          </div>
+        }
+      />
 
       <ReportSubNav />
 
@@ -228,8 +228,8 @@ export default function InventoryReportPage() {
                 }}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -239,19 +239,19 @@ export default function InventoryReportPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <Button
                 variant="secondary"
@@ -266,11 +266,11 @@ export default function InventoryReportPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Produk</span>
+              <span className="text-xs text-slate-500">Produk</span>
               <Select
                 value={productFilter}
                 onValueChange={(v) => {
@@ -298,7 +298,7 @@ export default function InventoryReportPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Kategori</span>
+              <span className="text-xs text-slate-500">Kategori</span>
               <Select
                 value={categoryFilter}
                 onValueChange={(v) => {
@@ -326,7 +326,7 @@ export default function InventoryReportPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Jenis</span>
+              <span className="text-xs text-slate-500">Jenis</span>
               <Select
                 value={typeFilter}
                 onValueChange={(v) => {
@@ -354,7 +354,7 @@ export default function InventoryReportPage() {
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
@@ -365,12 +365,12 @@ export default function InventoryReportPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
@@ -380,17 +380,7 @@ export default function InventoryReportPage() {
           {/* Summary */}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             {summaryCards.map((card) => (
-              <Card key={card.label}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.label}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-xl font-bold">{card.value}</div>
-                </CardContent>
-              </Card>
+              <StatCard key={card.label} label={card.label} value={String(card.value)} tone="indigo" />
             ))}
           </div>
 
@@ -403,14 +393,14 @@ export default function InventoryReportPage() {
             </CardHeader>
             <CardContent>
               {report.items.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada pergerakan stok pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Tanggal</th>
                         <th className="pb-2 font-medium">Produk</th>
                         <th className="pb-2 font-medium">Cabang</th>
@@ -425,7 +415,7 @@ export default function InventoryReportPage() {
                     <tbody>
                       {report.items.map((m) => (
                         <tr key={m.id} className="border-b last:border-0">
-                          <td className="py-2 whitespace-nowrap text-xs text-gray-500">
+                          <td className="py-2 whitespace-nowrap text-xs text-slate-500">
                             {new Date(m.date).toLocaleString("id-ID", {
                               day: "2-digit",
                               month: "short",
@@ -437,7 +427,7 @@ export default function InventoryReportPage() {
                           <td className="py-2 font-medium">
                             {m.productName ?? m.productId}
                           </td>
-                          <td className="py-2 text-sm text-gray-500">
+                          <td className="py-2 text-sm text-slate-500">
                             {m.branchCode ? `${m.branchCode} (${m.branchName})` : "—"}
                           </td>
                           <td className="py-2">{typeBadge(m.type)}</td>
@@ -449,7 +439,7 @@ export default function InventoryReportPage() {
                             {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
                           </td>
                           <td className="py-2 text-right tabular-nums">{m.balanceAfter}</td>
-                          <td className="py-2 text-xs text-gray-500">
+                          <td className="py-2 text-xs text-slate-500">
                             {m.refType ? (
                               <span className="font-mono">
                                 {m.refType}
@@ -459,10 +449,10 @@ export default function InventoryReportPage() {
                               "—"
                             )}
                           </td>
-                          <td className="py-2 max-w-[160px] truncate text-sm text-gray-500">
+                          <td className="py-2 max-w-[160px] truncate text-sm text-slate-500">
                             {m.reason || "—"}
                           </td>
-                          <td className="py-2 text-sm text-gray-500">{m.userName || "—"}</td>
+                          <td className="py-2 text-sm text-slate-500">{m.userName || "—"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -472,7 +462,7 @@ export default function InventoryReportPage() {
 
               {report.pagination.totalPages > 1 && (
                 <div className="flex items-center justify-between pt-4 mt-4 border-t">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     Halaman {report.pagination.page} dari {report.pagination.totalPages}
                   </p>
                   <div className="flex gap-2">
@@ -507,14 +497,14 @@ export default function InventoryReportPage() {
             </CardHeader>
             <CardContent>
               {report.productStockSummary.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada produk dengan stok pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Produk</th>
                         <th className="pb-2 font-medium">Cabang</th>
                         <th className="pb-2 font-medium text-right">Stok Saat Ini</th>
@@ -528,7 +518,7 @@ export default function InventoryReportPage() {
                       {report.productStockSummary.map((s) => (
                         <tr key={`${s.branchId}-${s.productId}`} className="border-b last:border-0">
                           <td className="py-2 font-medium">{s.productName ?? s.productId}</td>
-                          <td className="py-2 text-sm text-gray-500">
+                          <td className="py-2 text-sm text-slate-500">
                             {s.branchName
                               ? s.branchCode
                                 ? `${s.branchName} (${s.branchCode})`
@@ -547,7 +537,7 @@ export default function InventoryReportPage() {
                           <td className="py-2 text-right tabular-nums text-blue-700">
                             {s.adjustment > 0 ? `+${s.adjustment}` : s.adjustment}
                           </td>
-                          <td className="py-2 text-xs text-gray-500">
+                          <td className="py-2 text-xs text-slate-500">
                             {s.lastMovement
                               ? new Date(s.lastMovement).toLocaleString("id-ID", {
                                   day: "2-digit",
@@ -566,7 +556,7 @@ export default function InventoryReportPage() {
 
               {report.stockPagination.totalPages > 1 && (
                 <div className="flex items-center justify-between pt-4 mt-4 border-t">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     Halaman {report.stockPagination.page} dari {report.stockPagination.totalPages}
                   </p>
                   <div className="flex gap-2">

@@ -12,6 +12,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
+import {
   Loader2,
   RefreshCw,
   AlertCircle,
@@ -55,7 +60,7 @@ const STATUS_OPTIONS = [
 const STATUS_BADGE: Record<string, string> = {
   DRAFT: "bg-amber-50 text-amber-700 border-amber-300",
   RECEIVED: "bg-green-100 text-green-700 border-green-200",
-  CANCELLED: "bg-gray-100 text-gray-600",
+  CANCELLED: "bg-slate-100 text-slate-600",
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -182,33 +187,32 @@ export default function PurchasesReportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan Pembelian</h1>
-          <p className="text-gray-500">
-            Nilai, jumlah, dan status pembelian bahan. Biaya bahan pada laporan laba dihitung saat produk terjual.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadReport()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Muat Ulang
-          </Button>
-          <Button size="sm" onClick={handleExport} disabled={isExporting}>
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4 mr-2" />
-            )}
-            Unduh Laporan
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Laporan"
+        title="Laporan Pembelian"
+        description="Nilai, jumlah, dan status pembelian bahan. Biaya bahan pada laporan laba dihitung saat produk terjual."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => loadReport()}
+          disabled={isLoading}
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          Muat Ulang
+        </Button>
+        <Button size="sm" onClick={handleExport} disabled={isExporting}>
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
+          Unduh Laporan
+        </Button>
+          </div>
+        }
+      />
 
       <ReportSubNav />
 
@@ -225,8 +229,8 @@ export default function PurchasesReportPage() {
                 }}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -236,19 +240,19 @@ export default function PurchasesReportPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <Button
                 variant="secondary"
@@ -263,11 +267,11 @@ export default function PurchasesReportPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Pemasok</span>
+              <span className="text-xs text-slate-500">Pemasok</span>
               <Select
                 value={supplierFilter}
                 onValueChange={(v) => {
@@ -295,7 +299,7 @@ export default function PurchasesReportPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Status</span>
+              <span className="text-xs text-slate-500">Status</span>
               <Select
                 value={statusFilter}
                 onValueChange={(v) => {
@@ -323,7 +327,7 @@ export default function PurchasesReportPage() {
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
@@ -334,12 +338,12 @@ export default function PurchasesReportPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
@@ -347,21 +351,11 @@ export default function PurchasesReportPage() {
       ) : !report ? null : (
         <div className="space-y-6">
           {/* Summary */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <SummaryStatGrid columns={3}>
             {summaryCards.map((card) => (
-              <Card key={card.label}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {card.label}
-                  </CardTitle>
-                  <card.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-xl font-bold">{card.value}</div>
-                </CardContent>
-              </Card>
+              <StatCard key={card.label} label={card.label} value={String(card.value)} tone="indigo" />
             ))}
-          </div>
+          </SummaryStatGrid>
 
           {/* Purchase detail table */}
           <Card>
@@ -372,14 +366,14 @@ export default function PurchasesReportPage() {
             </CardHeader>
             <CardContent>
               {report.items.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada pembelian pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Pembelian</th>
                         <th className="pb-2 font-medium">Tanggal</th>
                         <th className="pb-2 font-medium">Pemasok</th>
@@ -398,7 +392,7 @@ export default function PurchasesReportPage() {
                           <td className="py-2 font-mono text-xs text-brand-primary">
                             {p.id.slice(-8).toUpperCase()}
                           </td>
-                          <td className="py-2 text-xs text-gray-500">
+                          <td className="py-2 text-xs text-slate-500">
                             {new Date(p.date).toLocaleString("id-ID", {
                               day: "2-digit",
                               month: "short",
@@ -407,11 +401,11 @@ export default function PurchasesReportPage() {
                             })}
                           </td>
                           <td className="py-2 font-medium">{p.supplierName ?? "—"}</td>
-                          <td className="py-2 text-sm text-gray-500">
+                          <td className="py-2 text-sm text-slate-500">
                             {p.branchCode ? `${p.branchCode} (${p.branchName})` : "—"}
                           </td>
                           <td className="py-2">
-                            <Badge className={STATUS_BADGE[p.status] ?? "bg-gray-100"}>
+                            <Badge className={STATUS_BADGE[p.status] ?? "bg-slate-100"}>
                               {STATUS_LABEL[p.status] ?? p.status}
                             </Badge>
                           </td>
@@ -420,10 +414,10 @@ export default function PurchasesReportPage() {
                           <td className="py-2 text-right tabular-nums font-medium">
                             {rupiah(p.total)}
                           </td>
-                          <td className="py-2 text-sm text-gray-500">
+                          <td className="py-2 text-sm text-slate-500">
                             {p.createdBy ?? "—"}
                           </td>
-                          <td className="py-2 text-xs text-gray-500">
+                          <td className="py-2 text-xs text-slate-500">
                             {p.receivedAt
                               ? new Date(p.receivedAt).toLocaleString("id-ID", {
                                   day: "2-digit",
@@ -442,7 +436,7 @@ export default function PurchasesReportPage() {
 
               {report.pagination.totalPages > 1 && (
                 <div className="flex items-center justify-between pt-4 mt-4 border-t">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     Halaman {report.pagination.page} dari {report.pagination.totalPages}
                   </p>
                   <div className="flex gap-2">
@@ -472,20 +466,20 @@ export default function PurchasesReportPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Package className="h-5 w-5 text-gray-400" />
+                <Package className="h-5 w-5 text-slate-400" />
                 Breakdown Produk
               </CardTitle>
             </CardHeader>
             <CardContent>
               {report.productBreakdown.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada produk dibeli pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Produk</th>
                         <th className="pb-2 font-medium text-right">Jumlah Dibeli</th>
                         <th className="pb-2 font-medium text-right">Total Biaya</th>
@@ -514,20 +508,20 @@ export default function PurchasesReportPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Truck className="h-5 w-5 text-gray-400" />
+                <Truck className="h-5 w-5 text-slate-400" />
                 Rincian Pemasok
               </CardTitle>
             </CardHeader>
             <CardContent>
               {report.supplierBreakdown.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada pembelian pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Pemasok</th>
                         <th className="pb-2 font-medium text-right">Jumlah Pembelian</th>
                         <th className="pb-2 font-medium text-right">Jumlah</th>

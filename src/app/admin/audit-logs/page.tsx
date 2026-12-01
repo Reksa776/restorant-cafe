@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  EmptyStateCard,
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,8 +74,8 @@ function DetailRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2 last:border-0">
-      <dt className="shrink-0 text-sm text-gray-500">{label}</dt>
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2 last:border-0">
+      <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
       <dd className="min-w-0 text-right text-sm font-medium break-words">
         {children}
       </dd>
@@ -223,27 +229,38 @@ export default function AuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <ClipboardList className="h-7 w-7 text-brand-primary" />
-            Riwayat Aktivitas Karyawan
-          </h1>
-          <p className="text-gray-500">
-            Catatan siapa mengubah data penting di toko Anda. Hanya pemilik
-            usaha yang dapat melihat halaman ini.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          onClick={() => load()}
-        >
-          <RefreshCw className="h-4 w-4 mr-1" />
-          Muat Ulang
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Keamanan"
+        title="Riwayat Aktivitas Karyawan"
+        description="Catatan siapa mengubah data penting di toko Anda. Hanya pemilik usaha yang dapat melihat halaman ini."
+        actions={
+          <Button variant="outline" disabled={loading} onClick={() => load()}>
+            <RefreshCw className="h-4 w-4 mr-1" />
+            Muat Ulang
+          </Button>
+        }
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Aktivitas"
+          value={String(total)}
+          hint="Sesuai filter yang dipilih"
+          tone="indigo"
+        />
+        <StatCard
+          label="Ditampilkan"
+          value={String(items.length)}
+          hint="Baris pada halaman ini"
+          tone="slate"
+        />
+        <StatCard
+          label="Halaman"
+          value={totalPages > 0 ? `${page} / ${totalPages}` : "1"}
+          hint="Navigasi riwayat"
+          tone="violet"
+        />
+      </SummaryStatGrid>
 
       {/* Filters */}
       <Card>
@@ -413,7 +430,7 @@ export default function AuditLogsPage() {
           {error && !loading ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <AlertCircle className="h-12 w-12 text-destructive" />
-              <p className="text-gray-600">{error}</p>
+              <p className="text-slate-600">{error}</p>
               <Button variant="outline" size="sm" onClick={() => load()}>
                 Coba Lagi
               </Button>
@@ -460,18 +477,25 @@ export default function AuditLogsPage() {
               </Table>
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <p className="text-gray-500">
-                {hasActiveFilters
-                  ? "Tidak ada log audit untuk filter ini."
-                  : "Belum ada log audit"}
-              </p>
-              {hasActiveFilters && (
-                <Button variant="outline" size="sm" onClick={resetFilters}>
-                  Reset Filter
-                </Button>
-              )}
-            </div>
+            <EmptyStateCard
+              title={
+                hasActiveFilters
+                  ? "Tidak ada aktivitas untuk filter ini"
+                  : "Belum ada aktivitas tercatat"
+              }
+              description={
+                hasActiveFilters
+                  ? "Coba longgarkan tanggal atau hapus sebagian filter."
+                  : "Setiap perubahan data penting akan tercatat di sini secara otomatis."
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="outline" size="sm" onClick={resetFilters}>
+                    Reset Filter
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -490,19 +514,19 @@ export default function AuditLogsPage() {
                   <TableBody>
                     {items.map((log) => (
                       <TableRow key={log.id}>
-                        <TableCell className="whitespace-nowrap text-gray-600">
+                        <TableCell className="whitespace-nowrap text-slate-600">
                           {formatTimestamp(log.createdAt)}
                         </TableCell>
                         <TableCell>
                           {log.actor ? (
                             <>
                               <p className="font-medium">{log.actor.name || "-"}</p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-xs text-slate-500">
                                 {log.actor.role}
                               </p>
                             </>
                           ) : (
-                            <span className="text-gray-400">Sistem</span>
+                            <span className="text-slate-400">Sistem</span>
                           )}
                         </TableCell>
                         <TableCell className="font-medium">
@@ -513,25 +537,25 @@ export default function AuditLogsPage() {
                             <>
                               <p className="whitespace-nowrap">{log.entityType}</p>
                               {log.entityId && (
-                                <p className="text-xs text-gray-500 font-mono truncate max-w-[180px]">
+                                <p className="text-xs text-slate-500 font-mono truncate max-w-[180px]">
                                   {log.entityId}
                                 </p>
                               )}
                             </>
                           ) : (
-                            <span className="text-gray-400">-</span>
+                            <span className="text-slate-400">-</span>
                           )}
                         </TableCell>
                         <TableCell className="hidden lg:table-cell">
                           {log.branch ? (
                             log.branch.name
                           ) : (
-                            <span className="text-gray-400">-</span>
+                            <span className="text-slate-400">-</span>
                           )}
                         </TableCell>
-                        <TableCell className="hidden xl:table-cell whitespace-nowrap text-gray-600">
+                        <TableCell className="hidden xl:table-cell whitespace-nowrap text-slate-600">
                           {log.ipAddress || (
-                            <span className="text-gray-400">-</span>
+                            <span className="text-slate-400">-</span>
                           )}
                         </TableCell>
                         <TableCell className="text-right">
@@ -552,7 +576,7 @@ export default function AuditLogsPage() {
 
               {totalPages > 1 && (
                 <div className="mt-4 flex items-center justify-between">
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-slate-500">
                     {total} log · halaman {page} dari {totalPages}
                   </p>
                   <div className="flex gap-2">
@@ -617,7 +641,7 @@ export default function AuditLogsPage() {
               <DetailRow label="IP">{detail.ipAddress || "-"}</DetailRow>
               <DetailRow label="Details">
                 {detail.details ? (
-                  <pre className="max-w-full overflow-x-auto rounded-md bg-gray-50 p-2 text-left text-xs text-gray-700">
+                  <pre className="max-w-full overflow-x-auto rounded-md bg-slate-50 p-2 text-left text-xs text-slate-700">
                     {JSON.stringify(detail.details, null, 2)}
                   </pre>
                 ) : (

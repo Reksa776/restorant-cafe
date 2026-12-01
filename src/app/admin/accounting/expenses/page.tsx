@@ -13,6 +13,12 @@ import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  EmptyStateCard,
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -359,37 +365,36 @@ export default function ExpensesPage() {
     return (
       <div className="flex flex-col items-center justify-center py-20 space-y-3">
         <AlertCircle className="h-10 w-10 text-red-500" />
-        <p className="text-gray-600">Halaman ini hanya untuk admin.</p>
+        <p className="text-slate-600">Halaman ini hanya untuk admin.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Pengeluaran</h1>
-          <p className="text-gray-500">
-            Catat biaya sehari-hari restoran, seperti listrik, sewa, atau kebutuhan operasional. Pembelian bahan untuk stok dicatat di menu Pembelian.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setCatDialogOpen(true)}>
-            <Settings2 className="mr-2 h-4 w-4" />
-            Kategori
-          </Button>
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            Tambah Pengeluaran
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Keuangan"
+        title="Pengeluaran"
+        description="Catat biaya sehari-hari seperti listrik, sewa, dan kebutuhan operasional. Pembelian bahan untuk stok dicatat di menu Pembelian."
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setCatDialogOpen(true)}>
+              <Settings2 className="mr-2 h-4 w-4" />
+              Kategori
+            </Button>
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              Tambah Pengeluaran
+            </Button>
+          </>
+        }
+      />
 
       <Card>
         <CardContent className="pt-6 space-y-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <Label htmlFor="expFrom" className="text-xs text-gray-500">
+              <Label htmlFor="expFrom" className="text-xs text-slate-500">
                 Dari
               </Label>
               <input
@@ -404,7 +409,7 @@ export default function ExpensesPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="expTo" className="text-xs text-gray-500">
+              <Label htmlFor="expTo" className="text-xs text-slate-500">
                 Sampai
               </Label>
               <input
@@ -420,7 +425,7 @@ export default function ExpensesPage() {
             </div>
 
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Kategori</span>
+              <span className="text-xs text-slate-500">Kategori</span>
               <Select
                 value={categoryFilter}
                 onValueChange={(v) => {
@@ -451,7 +456,7 @@ export default function ExpensesPage() {
             </div>
 
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Metode</span>
+              <span className="text-xs text-slate-500">Metode</span>
               <Select
                 value={methodFilter}
                 onValueChange={(v) => {
@@ -505,45 +510,26 @@ export default function ExpensesPage() {
       </Card>
 
       {summary && (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Total Pengeluaran (filter)
-              </CardTitle>
-              <Wallet className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {rupiah(summary.totalAmount)}
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Jumlah Transaksi
-              </CardTitle>
-              <Wallet className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{summary.count}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Periode
-              </CardTitle>
-              <Wallet className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-sm font-medium">
-                {formatDay(dateFrom)} — {formatDay(dateTo)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <SummaryStatGrid columns={3}>
+          <StatCard
+            label="Total Pengeluaran"
+            value={rupiah(summary.totalAmount)}
+            hint="Sesuai periode yang dipilih"
+            tone="rose"
+          />
+          <StatCard
+            label="Jumlah Catatan"
+            value={String(summary.count)}
+            hint="Transaksi pengeluaran tercatat"
+            tone="indigo"
+          />
+          <StatCard
+            label="Periode"
+            value={`${formatDay(dateFrom)} — ${formatDay(dateTo)}`}
+            hint="Rentang tanggal yang sedang dilihat"
+            tone="slate"
+          />
+        </SummaryStatGrid>
       )}
 
       <Card>
@@ -555,20 +541,21 @@ export default function ExpensesPage() {
         <CardContent className="pt-0">
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-12 space-y-3">
               <AlertCircle className="h-9 w-9 text-red-500" />
-              <p className="text-gray-600">{error}</p>
+              <p className="text-slate-600">{error}</p>
               <Button variant="outline" onClick={() => loadExpenses()}>
                 Coba Lagi
               </Button>
             </div>
           ) : expenses.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-400">
-              Belum ada pengeluaran pada filter ini.
-            </p>
+            <EmptyStateCard
+              title="Belum ada pengeluaran"
+              description="Catat biaya pertama pada periode ini, misalnya listrik, sewa, atau kebersihan."
+            />
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -600,13 +587,13 @@ export default function ExpensesPage() {
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm text-gray-500">
+                        <TableCell className="text-sm text-slate-500">
                           {e.branchCode
                             ? `${e.branchCode} (${e.branchName})`
                             : "—"}
                         </TableCell>
                         <TableCell className="text-sm">{e.methodLabel}</TableCell>
-                        <TableCell className="max-w-[200px] truncate text-sm text-gray-500">
+                        <TableCell className="max-w-[200px] truncate text-sm text-slate-500">
                           {e.note || "—"}
                         </TableCell>
                         <TableCell className="text-right tabular-nums font-medium">
@@ -638,7 +625,7 @@ export default function ExpensesPage() {
 
               {totalPages > 1 && (
                 <div className="flex items-center justify-between pt-4 mt-4 border-t">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     Halaman {page} dari {totalPages}
                   </p>
                   <div className="flex gap-2">
@@ -720,7 +707,7 @@ export default function ExpensesPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {activeCategories.length === 0 ? (
-                    <div className="px-3 py-2 text-sm text-gray-500">
+                    <div className="px-3 py-2 text-sm text-slate-500">
                       Belum ada kategori. Tambahkan melalui tombol Kategori.
                     </div>
                   ) : (
@@ -842,7 +829,7 @@ export default function ExpensesPage() {
             </div>
 
             {categories.length === 0 ? (
-              <p className="py-4 text-center text-sm text-gray-400">
+              <p className="py-4 text-center text-sm text-slate-400">
                 Belum ada kategori.
               </p>
             ) : (
@@ -855,12 +842,12 @@ export default function ExpensesPage() {
                     <div className="flex items-center gap-2">
                       <span
                         className={
-                          c.isActive ? "font-medium" : "text-gray-400 line-through"
+                          c.isActive ? "font-medium" : "text-slate-400 line-through"
                         }
                       >
                         {c.name}
                       </span>
-                      <span className="text-xs text-gray-400">
+                      <span className="text-xs text-slate-400">
                         {c.expenseCount} transaksi
                       </span>
                     </div>

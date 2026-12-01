@@ -110,7 +110,7 @@ const PAYMENT_STATUS_BADGE: Record<string, string> = {
   unpaid: "bg-yellow-100 text-yellow-800",
   failed: "bg-red-100 text-red-800",
   refunded: "bg-orange-100 text-orange-800",
-  cancelled: "bg-gray-200 text-gray-600",
+  cancelled: "bg-gray-200 text-slate-600",
 };
 
 export function DashboardAnalytics() {
@@ -401,10 +401,10 @@ export function DashboardAnalytics() {
             <TableBody>
               {sales?.bestSellingProducts.map((p, i) => (
                 <TableRow key={p.productId}>
-                  <TableCell className="text-xs text-gray-400">{i + 1}</TableCell>
+                  <TableCell className="text-xs text-slate-400">{i + 1}</TableCell>
                   <TableCell>
                     <p className="font-medium">{p.name}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-slate-500">
                       {p.categoryName || "—"}
                     </p>
                   </TableCell>
@@ -443,7 +443,7 @@ export function DashboardAnalytics() {
             <TableBody>
               {sales?.bestCategories.map((c, i) => (
                 <TableRow key={c.name}>
-                  <TableCell className="text-xs text-gray-400">{i + 1}</TableCell>
+                  <TableCell className="text-xs text-slate-400">{i + 1}</TableCell>
                   <TableCell className="font-medium">{c.name}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {c.quantitySold}
@@ -472,7 +472,7 @@ export function DashboardAnalytics() {
         >
           <BreakdownDonut data={paymentDonut} />
           {paymentActivity.length > 0 && (
-            <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
               <p className="text-xs text-muted-foreground">
                 Belum termasuk penjualan:
               </p>
@@ -501,7 +501,7 @@ export function DashboardAnalytics() {
           emptyMessage="Belum ada order pada periode ini"
         >
           <CategoryBarChart data={orderTypeBars} />
-          <div className="mt-2 flex flex-wrap justify-around gap-2 border-t border-gray-100 pt-3">
+          <div className="mt-2 flex flex-wrap justify-around gap-2 border-t border-slate-100 pt-3">
             {orderTypeBars.map((t) => (
               <div key={t.name} className="text-center">
                 <p className="text-xs text-muted-foreground">{t.name}</p>
@@ -576,7 +576,7 @@ export function DashboardAnalytics() {
                     tone="negative"
                   />
                 </div>
-                <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-muted-foreground">
+                <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-muted-foreground">
                   Rincian pembelian per bahan belum tersedia. Namun, total di
                   atas sudah mencakup semua pembelian.
                 </p>

@@ -104,7 +104,7 @@ export default function ShiftDetailPage() {
         </Button>
         <div className="flex flex-col items-center justify-center py-16 space-y-3 text-center">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-sm text-gray-600">{error.message}</p>
+          <p className="text-sm text-slate-600">{error.message}</p>
           {error.retryable && (
             <Button variant="outline" size="sm" onClick={() => load()}>
               <RefreshCw className="h-4 w-4 mr-2" />
@@ -130,13 +130,13 @@ export default function ShiftDetailPage() {
       {/* Header */}
       <div>
         <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-bold font-mono">{shift.shiftNumber}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px] font-mono">{shift.shiftNumber}</h1>
           {shift.status === "OPEN" ? (
             <Badge className="bg-green-100 text-green-700 border-green-200">
               Buka
             </Badge>
           ) : (
-            <Badge className="bg-gray-100 text-gray-600">Tutup</Badge>
+            <Badge className="bg-slate-100 text-slate-600">Tutup</Badge>
           )}
         </div>
         <p className="text-muted-foreground mt-1">

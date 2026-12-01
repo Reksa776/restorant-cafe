@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/saas-surface";
 import {
   Loader2,
   RefreshCw,
@@ -113,36 +114,35 @@ export default function MultiOutletReportPage() {
   if (role !== "ADMIN") {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-center">
-        <AlertCircle className="h-10 w-10 text-gray-400 mb-3" />
-        <p className="text-gray-500 text-lg font-medium">Hanya admin yang dapat mengakses halaman ini</p>
+        <AlertCircle className="h-10 w-10 text-slate-400 mb-3" />
+        <p className="text-slate-500 text-lg font-medium">Hanya admin yang dapat mengakses halaman ini</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan Antar Cabang</h1>
-          <p className="text-gray-500">
-            Bandingkan performa setiap cabang dalam satu halaman
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Muat Ulang
-          </Button>
-          <Button size="sm" onClick={handleExport} disabled={isExporting}>
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4 mr-2" />
-            )}
-            Unduh Laporan
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Laporan"
+        title="Laporan Antar Cabang"
+        description="Bandingkan performa setiap cabang dalam satu halaman"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          Muat Ulang
+        </Button>
+        <Button size="sm" onClick={handleExport} disabled={isExporting}>
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
+          Unduh Laporan
+        </Button>
+          </div>
+        }
+      />
 
       <ReportSubNav />
 
@@ -156,8 +156,8 @@ export default function MultiOutletReportPage() {
                 onClick={() => setPeriod(p.value)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -167,19 +167,19 @@ export default function MultiOutletReportPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <Button variant="secondary" size="sm" onClick={() => loadReport()}>
                 Terapkan
@@ -188,7 +188,7 @@ export default function MultiOutletReportPage() {
           )}
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
@@ -199,12 +199,12 @@ export default function MultiOutletReportPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
@@ -234,7 +234,7 @@ export default function MultiOutletReportPage() {
           {/* Outlet ranking cards */}
           {report.outlets.length === 0 ? (
             <Card>
-              <CardContent className="py-12 text-center text-gray-500">
+              <CardContent className="py-12 text-center text-slate-500">
                 Tidak ada data outlet pada periode ini
               </CardContent>
             </Card>
@@ -253,13 +253,13 @@ export default function MultiOutletReportPage() {
                           <span className="inline-flex items-center gap-2">
                             {idx === 0 && <Award className="h-5 w-5 text-yellow-500" />}
                             #{o.rank} — {o.branchName}
-                            <span className="text-xs text-gray-400 font-normal ml-1">
+                            <span className="text-xs text-slate-400 font-normal ml-1">
                               ({o.branchCode})
                             </span>
                           </span>
                         </CardTitle>
                         {!o.isActive && (
-                          <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+                          <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">
                             Nonaktif
                           </span>
                         )}
@@ -268,29 +268,29 @@ export default function MultiOutletReportPage() {
                     <CardContent className="space-y-3">
                       <div className="grid grid-cols-3 gap-3 text-center">
                         <div>
-                          <p className="text-xs text-gray-500">Penjualan Bersih</p>
+                          <p className="text-xs text-slate-500">Penjualan Bersih</p>
                           <p className="text-sm font-bold tabular-nums">{rupiah(o.netSales)}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">Pesanan</p>
+                          <p className="text-xs text-slate-500">Pesanan</p>
                           <p className="text-sm font-bold tabular-nums">{o.orders}</p>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-500">AOV</p>
+                          <p className="text-xs text-slate-500">AOV</p>
                           <p className="text-sm font-bold tabular-nums">{rupiah(o.aov)}</p>
                         </div>
                       </div>
 
                       <div className="border-t pt-3 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs text-gray-500">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
                           <span>Cash</span>
-                          <span className="tabular-nums font-medium text-gray-700">{rupiah(o.cash)}</span>
+                          <span className="tabular-nums font-medium text-slate-700">{rupiah(o.cash)}</span>
                         </div>
-                        <div className="flex items-center justify-between text-xs text-gray-500">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
                           <span>QRIS</span>
-                          <span className="tabular-nums font-medium text-gray-700">{rupiah(o.qris)}</span>
+                          <span className="tabular-nums font-medium text-slate-700">{rupiah(o.qris)}</span>
                         </div>
-                        <div className="flex items-center justify-between text-xs text-gray-500">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
                           <span>Uang Dikembalikan</span>
                           <span className="tabular-nums font-medium text-red-600">
                             {o.refund > 0 ? `−${rupiah(o.refund)}` : "—"}
@@ -300,10 +300,10 @@ export default function MultiOutletReportPage() {
 
                       {o.bestSellingProduct && (
                         <div className="border-t pt-3">
-                          <p className="text-xs text-gray-400 mb-1">Produk Terlaris</p>
+                          <p className="text-xs text-slate-400 mb-1">Produk Terlaris</p>
                           <p className="text-sm font-medium">
                             {o.bestSellingProduct.name ?? "(produk dihapus)"}
-                            <span className="text-gray-400 font-normal ml-2">
+                            <span className="text-slate-400 font-normal ml-2">
                               {o.bestSellingProduct.qtySold} terjual
                             </span>
                           </p>
@@ -311,7 +311,7 @@ export default function MultiOutletReportPage() {
                       )}
 
                       <div className="flex items-center justify-between text-xs pt-2 border-t">
-                        <span className="text-gray-400">
+                        <span className="text-slate-400">
                           Makan di tempat: {o.orderType.DINE_IN?.count ?? 0} ·
                           Bawa pulang: {o.orderType.TAKEAWAY?.count ?? 0} ·
                           Diantar: {o.orderType.DELIVERY?.count ?? 0}

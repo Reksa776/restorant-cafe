@@ -185,7 +185,7 @@ export function ProductImageField({
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">Gambar Produk</span>
         {value.kind === "file" && (
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-slate-500">
             {value.file.name} · {formatFileSize(value.file.size)}
           </span>
         )}
@@ -194,7 +194,7 @@ export function ProductImageField({
       {/* Preview */}
       <div
         className={cn(
-          "relative mx-auto h-36 w-full max-w-xs overflow-hidden rounded-lg border bg-gray-50 flex items-center justify-center sm:h-40",
+          "relative mx-auto h-36 w-full max-w-xs overflow-hidden rounded-lg border bg-slate-50 flex items-center justify-center sm:h-40",
           dragging && "border-blue-400 bg-blue-50"
         )}
         onDragOver={(e) => {
@@ -215,7 +215,7 @@ export function ProductImageField({
             onError={() => setBroken(true)}
           />
         ) : (
-          <div className="flex flex-col items-center gap-1.5 text-gray-400 select-none">
+          <div className="flex flex-col items-center gap-1.5 text-slate-400 select-none">
             <ImageIcon className="h-8 w-8" strokeWidth={1.5} />
             <span className="text-xs">
               {previewUrl && broken
@@ -287,14 +287,14 @@ export function ProductImageField({
               type="button"
               disabled={disabled}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full rounded-lg border-2 border-dashed border-gray-200 hover:border-gray-300 px-3 py-5 text-sm text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="w-full rounded-lg border-2 border-dashed border-slate-200 hover:border-gray-300 px-3 py-5 text-sm text-slate-500 hover:text-slate-700 transition-colors disabled:opacity-50"
             >
               {dragging
                 ? "Lepaskan file di sini…"
                 : "Klik atau seret gambar ke sini untuk mengupload"}
             </button>
           ) : (
-            <div className="flex items-center justify-between rounded-lg border bg-gray-50 px-3 py-2 text-xs text-gray-600">
+            <div className="flex items-center justify-between rounded-lg border bg-slate-50 px-3 py-2 text-xs text-slate-600">
               <span className="truncate mr-2">File siap diupload</span>
               <div className="flex shrink-0 gap-1.5">
                 <Button
@@ -343,14 +343,14 @@ export function ProductImageField({
             </p>
           )}
           {!error && !urlLooksInvalid && urlIsVisible && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-slate-400">
               URL disimpan langsung sebagai sumber gambar produk.
             </p>
           )}
         </div>
       )}
 
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-slate-400">
         JPG, PNG, WEBP, atau GIF — maksimal {PRODUCT_IMAGE_MAX_MB} MB.
       </p>
     </div>

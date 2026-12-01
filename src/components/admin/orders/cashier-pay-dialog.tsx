@@ -293,7 +293,7 @@ export function CashierPayDialog({
                 </div>
               </div>
 
-              <div className="rounded-xl bg-gray-100 p-3 flex items-center justify-between">
+              <div className="rounded-xl bg-slate-100 p-3 flex items-center justify-between">
                 <span className="text-sm text-muted-foreground flex items-center gap-1.5">
                   <Banknote className="h-4 w-4" />
                   Kembalian

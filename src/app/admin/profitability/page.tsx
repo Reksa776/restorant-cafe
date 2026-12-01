@@ -52,12 +52,12 @@ const COGS_STATE_BADGE: Record<string, { label: string; className: string }> = {
   PARTIAL: { label: "Sebagian Lengkap", className: "bg-amber-100 text-amber-800" },
   PENDING_COGS: { label: "Belum Dihitung", className: "bg-blue-100 text-blue-800" },
   UNCOVERED: { label: "Belum Lengkap", className: "bg-amber-100 text-amber-800" },
-  LEGACY: { label: "Data Lama", className: "bg-gray-100 text-gray-700" },
+  LEGACY: { label: "Data Lama", className: "bg-slate-100 text-slate-700" },
 };
 const cogsBadge = (state: string) =>
   COGS_STATE_BADGE[state] ?? {
     label: "Perlu Dicek",
-    className: "bg-gray-100 text-gray-700",
+    className: "bg-slate-100 text-slate-700",
   };
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
@@ -157,8 +157,8 @@ export default function ProfitabilityPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Untung dari Penjualan</h1>
-          <p className="text-gray-500">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Untung dari Penjualan</h1>
+          <p className="text-slate-500">
             Perkiraan untung setelah biaya bahan produk yang terjual dikurangi.
           </p>
         </div>
@@ -196,7 +196,7 @@ export default function ProfitabilityPage() {
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
                     ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    : "border-gray-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -206,14 +206,14 @@ export default function ProfitabilityPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
@@ -226,11 +226,11 @@ export default function ProfitabilityPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Produk</span>
+              <span className="text-xs text-slate-500">Produk</span>
               <Select
                 value={productId}
                 onValueChange={(v) => v !== null && setProductId(v)}
@@ -256,7 +256,7 @@ export default function ProfitabilityPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Kategori</span>
+              <span className="text-xs text-slate-500">Kategori</span>
               <Select
                 value={categoryId}
                 onValueChange={(v) => v !== null && setCategoryId(v)}
@@ -283,7 +283,7 @@ export default function ProfitabilityPage() {
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
@@ -294,12 +294,12 @@ export default function ProfitabilityPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
@@ -433,7 +433,7 @@ export default function ProfitabilityPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Cabang</th>
                         <th className="pb-2 font-medium text-right">Pesanan</th>
                         <th className="pb-2 font-medium text-right">Penjualan Bersih</th>
@@ -481,14 +481,14 @@ export default function ProfitabilityPage() {
             </CardHeader>
             <CardContent>
               {report.products.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Belum ada penjualan pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">#</th>
                         <th className="pb-2 font-medium">Produk</th>
                         <th className="pb-2 font-medium">Kategori</th>
@@ -504,9 +504,9 @@ export default function ProfitabilityPage() {
                     <tbody>
                       {report.products.map((p) => (
                         <tr key={p.productId} className="border-b last:border-0">
-                          <td className="py-2 text-gray-400">{p.rank}</td>
+                          <td className="py-2 text-slate-400">{p.rank}</td>
                           <td className="py-2 font-medium">{p.name}</td>
-                          <td className="py-2 text-gray-500">
+                          <td className="py-2 text-slate-500">
                             {p.categoryName ?? "—"}
                           </td>
                           <td className="py-2 text-right tabular-nums">{p.qtySold}</td>

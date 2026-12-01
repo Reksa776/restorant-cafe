@@ -175,7 +175,7 @@ export function FloorLayoutCanvas({
   return (
     <div ref={viewportRef} className="w-full overflow-auto">
       <div
-        className="relative mx-auto overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
+        className="relative mx-auto overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
         style={{ width: EDITOR_CANVAS_WIDTH * scale, height: EDITOR_CANVAS_HEIGHT * scale }}
         aria-label="Canvas layout café"
       >

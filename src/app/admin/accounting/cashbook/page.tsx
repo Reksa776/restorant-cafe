@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/saas-surface";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   cashbookService,
@@ -267,30 +269,28 @@ export default function CashbookPage() {
     return (
       <div className="flex flex-col items-center justify-center space-y-3 py-20">
         <AlertCircle className="h-10 w-10 text-red-500" />
-        <p className="text-gray-600">Halaman ini hanya untuk pemilik usaha.</p>
+        <p className="text-slate-600">Halaman ini hanya untuk pemilik usaha.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Buku Kas</h1>
-          <p className="text-gray-500">
-            Semua uang yang masuk dan keluar dari toko Anda, dalam bahasa yang
-            mudah dibaca.
-          </p>
-        </div>
-        <Button size="sm" onClick={handleExport} disabled={isExporting}>
-          {isExporting ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Download className="mr-2 h-4 w-4" />
-          )}
-          Unduh Laporan
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Keuangan & Laporan"
+        title="Buku Kas"
+        description="Semua uang yang masuk dan keluar dari toko Anda, dalam bahasa yang mudah dibaca."
+        actions={
+          <Button onClick={handleExport} disabled={isExporting}>
+            {isExporting ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-1.5 h-4 w-4" />
+            )}
+            Unduh Laporan
+          </Button>
+        }
+      />
 
       {/* ===== Filter periode 1 klik + cabang ===== */}
       <Card>
@@ -304,7 +304,7 @@ export default function CashbookPage() {
                 className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
                   period === p.key
                     ? "border-gray-900 bg-gray-900 text-white"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    : "border-gray-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -318,7 +318,7 @@ export default function CashbookPage() {
           {(period === "custom" || period === "month" || period === "7d") && (
             <div className="flex flex-wrap items-end gap-3">
               <div className="space-y-1">
-                <span className="text-xs text-gray-500">Dari tanggal</span>
+                <span className="text-xs text-slate-500">Dari tanggal</span>
                 <input
                   type="date"
                   value={dateFrom}
@@ -331,7 +331,7 @@ export default function CashbookPage() {
                 />
               </div>
               <div className="space-y-1">
-                <span className="text-xs text-gray-500">Sampai tanggal</span>
+                <span className="text-xs text-slate-500">Sampai tanggal</span>
                 <input
                   type="date"
                   value={dateTo}
@@ -346,9 +346,9 @@ export default function CashbookPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-end gap-3 border-t border-gray-100 pt-3">
+          <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3">
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Jenis</span>
+              <span className="text-xs text-slate-500">Jenis</span>
               <Select
                 value={typeFilter}
                 onValueChange={(v) => {
@@ -375,7 +375,7 @@ export default function CashbookPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Cara Bayar</span>
+              <span className="text-xs text-slate-500">Cara Bayar</span>
               <Select
                 value={methodFilter}
                 onValueChange={(v) => {
@@ -404,7 +404,7 @@ export default function CashbookPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Cari</span>
+              <span className="text-xs text-slate-500">Cari</span>
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
@@ -437,15 +437,15 @@ export default function CashbookPage() {
               className={`rounded-2xl border p-5 ${c.card}`}
             >
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-gray-700">{c.label}</p>
+                <p className="text-sm font-semibold text-slate-700">{c.label}</p>
                 <span className={`flex h-9 w-9 items-center justify-center rounded-full ${c.iconBox}`}>
                   <c.icon className="h-4.5 w-4.5" />
                 </span>
               </div>
-              <p className={`mt-3 text-3xl font-bold tabular-nums ${c.valueClass}`}>
+              <p className={`mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px] tabular-nums ${c.valueClass}`}>
                 {c.value}
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-gray-600">{c.hint}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">{c.hint}</p>
             </div>
           ))}
         </div>
@@ -467,16 +467,16 @@ export default function CashbookPage() {
                 Uang Masuk dari Mana Saja
               </p>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Tunai dari kasir</span>
+                <span className="text-slate-600">Tunai dari kasir</span>
                 <span className="font-medium tabular-nums">{rupiah(summary.inflow.kasir)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">QRIS (belum masuk rekening)</span>
+                <span className="text-slate-600">QRIS (belum masuk rekening)</span>
                 <span className="font-medium tabular-nums">{rupiah(summary.inflow.qris)}</span>
               </div>
               {summary.inflow.other > 0 && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Cara bayar lain</span>
+                  <span className="text-slate-600">Cara bayar lain</span>
                   <span className="font-medium tabular-nums">{rupiah(summary.inflow.other)}</span>
                 </div>
               )}
@@ -493,25 +493,25 @@ export default function CashbookPage() {
                 Uang Keluar untuk Apa Saja
               </p>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Dikembalikan ke pelanggan (tunai)</span>
+                <span className="text-slate-600">Dikembalikan ke pelanggan (tunai)</span>
                 <span className="font-medium tabular-nums">{rupiah(summary.outflow.refundKasir)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Dikembalikan ke pelanggan (QRIS/transfer)</span>
+                <span className="text-slate-600">Dikembalikan ke pelanggan (QRIS/transfer)</span>
                 <span className="font-medium tabular-nums">{rupiah(summary.outflow.refundQris)}</span>
               </div>
               {summary.outflow.refundUnknown > 0 && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Pengembalian (cara bayar tidak tercatat)</span>
+                  <span className="text-slate-600">Pengembalian (cara bayar tidak tercatat)</span>
                   <span className="font-medium tabular-nums">{rupiah(summary.outflow.refundUnknown)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Belanja &amp; biaya operasional (tunai)</span>
+                <span className="text-slate-600">Belanja &amp; biaya operasional (tunai)</span>
                 <span className="font-medium tabular-nums">{rupiah(summary.outflow.expenseCash)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Belanja &amp; biaya operasional (non-tunai)</span>
+                <span className="text-slate-600">Belanja &amp; biaya operasional (non-tunai)</span>
                 <span className="font-medium tabular-nums">
                   {rupiah(
                     summary.outflow.expenseTransfer +
@@ -550,18 +550,18 @@ export default function CashbookPage() {
 
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center space-y-3 py-12">
               <AlertCircle className="h-9 w-9 text-red-500" />
-              <p className="text-gray-600">{error}</p>
+              <p className="text-slate-600">{error}</p>
               <Button variant="outline" onClick={() => load()}>
                 Coba Lagi
               </Button>
             </div>
           ) : entries.length === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-400">
+            <p className="py-10 text-center text-sm text-slate-400">
               Belum ada uang masuk atau keluar pada periode ini.
             </p>
           ) : (
@@ -581,7 +581,7 @@ export default function CashbookPage() {
                   <TableBody>
                     {entries.map((e) => (
                       <TableRow key={e.id}>
-                        <TableCell className="whitespace-nowrap text-xs text-gray-500">
+                        <TableCell className="whitespace-nowrap text-xs text-slate-500">
                           {fmtDate(e.date)}
                           {e.dateFallback && (
                             <span className="ml-1 text-amber-600">(perkiraan)</span>
@@ -591,7 +591,7 @@ export default function CashbookPage() {
                           <p className="font-medium text-gray-800">
                             {SOURCE_LABEL[e.source] ?? e.source}
                           </p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-slate-500">
                             {e.orderNumber ? `Pesanan ${e.orderNumber}` : null}
                             {e.categoryName ? ` · ${e.categoryName}` : null}
                             {e.note ? ` · ${e.note}` : null}
@@ -609,7 +609,7 @@ export default function CashbookPage() {
                           {e.type === "OUT" ? rupiah(e.amount) : "—"}
                         </TableCell>
                         <TableCell className="text-sm">{e.methodLabel}</TableCell>
-                        <TableCell className="text-sm text-gray-500">
+                        <TableCell className="text-sm text-slate-500">
                           {e.branchCode ?? "—"}
                         </TableCell>
                       </TableRow>
@@ -620,7 +620,7 @@ export default function CashbookPage() {
 
               {totalPages > 1 && (
                 <div className="mt-4 flex items-center justify-between border-t pt-4">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     Halaman {page} dari {totalPages}
                   </p>
                   <div className="flex gap-2">

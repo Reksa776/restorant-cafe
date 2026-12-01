@@ -89,7 +89,7 @@ const PAYMENT_STATUS_CONFIG: Record<
 > = {
   UNPAID: {
     label: "Belum Bayar",
-    color: "bg-gray-100 text-gray-600 border-gray-200",
+    color: "bg-slate-100 text-slate-600 border-slate-200",
     icon: CreditCard,
   },
   PENDING: {
@@ -262,7 +262,7 @@ export function OrderCard({
               </>
             ) : (
               <>
-                <MessageSquareOff className="h-3 w-3 text-gray-400" />
+                <MessageSquareOff className="h-3 w-3 text-slate-400" />
                 <span>WhatsApp tidak tersedia</span>
               </>
             )}

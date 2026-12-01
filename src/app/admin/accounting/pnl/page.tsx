@@ -12,6 +12,12 @@ import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  HeroMetricCard,
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -55,7 +61,7 @@ const COGS_BADGE: Record<string, { label: string; className: string }> = {
   PARTIAL: { label: "Sebagian Lengkap", className: "bg-amber-100 text-amber-800" },
   PENDING_COGS: { label: "Belum Dihitung", className: "bg-blue-100 text-blue-800" },
   UNCOVERED: { label: "Belum Lengkap", className: "bg-amber-100 text-amber-800" },
-  LEGACY: { label: "Data Lama", className: "bg-gray-100 text-gray-700" },
+  LEGACY: { label: "Data Lama", className: "bg-slate-100 text-slate-700" },
 };
 
 const rupiah = (v: number) => `Rp${Math.round(v).toLocaleString("id-ID")}`;
@@ -149,7 +155,7 @@ export default function PnlPage() {
     return (
       <div className="flex flex-col items-center justify-center py-20 space-y-3">
         <AlertCircle className="h-10 w-10 text-red-500" />
-        <p className="text-gray-600">Halaman ini hanya untuk admin.</p>
+        <p className="text-slate-600">Halaman ini hanya untuk admin.</p>
       </div>
     );
   }
@@ -158,28 +164,27 @@ export default function PnlPage() {
   const cogsBadge = report
     ? (COGS_BADGE[report.cogsState] ?? {
         label: "Perlu Dicek",
-        className: "bg-gray-100 text-gray-700",
+        className: "bg-slate-100 text-slate-700",
       })
     : null;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan Laba Rugi</h1>
-          <p className="text-gray-500">
-            Ringkasan uang hasil penjualan setelah dikurangi biaya bahan dan biaya operasional.
-          </p>
-        </div>
-        <Button size="sm" onClick={handleExport} disabled={isExporting}>
-          {isExporting ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Download className="h-4 w-4 mr-2" />
-          )}
-          Unduh Laporan
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Laporan Keuangan"
+        title="Laporan Laba Rugi"
+        description="Ringkasan uang hasil penjualan setelah dikurangi biaya bahan dan biaya operasional."
+        actions={
+          <Button onClick={handleExport} disabled={isExporting}>
+            {isExporting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4 mr-2" />
+            )}
+            Unduh Laporan
+          </Button>
+        }
+      />
 
       {/* Explicit, non-negotiable warnings */}
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 space-y-1">
@@ -200,7 +205,7 @@ export default function PnlPage() {
         <CardContent className="pt-6 space-y-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <span className="text-xs text-gray-500">Periode</span>
+              <span className="text-xs text-slate-500">Periode</span>
               <Select value={period} onValueChange={(v) => v && setPeriod(v as PnlPeriod)}>
                 <SelectTrigger className="w-[160px] h-9 text-sm">
                   <SelectValue>
@@ -219,7 +224,7 @@ export default function PnlPage() {
             {period === "custom" && (
               <>
                 <div className="space-y-1">
-                  <span className="text-xs text-gray-500">Dari</span>
+                  <span className="text-xs text-slate-500">Dari</span>
                   <input
                     type="date"
                     value={startDate}
@@ -228,7 +233,7 @@ export default function PnlPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <span className="text-xs text-gray-500">Sampai</span>
+                  <span className="text-xs text-slate-500">Sampai</span>
                   <input
                     type="date"
                     value={endDate}
@@ -253,10 +258,10 @@ export default function PnlPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
             {report && cogsBadge && (
-              <span className="flex items-center gap-2 text-xs text-gray-500">
+              <span className="flex items-center gap-2 text-xs text-slate-500">
                 Kelengkapan data HPP:
                 <Badge className={cogsBadge.className}>{cogsBadge.label}</Badge>
                 {report.refundState !== "NONE" && (
@@ -270,70 +275,50 @@ export default function PnlPage() {
 
       {isLoading && !report ? (
         <div className="flex items-center justify-center py-10">
-          <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-12 space-y-3">
           <AlertCircle className="h-9 w-9 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => load()}>
             Coba Lagi
           </Button>
         </div>
       ) : report && s ? (
         <>
-          {/* Summary cards */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              {
-                label: "Total Penjualan Sebelum Pengembalian",
-                value: rupiah(s.grossSales),
-                hint: "Termasuk pajak dan biaya layanan",
-                icon: TrendingUp,
-              },
-              {
-                label: "Penjualan Setelah Pengembalian",
-                value: rupiah(s.netSales),
-                hint: "Setelah uang yang dikembalikan dikurangi",
-                icon: TrendingUp,
-              },
-              {
-                label: "Biaya Bahan yang Terpakai",
-                value: rupiah(s.cogs),
-                hint: "Biaya bahan setelah penyesuaian pengembalian uang",
-                icon: Wallet,
-              },
-              {
-                label: "Laba Kotor",
-                value: rupiahOrUnknown(s.grossProfit),
-                hint: s.grossProfit === null ? "Data biaya bahan belum lengkap" : "Penjualan setelah pengembalian dikurangi biaya bahan",
-                icon: TrendingUp,
-              },
-              {
-                label: "Biaya Operasional",
-                value: rupiah(s.operatingExpenses),
-                hint: `${report.opex.count} pengeluaran tercatat`,
-                icon: Wallet,
-              },
-              {
-                label: "Laba Bersih",
-                value: rupiahOrUnknown(s.netProfit),
-                hint: "Belum final karena sebagian biaya mungkin belum dicatat",
-                icon: Scale,
-              },
-            ].map((c) => (
-              <Card key={c.label}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">{c.label}</CardTitle>
-                  <c.icon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-xl font-bold">{c.value}</div>
-                  <p className="text-xs text-gray-400">{c.hint}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+          <HeroMetricCard
+            label="Laba Bersih"
+            value={rupiahOrUnknown(s.netProfit)}
+            hint="Uang yang tersisa setelah biaya bahan dan biaya operasional dikurangi. Angka ini belum final bila masih ada biaya yang belum dicatat."
+            icon={Scale}
+            tone={s.netProfit !== null && s.netProfit < 0 ? "rose" : "emerald"}
+            stats={[
+              { label: "Penjualan bersih", value: rupiah(s.netSales) },
+              { label: "Laba kotor", value: rupiahOrUnknown(s.grossProfit) },
+            ]}
+          />
+
+          <SummaryStatGrid columns={3}>
+            <StatCard
+              label="Pemasukan"
+              value={rupiah(s.netSales)}
+              hint="Penjualan bersih setelah uang yang dikembalikan"
+              tone="emerald"
+            />
+            <StatCard
+              label="Modal Bahan (HPP)"
+              value={rupiah(s.cogs)}
+              hint="Biaya bahan yang terpakai untuk produk terjual"
+              tone="amber"
+            />
+            <StatCard
+              label="Biaya Operasional"
+              value={rupiah(s.operatingExpenses)}
+              hint={`${report.opex.count} pengeluaran tercatat`}
+              tone="rose"
+            />
+          </SummaryStatGrid>
 
           {/* Disclosures */}
           {(report.disclosure.expenseDataEmpty ||
@@ -425,7 +410,7 @@ export default function PnlPage() {
               </CardHeader>
               <CardContent className="space-y-1 text-sm">
                 {report.opex.byCategory.length === 0 ? (
-                  <p className="py-4 text-center text-sm text-gray-400">
+                  <p className="py-4 text-center text-sm text-slate-400">
                     Belum ada pengeluaran pada periode ini.
                   </p>
                 ) : (
@@ -436,7 +421,7 @@ export default function PnlPage() {
                     >
                       <span>
                         {c.categoryName}{" "}
-                        <span className="text-gray-400">({c.count})</span>
+                        <span className="text-slate-400">({c.count})</span>
                       </span>
                       <span>{rupiah(c.total)}</span>
                     </div>
@@ -450,7 +435,7 @@ export default function PnlPage() {
             </Card>
           </div>
 
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-slate-400">
             Tanggal yang dipakai — penjualan: {report.disclosure.dateBasis.revenue} ·
             pengembalian uang: {report.disclosure.dateBasis.refund} · biaya bahan:{" "}
             {report.disclosure.dateBasis.cogs} · pengeluaran:{" "}

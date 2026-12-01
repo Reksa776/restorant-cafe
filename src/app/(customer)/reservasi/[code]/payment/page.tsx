@@ -388,13 +388,13 @@ export default function ReservationPaymentPage({
           their WhatsApp phone. A logged-in customer skips this (session). */}
       {needPhone && (
         <div className="max-w-md mx-auto py-8 px-1">
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="w-14 h-14 rounded-full bg-brand-secondary flex items-center justify-center">
               <ShieldCheck className="h-7 w-7 text-brand-primary" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-gray-900">Verifikasi Reservasi</h1>
-              <p className="text-sm text-gray-500 mt-1">
+              <h1 className="text-lg font-bold text-slate-900">Verifikasi Reservasi</h1>
+              <p className="text-sm text-slate-500 mt-1">
                 Masukkan nomor WhatsApp yang Anda gunakan saat membuat reservasi
                 {code ? ` ${code}` : ""}.
               </p>
@@ -408,10 +408,10 @@ export default function ReservationPaymentPage({
                 if (e.key === "Enter") submitPhone();
               }}
               placeholder="08xxxxxxxxxx"
-              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
+              className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40"
             />
             {phoneError && (
-              <p className="text-sm text-red-600">{phoneError}</p>
+              <p className="text-sm text-rose-600">{phoneError}</p>
             )}
             <button
               type="button"
@@ -422,7 +422,7 @@ export default function ReservationPaymentPage({
             </button>
             <Link
               href="/menu"
-              className="block text-center text-sm text-gray-400 hover:text-gray-600 transition-colors"
+              className="block text-center text-sm text-slate-400 hover:text-slate-600 transition-colors"
             >
               Kembali ke Menu
             </Link>
@@ -432,18 +432,18 @@ export default function ReservationPaymentPage({
 
       {!needPhone && loadState === "loading" && (
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-          <p className="text-gray-500 font-medium">Memuat pembayaran…</p>
+          <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          <p className="text-slate-500 font-medium">Memuat pembayaran…</p>
         </div>
       )}
 
       {!needPhone && loadState === "not_found" && (
         <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 space-y-4">
-          <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center">
-            <XCircle className="h-8 w-8 text-red-500" />
+          <div className="w-16 h-16 rounded-full bg-rose-50 flex items-center justify-center">
+            <XCircle className="h-8 w-8 text-rose-500" />
           </div>
           <h1 className="text-xl font-bold">Reservasi Tidak Ditemukan</h1>
-          <p className="text-gray-500 text-sm max-w-sm">
+          <p className="text-slate-500 text-sm max-w-sm">
             Reservasi tidak ditemukan atau Anda tidak memiliki akses.
           </p>
           <Link
@@ -457,7 +457,7 @@ export default function ReservationPaymentPage({
 
       {!needPhone && loadState === "error" && (
         <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 space-y-4">
-          <p className="text-gray-500 text-sm">
+          <p className="text-slate-500 text-sm">
             Tidak dapat memproses pembayaran saat ini.
           </p>
           <button
@@ -473,10 +473,10 @@ export default function ReservationPaymentPage({
       {!needPhone && loadState === "loaded" && (
         <div className="max-w-md mx-auto space-y-4">
           {/* Reservation summary */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
                   Kode Reservasi
                 </p>
                 <p className="text-xl font-bold text-brand-primary tracking-wide break-all">
@@ -489,7 +489,7 @@ export default function ReservationPaymentPage({
                   "—"}
               </span>
             </div>
-            <dl className="mt-4 border-t border-gray-100 pt-2">
+            <dl className="mt-4 border-t border-slate-100 pt-2">
               <DetailRow label="Cabang">
                 {details?.branch ? details.branch.name : "—"}
               </DetailRow>
@@ -519,8 +519,8 @@ export default function ReservationPaymentPage({
 
           {/* Order summary */}
           {order && (
-            <div className="rounded-2xl border border-gray-200 bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-wide text-gray-400 mb-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">
                 Rincian Pesanan
               </p>
               <div className="space-y-2">
@@ -530,20 +530,20 @@ export default function ReservationPaymentPage({
                     className="flex items-start justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-900 break-words">
+                      <p className="text-sm font-medium text-slate-900 break-words">
                         {item.name}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-slate-500">
                         {formatRupiah(item.unitPrice)} × {item.quantity}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm font-semibold text-gray-900">
+                    <span className="shrink-0 text-sm font-semibold text-slate-900">
                       {formatRupiah(item.totalPrice)}
                     </span>
                   </div>
                 ))}
               </div>
-              <dl className="mt-3 border-t border-gray-100 pt-2">
+              <dl className="mt-3 border-t border-slate-100 pt-2">
                 <DetailRow label="Subtotal">
                   {formatRupiah(order.subtotal)}
                 </DetailRow>
@@ -570,20 +570,20 @@ export default function ReservationPaymentPage({
           )}
 
           {/* Payment */}
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 space-y-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-gray-400">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
               Pembayaran
             </p>
 
             {(reservationCancelled || status === "CANCELLED") && (
               <div className="text-center space-y-2 py-2">
-                <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-red-50">
-                  <XCircle className="h-8 w-8 text-red-500" />
+                <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-rose-50">
+                  <XCircle className="h-8 w-8 text-rose-500" />
                 </div>
-                <h2 className="text-lg font-bold text-gray-900">
+                <h2 className="text-lg font-bold text-slate-900">
                   Reservasi Dibatalkan
                 </h2>
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-slate-500">
                   Reservasi ini telah dibatalkan. Pembayaran tidak diperlukan.
                 </p>
               </div>
@@ -591,44 +591,44 @@ export default function ReservationPaymentPage({
 
             {!reservationCancelled && status === "PAID" && (
               <div className="text-center space-y-3">
-                <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-green-50">
-                  <CheckCircle2 className="h-8 w-8 text-green-500" />
+                <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-emerald-50">
+                  <CheckCircle2 className="h-8 w-8 text-emerald-500" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-green-700">
+                  <h2 className="text-xl font-bold text-emerald-700">
                     Pembayaran Berhasil
                   </h2>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-slate-500 mt-1">
                     {data?.reservationStatus === "CONFIRMED"
                       ? "Reservasi Dikonfirmasi"
                       : "Pembayaran diterima"}
                   </p>
                 </div>
-                <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-left space-y-0.5">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-left space-y-0.5">
                   {amount != null && (
-                    <p className="text-sm font-semibold text-green-800">
+                    <p className="text-sm font-semibold text-emerald-800">
                       {formatRupiah(amount)} dibayar
                       {data?.payment?.method ? ` via ${data.payment.method}` : ""}
                     </p>
                   )}
                   {data?.payment?.paidAt && (
-                    <p className="text-xs text-green-700">
+                    <p className="text-xs text-emerald-700">
                       {new Date(data.payment.paidAt).toLocaleString("id-ID")}
                     </p>
                   )}
                 </div>
-                <div className="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 text-left space-y-1.5">
-                  <p className="text-xs text-gray-500">Kode reservasi</p>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-left space-y-1.5">
+                  <p className="text-xs text-slate-500">Kode reservasi</p>
                   <p className="text-base font-bold text-brand-primary break-all">
                     {details?.code ?? code}
                   </p>
                   {details && (
                     <>
-                      <p className="text-xs text-gray-500 pt-1">
+                      <p className="text-xs text-slate-500 pt-1">
                         {formatReservationDate(details.reservationDate)} ·{" "}
                         {formatTimeSlot(details.startMinutes, details.durationMinutes)}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-slate-500">
                         {details.table
                           ? details.table.name
                             ? `Meja ${details.table.number} · ${details.table.name}`
@@ -654,17 +654,17 @@ export default function ReservationPaymentPage({
                         <CreditCard className="h-7 w-7 text-amber-500" />
                       </div>
                       <div>
-                        <h2 className="text-lg font-bold text-gray-900">
+                        <h2 className="text-lg font-bold text-slate-900">
                           {cashierIntent ? "Pembayaran di Kasir" : "Pembayaran Belum Dibuat"}
                         </h2>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="text-sm text-slate-500 mt-1">
                           {cashierIntent
                             ? "Tunjukkan QR reservasi dan nomor pesanan kepada kasir. Kasir dapat memproses tunai atau membuat QRIS kasir. Reservasi terkonfirmasi setelah pembayaran berhasil."
                             : "Tuntaskan pembayaran reservasi Anda dengan QRIS."}
                         </p>
                       </div>
                       {amount != null && (
-                        <p className="text-sm text-gray-700">
+                        <p className="text-sm text-slate-700">
                           Total:{" "}
                           <span className="font-bold text-brand-primary">
                             {formatRupiah(amount)}
@@ -693,10 +693,10 @@ export default function ReservationPaymentPage({
                   {status === "PENDING" && (
                     <div className="text-center space-y-3">
                       <div>
-                        <h2 className="text-lg font-bold text-gray-900">
+                        <h2 className="text-lg font-bold text-slate-900">
                           Menunggu Pembayaran
                         </h2>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="text-sm text-slate-500 mt-1">
                           Pindai QRIS di bawah untuk menyelesaikan pembayaran.
                         </p>
                       </div>
@@ -723,14 +723,14 @@ export default function ReservationPaymentPage({
                             ariaLabel="QRIS"
                           />
                         ) : (
-                          <div className="flex items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-300" style={{ width: 220, height: 220 }}>
+                          <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-300" style={{ width: 220, height: 220 }}>
                             <QrCode className="h-8 w-8" />
                           </div>
                         )}
                       </div>
 
                       {amount != null && (
-                        <p className="text-sm text-gray-700">
+                        <p className="text-sm text-slate-700">
                           Total:{" "}
                           <span className="font-bold text-brand-primary">
                             {formatRupiah(amount)}
@@ -746,12 +746,12 @@ export default function ReservationPaymentPage({
                       )}
 
                       {data?.payment?.transactionId && (
-                          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border bg-gray-50 px-3 py-2 text-left">
+                          <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2 text-left">
                             <div className="min-w-0">
-                              <p className="text-xs text-gray-500">Transaction ID iPaymu</p>
-                              <p className="truncate font-mono text-sm text-gray-800">{data.payment.transactionId}</p>
+                              <p className="text-xs text-slate-500">Transaction ID iPaymu</p>
+                              <p className="truncate font-mono text-sm text-slate-800">{data.payment.transactionId}</p>
                             </div>
-                            <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-gray-100" onClick={async () => {
+                            <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100" onClick={async () => {
                               try { await navigator.clipboard.writeText(data.payment!.transactionId!); toast.success("Transaction ID berhasil disalin."); }
                               catch { toast.error("Tidak bisa menyalin Transaction ID."); }
                             }}>
@@ -759,13 +759,13 @@ export default function ReservationPaymentPage({
                             </button>
                           </div>
                       )}
-                      {data?.payment && !data.payment.transactionId && <p className="text-center text-xs text-gray-500">Transaction ID iPaymu belum tersedia.</p>}
+                      {data?.payment && !data.payment.transactionId && <p className="text-center text-xs text-slate-500">Transaction ID iPaymu belum tersedia.</p>}
 
                       <button
                         type="button"
                         onClick={refreshStatus}
                         disabled={busy !== "idle"}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white text-gray-700 py-3 px-4 font-medium hover:bg-gray-50 transition-colors disabled:opacity-50"
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white text-slate-700 py-3 px-4 font-medium hover:bg-slate-50 transition-colors disabled:opacity-50"
                       >
                         {busy === "refreshing" ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -784,10 +784,10 @@ export default function ReservationPaymentPage({
                         <Clock className="h-8 w-8 text-orange-500" />
                       </div>
                       <div>
-                        <h2 className="text-lg font-bold text-gray-900">
+                        <h2 className="text-lg font-bold text-slate-900">
                           QRIS Kedaluwarsa
                         </h2>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="text-sm text-slate-500 mt-1">
                           Waktu pembayaran telah habis. Buat QRIS baru untuk
                           melanjutkan.
                         </p>
@@ -811,14 +811,14 @@ export default function ReservationPaymentPage({
                   {/* FAILED */}
                   {status === "FAILED" && (
                     <div className="text-center space-y-3">
-                      <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-red-50">
-                        <XCircle className="h-8 w-8 text-red-500" />
+                      <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-rose-50">
+                        <XCircle className="h-8 w-8 text-rose-500" />
                       </div>
                       <div>
-                        <h2 className="text-lg font-bold text-gray-900">
+                        <h2 className="text-lg font-bold text-slate-900">
                           Pembayaran Gagal
                         </h2>
-                        <p className="text-sm text-gray-500 mt-1">
+                        <p className="text-sm text-slate-500 mt-1">
                           Pembayaran tidak berhasil diproses. Silakan coba lagi.
                         </p>
                       </div>
@@ -841,13 +841,13 @@ export default function ReservationPaymentPage({
                   {/* REFUNDED */}
                   {status === "REFUNDED" && (
                     <div className="text-center space-y-2 py-2">
-                      <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-gray-100">
-                        <CheckCircle2 className="h-8 w-8 text-gray-400" />
+                      <div className="w-16 h-16 rounded-full mx-auto flex items-center justify-center bg-slate-100">
+                        <CheckCircle2 className="h-8 w-8 text-slate-400" />
                       </div>
-                      <h2 className="text-lg font-bold text-gray-900">
+                      <h2 className="text-lg font-bold text-slate-900">
                         Pembayaran Dikembalikan
                       </h2>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-slate-500">
                         Pembayaran untuk reservasi ini telah dikembalikan.
                       </p>
                     </div>
@@ -858,7 +858,7 @@ export default function ReservationPaymentPage({
 
           <Link
             href="/menu"
-            className="block text-center text-sm text-gray-400 hover:text-gray-600 transition-colors py-1"
+            className="block text-center text-sm text-slate-400 hover:text-slate-600 transition-colors py-1"
           >
             Kembali ke Menu
           </Link>
@@ -876,8 +876,8 @@ function DetailRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2 last:border-0">
-      <dt className="shrink-0 text-sm text-gray-500">{label}</dt>
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2 last:border-0">
+      <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
       <dd className="min-w-0 text-right text-sm font-medium break-words">
         {children}
       </dd>

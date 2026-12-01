@@ -67,11 +67,11 @@ export function ChartFrame({
           ) : state === "error" ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
               <AlertCircle className="h-8 w-8 text-red-500" />
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-slate-600">
                 {errorMessage || "Gagal memuat data analitik"}
               </p>
               {!retryable && (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-slate-400">
                   Silakan pilih cabang yang sesuai dengan akun Anda, atau
                   hubungi admin.
                 </p>

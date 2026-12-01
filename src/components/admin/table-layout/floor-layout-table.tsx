@@ -173,17 +173,17 @@ export function FloorLayoutTable({
           {table.number}
         </span>
         {table.name && !compact && (
-          <span className="max-w-full truncate text-[10px] font-medium text-gray-600">
+          <span className="max-w-full truncate text-[10px] font-medium text-slate-600">
             {table.name}
           </span>
         )}
         {areaLabel && !compact && (
-          <span className="max-w-full truncate rounded-full bg-white/90 px-1.5 py-0.5 text-[8px] font-semibold text-gray-700">
+          <span className="max-w-full truncate rounded-full bg-white/90 px-1.5 py-0.5 text-[8px] font-semibold text-slate-700">
             {areaLabel}
           </span>
         )}
         {!compact && (
-          <span className="text-[9px] font-medium text-gray-500">
+          <span className="text-[9px] font-medium text-slate-500">
             {table.capacity} org
           </span>
         )}

@@ -192,7 +192,7 @@ export default function PurchaseDetailPage() {
   if (loading || !purchase) {
     if (loading) {
       return (
-        <div className="flex items-center justify-center py-16 text-gray-400">
+        <div className="flex items-center justify-center py-16 text-slate-400">
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       );
@@ -204,16 +204,16 @@ export default function PurchaseDetailPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="text-gray-500" onClick={() => router.push("/admin/purchasing/purchases")} aria-label="Kembali">
+          <Button variant="ghost" size="icon" className="text-slate-500" onClick={() => router.push("/admin/purchasing/purchases")} aria-label="Kembali">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold">Pembelian</h1>
-              <span className="font-mono text-sm text-gray-400">{purchase.id.slice(-8).toUpperCase()}</span>
+              <span className="font-mono text-sm text-slate-400">{purchase.id.slice(-8).toUpperCase()}</span>
               {statusBadge(purchase.status)}
             </div>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-slate-500">
               {purchase.branchName ?? "—"} · dibuat{" "}
               {new Date(purchase.createdAt).toLocaleString("id-ID", {
                 day: "2-digit",
@@ -253,11 +253,11 @@ export default function PurchaseDetailPage() {
             </div>
           ) : (
             <div className="flex items-center gap-3">
-              <PackageOpen className="h-8 w-8 rounded-lg bg-gray-100 p-1.5 text-gray-500" />
+              <PackageOpen className="h-8 w-8 rounded-lg bg-slate-100 p-1.5 text-slate-500" />
               <div>
                 <p className="font-medium">{purchase.supplierName ?? "—"}</p>
                 {purchase.supplierPhone && (
-                  <p className="text-sm text-gray-500">{purchase.supplierPhone}</p>
+                  <p className="text-sm text-slate-500">{purchase.supplierPhone}</p>
                 )}
               </div>
             </div>
@@ -279,12 +279,12 @@ export default function PurchaseDetailPage() {
         <CardContent className="space-y-2">
           {purchase.items.length > 0 && (
             <div className="overflow-x-auto">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Item Produk (legacy — hanya baca)
               </p>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+                <tr className="border-b text-left text-xs uppercase tracking-wide text-slate-400">
                   <th className="pb-2 pr-2 font-medium">Produk</th>
                   <th className="pb-2 pr-2 text-right font-medium">Jumlah</th>
                   <th className="pb-2 pr-2 text-right font-medium">Harga Satuan</th>
@@ -297,7 +297,7 @@ export default function PurchaseDetailPage() {
                     <td className="py-2 pr-2">
                       <p className="font-medium">{it.productName || it.productId}</p>
                       {it.productPrice != null && (
-                        <p className="text-xs text-gray-400">Harga dasar {rupiah(it.productPrice)}</p>
+                        <p className="text-xs text-slate-400">Harga dasar {rupiah(it.productPrice)}</p>
                       )}
                     </td>
                     <td className="py-2 pr-2 text-right">
@@ -322,7 +322,7 @@ export default function PurchaseDetailPage() {
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-600">Bahan Baku</p>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+                  <tr className="border-b text-left text-xs uppercase tracking-wide text-slate-400">
                     <th className="pb-2 pr-2 font-medium">Bahan Baku</th>
                     <th className="pb-2 pr-2 text-right font-medium">Jumlah</th>
                     <th className="pb-2 pr-2 font-medium">Satuan</th>
@@ -354,7 +354,7 @@ export default function PurchaseDetailPage() {
                         )}
                       </td>
                       <td className="py-2 pr-2">
-                        <span className="text-gray-600">{pi.unit}</span>
+                        <span className="text-slate-600">{pi.unit}</span>
                       </td>
                       <td className="py-2 pr-2 text-right">
                         {editing ? (
@@ -384,17 +384,17 @@ export default function PurchaseDetailPage() {
           )}
 
           <div className="space-y-1 pt-2">
-            <p className="text-xs uppercase tracking-wide text-gray-400">Catatan</p>
+            <p className="text-xs uppercase tracking-wide text-slate-400">Catatan</p>
             {editing ? (
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Catatan" />
             ) : (
-              <p className="text-sm text-gray-600">{purchase.notes || "—"}</p>
+              <p className="text-sm text-slate-600">{purchase.notes || "—"}</p>
             )}
           </div>
 
           <div className="flex flex-col items-end gap-2 border-t pt-3">
             {editing && purchase.purchaseIngredients && purchase.purchaseIngredients.length > 0 && (
-              <div className="w-full max-w-xs space-y-1 text-sm text-gray-500">
+              <div className="w-full max-w-xs space-y-1 text-sm text-slate-500">
                 <div className="flex justify-between">
                   <span>Subtotal Produk</span>
                   <span className="tabular-nums">{rupiah(productTotalCalc)}</span>
@@ -406,7 +406,7 @@ export default function PurchaseDetailPage() {
               </div>
             )}
             <div className="text-right">
-              <p className="text-sm text-gray-500">Total</p>
+              <p className="text-sm text-slate-500">Total</p>
               <p className="text-2xl font-bold tabular-nums">{rupiah(editing ? total : purchase.total)}</p>
             </div>
             {editing ? (
@@ -442,12 +442,12 @@ export default function PurchaseDetailPage() {
           </CardHeader>
           <CardContent className="pt-0">
             {(purchase.movements.length === 0 && (!purchase.ingredientMovements || purchase.ingredientMovements.length === 0)) ? (
-              <p className="py-4 text-center text-sm text-gray-400">Tidak ada pergerakan stok</p>
+              <p className="py-4 text-center text-sm text-slate-400">Tidak ada pergerakan stok</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-400">
+                    <tr className="border-b text-left text-xs uppercase tracking-wide text-slate-400">
                       <th className="pb-2 pr-2 font-medium">Item</th>
                       <th className="pb-2 pr-2 font-medium">Tipe</th>
                       <th className="pb-2 pr-2 text-right font-medium">Jumlah</th>
@@ -474,8 +474,8 @@ export default function PurchaseDetailPage() {
                           +{m.quantity} PCS
                         </td>
                         <td className="py-2 pr-2 text-right tabular-nums">{m.balanceAfter}</td>
-                        <td className="py-2 pr-2 text-gray-500">{m.userName || "—"}</td>
-                        <td className="py-2 text-gray-500">
+                        <td className="py-2 pr-2 text-slate-500">{m.userName || "—"}</td>
+                        <td className="py-2 text-slate-500">
                           {new Date(m.createdAt).toLocaleString("id-ID", {
                             day: "2-digit",
                             month: "short",
@@ -500,8 +500,8 @@ export default function PurchaseDetailPage() {
                           +{m.quantity} {m.baseUnit ?? ""}
                         </td>
                         <td className="py-2 pr-2 text-right tabular-nums">{m.balanceAfter} {m.baseUnit ?? ""}</td>
-                        <td className="py-2 pr-2 text-gray-500">{m.userName || "—"}</td>
-                        <td className="py-2 text-gray-500">
+                        <td className="py-2 pr-2 text-slate-500">{m.userName || "—"}</td>
+                        <td className="py-2 text-slate-500">
                           {new Date(m.createdAt).toLocaleString("id-ID", {
                             day: "2-digit",
                             month: "short",

@@ -11,18 +11,15 @@ import {
   type NormalizedApiError,
 } from "@/lib/api-error-handler";
 import { KitchenBoard } from "@/components/admin/kitchen/kitchen-board";
-import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Loader2, AlertCircle, RefreshCw, ChefHat } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader, StatusBadge } from "@/components/ui/saas-surface";
 
 // ============================================================
-// KDS statuses — the "active" order queue
+// Pesanan yang masih berjalan di dapur.
 // ============================================================
 
 const KDS_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "READY"];
-
-// ============================================================
-// Kitchen Page
-// ============================================================
 
 export default function KitchenPage() {
   const { isLoading: branchCtxLoading } = useBranchContext();
@@ -31,22 +28,16 @@ export default function KitchenPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<NormalizedApiError | null>(null);
 
-  // ----------------------------------------------------------
-  // Data loading
-  // ----------------------------------------------------------
-
   const loadOrders = useCallback(async () => {
     setError(null);
     try {
-      // Fetch all active kitchen orders. The API returns branch-scoped
-      // results based on the authenticated user's branch context.
       const result = await orderService.getOrders({ limit: 100 });
-
-      // Client-side filter: only show orders relevant to the kitchen.
-      const active = result.items.filter((o) =>
-        KDS_STATUSES.includes(o.status) && !o.fullyRefunded
+      setOrders(
+        result.items.filter(
+          (order) =>
+            KDS_STATUSES.includes(order.status) && !order.fullyRefunded
+        )
       );
-      setOrders(active);
     } catch (err) {
       if (isUnauthorized(err)) return;
       console.error("Failed to load kitchen orders:", err);
@@ -61,10 +52,6 @@ export default function KitchenPage() {
     loadOrders();
   }, [branchCtxLoading, loadOrders]);
 
-  // ----------------------------------------------------------
-  // Realtime — refetch on order lifecycle events
-  // ----------------------------------------------------------
-
   useRealtimeListener(
     [
       REALTIME_EVENT_TYPES.ORDER_CREATED,
@@ -76,64 +63,60 @@ export default function KitchenPage() {
     () => {
       if (!isLoading) loadOrders();
     },
-    1000 // 1s cooldown — kitchen needs near-realtime but not thrashing
+    1000
   );
-
-  // ----------------------------------------------------------
-  // Loading state
-  // ----------------------------------------------------------
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[calc(100dvh-4rem)] gap-3">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">
-          Memuat pesanan dapur…
-        </p>
+      <div className="flex h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
+        <p className="text-sm text-slate-500">Memuat pesanan dapur…</p>
       </div>
     );
   }
-
-  // ----------------------------------------------------------
-  // Error state
-  // ----------------------------------------------------------
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-[calc(100dvh-4rem)] gap-4">
-        <AlertCircle className="h-12 w-12 text-red-400" />
-        <p className="text-lg font-medium">{error.message}</p>
-        {error.retryable && (
+      <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/60 text-center">
+        <AlertCircle className="h-10 w-10 text-rose-400" />
+        <p className="text-sm font-medium text-rose-900">{error.message}</p>
+        {error.retryable ? (
           <Button variant="outline" size="sm" onClick={loadOrders}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="mr-1.5 h-4 w-4" />
             Coba Lagi
           </Button>
-        )}
+        ) : null}
       </div>
     );
   }
 
-  // ----------------------------------------------------------
-  // Board
-  // ----------------------------------------------------------
-
   return (
-    <div className="flex flex-col h-[calc(100dvh-4rem)] p-4 gap-3">
-      {/* Header */}
-      <div className="flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Layar Dapur</h1>
-          <p className="text-sm text-muted-foreground">
-            {orders.length} pesanan aktif
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={loadOrders}>
-          <RefreshCw className="h-4 w-4" />
-        </Button>
+    <div className="flex h-[calc(100dvh-11rem)] min-h-[520px] flex-col gap-3">
+      <PageHeader
+        eyebrow="Operasional Harian"
+        title="Layar Dapur"
+        description="Pesanan yang perlu dimasak dan disajikan. Tekan tombol besar di setiap pesanan setelah selesai."
+        actions={
+          <>
+            <StatusBadge
+              label={`${orders.length} pesanan aktif`}
+              tone={orders.length > 0 ? "warning" : "success"}
+            />
+            <Button variant="outline" onClick={loadOrders}>
+              <RefreshCw className="mr-1.5 h-4 w-4" />
+              Muat Ulang
+            </Button>
+          </>
+        }
+      />
+
+      <div className="flex min-h-0 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 ring-1 ring-emerald-100">
+        <ChefHat className="h-3.5 w-3.5" />
+        Layar ini diperbarui otomatis setiap ada pesanan baru — tidak perlu
+        menyegarkan halaman.
       </div>
 
-      {/* Board fills remaining space */}
-      <div className="flex-1 min-h-0">
+      <div className="min-h-0 flex-1">
         <KitchenBoard orders={orders} onActionDone={loadOrders} />
       </div>
     </div>

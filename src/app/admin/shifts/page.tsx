@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useUserRole } from "@/hooks/use-user-role";
@@ -398,20 +403,20 @@ export default function ShiftsPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
             {isAdmin ? "Pantau Shift Kasir" : "Sesi Kasir Saya"}
           </h1>
         </div>
         <div className="flex flex-col items-center justify-center py-16 space-y-3 text-center">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-sm text-gray-600">{error.message}</p>
+          <p className="text-sm text-slate-600">{error.message}</p>
           {error.retryable ? (
             <Button variant="outline" size="sm" onClick={() => load()}>
               <RefreshCw className="h-4 w-4 mr-2" />
               Coba Lagi
             </Button>
           ) : (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-slate-400">
               Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi
               admin.
             </p>
@@ -425,48 +430,44 @@ export default function ShiftsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold">
-          {isAdmin ? "Pantau Shift Kasir" : "Sesi Kasir Saya"}
-        </h1>
-        <p className="text-muted-foreground">
-          {isAdmin
-            ? "Pantau aktivitas shift kasir di semua cabang"
-            : "Buka, tutup, dan pantau shift kasir Anda"}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Operasional"
+        title={isAdmin ? "Shift Kasir" : "Sesi Kasir Saya"}
+        description={
+          isAdmin
+            ? "Pantau siapa yang sedang bertugas, uang tunai di laci, dan hasil penjualan tiap shift."
+            : "Buka, tutup, dan pantau shift kasir Anda hari ini."
+        }
+      />
 
       {/* Admin Summary Stats */}
       {isAdmin && (
-        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Sesi Kasir Aktif</p>
-            <p className="text-2xl font-bold">{summary.openCount}</p>
-          </div>
-          <div className="rounded-xl border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Total Kasir</p>
-            <p className="text-2xl font-bold">{summary.totalCashiers}</p>
-          </div>
-          <div className="rounded-xl border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Transaksi Hari Ini</p>
-            <p className="text-2xl font-bold">{summary.todayTransactions}</p>
-          </div>
-          <div className="rounded-xl border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Pendapatan Hari Ini</p>
-            <p className="text-2xl font-bold">{rupiah(summary.todayRevenue)}</p>
-            <div className="flex gap-2 mt-1 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <Banknote className="h-3 w-3" />
-                {rupiah(summary.todayCash)}
-              </span>
-              <span className="flex items-center gap-1">
-                <Smartphone className="h-3 w-3" />
-                {rupiah(summary.todayQris)}
-              </span>
-            </div>
-          </div>
-        </div>
+        <SummaryStatGrid>
+          <StatCard
+            label="Sesi Kasir Aktif"
+            value={String(summary.openCount)}
+            hint="Shift yang masih berjalan"
+            tone="emerald"
+          />
+          <StatCard
+            label="Total Kasir"
+            value={String(summary.totalCashiers)}
+            hint="Kasir yang terdaftar"
+            tone="indigo"
+          />
+          <StatCard
+            label="Transaksi Hari Ini"
+            value={String(summary.todayTransactions)}
+            hint="Transaksi dari semua shift hari ini"
+            tone="violet"
+          />
+          <StatCard
+            label="Pendapatan Hari Ini"
+            value={rupiah(summary.todayRevenue)}
+            hint={`Tunai ${rupiah(summary.todayCash)} · QRIS ${rupiah(summary.todayQris)}`}
+            tone="amber"
+          />
+        </SummaryStatGrid>
       )}
 
       {/* Admin Filter Bar */}
@@ -816,7 +817,7 @@ export default function ShiftsPage() {
                       Buka
                     </Badge>
                   ) : (
-                    <Badge className="bg-gray-100 text-gray-600">Tutup</Badge>
+                    <Badge className="bg-slate-100 text-slate-600">Tutup</Badge>
                   )}
                 </td>
                 <td className="px-3 py-2 text-xs">

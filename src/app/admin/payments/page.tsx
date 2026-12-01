@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/saas-surface";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +31,7 @@ import { orderService, type Order } from "@/services/order.service";
 import { PrintBillDialog } from "@/components/admin/orders/print-bill-dialog";
 
 const statusColors: Record<string, string> = {
-  UNPAID: "bg-gray-100 text-gray-800",
+  UNPAID: "bg-slate-100 text-gray-800",
   PENDING: "bg-yellow-100 text-yellow-800",
   PAID: "bg-green-100 text-green-800",
   FAILED: "bg-red-100 text-red-800",
@@ -133,10 +135,11 @@ export default function PaymentsPage() {
   // No payment is created from this list — no duplicate intents from here.
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Pembayaran</h1>
-        <p className="text-gray-500">Kelola pembayaran restoran</p>
-      </div>
+      <PageHeader
+        eyebrow="Keuangan & Laporan"
+        title="Pembayaran"
+        description="Pantau tagihan yang sudah lunas, masih menunggu, atau gagal dibayar."
+      />
 
       {/* Filter */}
       <Card>
@@ -180,22 +183,22 @@ export default function PaymentsPage() {
           {error ? (
             <div className="flex flex-col items-center justify-center py-8 space-y-3 text-center">
               <AlertCircle className="h-8 w-8 text-red-500" />
-              <p className="text-sm text-gray-600">{error.message}</p>
+              <p className="text-sm text-slate-600">{error.message}</p>
               {error.retryable ? (
                 <Button variant="outline" size="sm" onClick={() => loadPayments()}>
                   <RefreshCw className="h-4 w-4 mr-2" />
                   Coba Lagi
                 </Button>
               ) : (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-slate-400">
                   Silakan pilih cabang yang sesuai dengan akun Anda, atau hubungi admin.
                 </p>
               )}
             </div>
           ) : isLoading ? (
-            <p className="text-center text-gray-500 py-8">Sedang memuat…</p>
+            <p className="text-center text-slate-500 py-8">Sedang memuat…</p>
           ) : payments.length === 0 ? (
-            <p className="text-center text-gray-500 py-8">
+            <p className="text-center text-slate-500 py-8">
               Tidak ada pembayaran ditemukan
             </p>
           ) : (
@@ -214,7 +217,7 @@ export default function PaymentsPage() {
                         {statusLabels[payment.status] ?? payment.status}
                       </Badge>
                     </div>
-                    <p className="text-sm text-gray-500 truncate">
+                    <p className="text-sm text-slate-500 truncate">
                       {payment.method === "KASIR"
                         ? "Kasir"
                         : payment.method === "QRIS"
@@ -231,7 +234,7 @@ export default function PaymentsPage() {
                         </>
                       )}
                     </p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-slate-400">
                       {new Date(payment.createdAt).toLocaleString("id-ID")}
                     </p>
                   </div>

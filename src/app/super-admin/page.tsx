@@ -36,6 +36,7 @@ import {
   formatDate,
   formatRupiah,
 } from "./_components/ui";
+import { HeroMetricCard } from "@/components/ui/saas-surface";
 
 interface Dashboard {
   cards: {
@@ -138,10 +139,30 @@ export default function SuperAdminOverviewPage() {
       />
 
       {error ? (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
           {error}
         </div>
       ) : null}
+
+      <HeroMetricCard
+        label="Pemasukan Langganan Bulan Ini"
+        value={formatRupiah(cards?.revenueThisMonth ?? 0)}
+        hint={
+          cards && cards.paidInvoicesThisMonth > 0
+            ? `${cards.paidInvoicesThisMonth} tagihan sudah lunas bulan ini.`
+            : "Belum ada tagihan yang lunas bulan ini."
+        }
+        icon={Wallet}
+        tone="indigo"
+        stats={[
+          {
+            label: "Total sepanjang waktu",
+            value: formatRupiah(cards?.revenueTotal ?? 0),
+          },
+          { label: "Pemilik aktif", value: String(cards?.activeSubscribers ?? 0) },
+          { label: "Masa percobaan", value: String(cards?.trialStores ?? 0) },
+        ]}
+      />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

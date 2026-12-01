@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  EmptyStateCard,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -145,36 +152,57 @@ export default function MarketingPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Marketing</h1>
-          <p className="text-gray-500">Kelola promo &amp; voucher pelanggan</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => loadPromos()}
-            disabled={isLoading}
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={() => setFormOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Buat Promo
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Pemasaran"
+        title="Promosi & Diskon"
+        description="Buat kode promo dan voucher supaya pelanggan makin sering kembali."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => loadPromos()}
+              disabled={isLoading}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+              Muat Ulang
+            </Button>
+            <Button onClick={() => setFormOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Buat Promo
+            </Button>
+          </>
+        }
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Promo"
+          value={String(promos.length)}
+          hint="Semua promo yang pernah dibuat"
+          tone="indigo"
+        />
+        <StatCard
+          label="Promo Aktif"
+          value={String(promos.filter((p) => p.isActive).length)}
+          hint="Sedang berjalan di halaman pelanggan"
+          tone="emerald"
+        />
+        <StatCard
+          label="Total Pemakaian"
+          value={String(promos.reduce((sum, p) => sum + (p.usageCount || 0), 0))}
+          hint="Berapa kali promo dipakai"
+          tone="violet"
+        />
+      </SummaryStatGrid>
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadPromos()}>
             Coba Lagi
           </Button>
@@ -186,12 +214,10 @@ export default function MarketingPage() {
           </CardHeader>
           <CardContent>
             {promos.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 space-y-3 text-center">
-                <BadgePercent className="h-10 w-10 text-gray-300" />
-                <p className="text-gray-500">
-                  Belum ada promo. Buat promo pertama untuk pelanggan Anda.
-                </p>
-              </div>
+              <EmptyStateCard
+                title="Belum ada promo"
+                description="Buat promo pertama untuk mengundang pelanggan lama datang lagi."
+              />
             ) : (
               <div className="space-y-3">
                 {promos.map((promo) => {
@@ -211,7 +237,7 @@ export default function MarketingPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-medium">{promo.name}</p>
-                          <span className="text-[10px] font-mono font-semibold bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-mono font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
                             {promo.code}
                           </span>
                           <Badge
@@ -226,24 +252,19 @@ export default function MarketingPage() {
                               ? promo.branch?.name ?? "Cabang tertentu"
                               : "Semua Cabang"}
                           </Badge>
-                          <Badge
-                            className={
-                              promo.isActive
-                                ? "bg-green-100 text-green-800"
-                                : "bg-gray-200 text-gray-600"
-                            }
-                          >
-                            {promo.isActive ? "Aktif" : "Nonaktif"}
-                          </Badge>
+                          <StatusBadge
+                            label={promo.isActive ? "Aktif" : "Nonaktif"}
+                            tone={promo.isActive ? "success" : "neutral"}
+                          />
                         </div>
-                        <p className="text-sm text-gray-500 mt-0.5">
+                        <p className="text-sm text-slate-500 mt-0.5">
                           {discountLabel}
                           {promo.minOrder > 0 &&
                             ` · Min. order ${rupiah(promo.minOrder)}`}
                           {promo.expiresAt &&
                             ` · s.d. ${new Date(promo.expiresAt).toLocaleDateString("id-ID")}`}
                         </p>
-                        <p className="text-xs text-gray-400 mt-0.5">
+                        <p className="text-xs text-slate-400 mt-0.5">
                           {promo.usageCount} dipakai · {promo.claimCount} diklaim
                           {promo.maxUsage > 0 && ` · Kuota ${promo.maxUsage}`}
                         </p>
@@ -274,7 +295,7 @@ export default function MarketingPage() {
           <DialogTitle className="text-lg">Buat Promo Baru</DialogTitle>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Kode <span className="text-red-500">*</span>
               </label>
               <input
@@ -286,7 +307,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Nama <span className="text-red-500">*</span>
               </label>
               <input
@@ -298,7 +319,7 @@ export default function MarketingPage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Deskripsi
               </label>
               <input
@@ -311,7 +332,7 @@ export default function MarketingPage() {
             </div>
             {branches.length > 0 && (
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-slate-700 mb-1">
                   Berlaku untuk Cabang
                 </label>
                 <select
@@ -329,7 +350,7 @@ export default function MarketingPage() {
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Tipe
               </label>
               <select
@@ -344,7 +365,7 @@ export default function MarketingPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 {form.type === "PERCENT" ? "Nilai (%)" : "Nilai (Rp)"}{" "}
                 <span className="text-red-500">*</span>
               </label>
@@ -357,7 +378,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Min. Order (Rp)
               </label>
               <input
@@ -369,7 +390,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Maks. Diskon (Rp, opsional)
               </label>
               <input
@@ -381,7 +402,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Mulai
               </label>
               <input
@@ -392,7 +413,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Berakhir
               </label>
               <input
@@ -403,7 +424,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Kuota Global (0 = tanpa batas)
               </label>
               <input
@@ -415,7 +436,7 @@ export default function MarketingPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-slate-700 mb-1">
                 Batas per Customer
               </label>
               <input

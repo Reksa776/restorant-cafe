@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import api from "@/lib/axios";
 import { QrCodeDisplay } from "@/components/qr-code-display";
+import { StatusBadge } from "@/components/ui/saas-surface";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import type { RealtimeEvent } from "@/lib/realtime/types";
 
@@ -108,13 +109,13 @@ const SHIPMENT_STATUS_META: Record<
   string,
   { label: string; cls: string }
 > = {
-  PENDING: { label: "Menunggu Kurir", cls: "bg-gray-100 text-gray-600" },
-  ALLOCATING: { label: "Mencari Driver", cls: "bg-yellow-100 text-yellow-700" },
+  PENDING: { label: "Menunggu Kurir", cls: "bg-slate-100 text-slate-600" },
+  ALLOCATING: { label: "Mencari Driver", cls: "bg-amber-100 text-amber-700" },
   PICKING_UP: { label: "Driver Menuju Resto", cls: "bg-blue-100 text-blue-700" },
   IN_DELIVERY: { label: "Sedang Diantar", cls: "bg-indigo-100 text-indigo-700" },
-  DELIVERED: { label: "Terkirim", cls: "bg-green-100 text-green-700" },
-  CANCELLED: { label: "Dibatalkan", cls: "bg-red-100 text-red-700" },
-  FAILED: { label: "Gagal Memanggil Driver", cls: "bg-red-100 text-red-700" },
+  DELIVERED: { label: "Terkirim", cls: "bg-emerald-100 text-emerald-700" },
+  CANCELLED: { label: "Dibatalkan", cls: "bg-rose-100 text-rose-700" },
+  FAILED: { label: "Gagal Memanggil Driver", cls: "bg-rose-100 text-rose-700" },
 };
 
 const STATUS_STEPS = [
@@ -406,7 +407,7 @@ export default function OrderTrackingPage({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-gray-500">Memuat pesanan...</p>
+        <p className="text-slate-500">Memuat pesanan...</p>
       </div>
     );
   }
@@ -414,7 +415,7 @@ export default function OrderTrackingPage({
   if (!order) {
     return (
       <div className="flex flex-col items-center justify-center h-64 space-y-4">
-        <p className="text-gray-500 text-lg">Pesanan tidak ditemukan</p>
+        <p className="text-slate-500 text-lg">Pesanan tidak ditemukan</p>
         <Link
           href="/menu"
           className="bg-brand-primary text-brand-primary-foreground px-6 py-2 rounded-lg font-medium hover:bg-brand-primary/90 transition-colors"
@@ -429,6 +430,16 @@ export default function OrderTrackingPage({
     (s) => s.key === order.status
   );
   const isCancelled = order.status === "CANCELLED";
+  const orderStatusLabel = isCancelled
+    ? "Dibatalkan"
+    : (STATUS_STEPS[currentStepIndex]?.label ?? "Menunggu Konfirmasi");
+  const orderStatusTone: "success" | "info" | "warning" | "danger" = isCancelled
+    ? "danger"
+    : order.status === "COMPLETED"
+      ? "success"
+      : order.status === "READY"
+        ? "info"
+        : "warning";
   const paymentStatus = order.paymentStatus || "UNPAID";
   const isPaid = paymentStatus === "PAID";
   const isPaymentPending = paymentStatus === "PENDING";
@@ -473,11 +484,14 @@ export default function OrderTrackingPage({
         <div className="text-4xl mb-2">
           {isCancelled ? "❌" : currentStepIndex >= 3 ? "✅" : "⏳"}
         </div>
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           {isCancelled ? "Pesanan Dibatalkan" : "Pesanan Dibuat!"}
         </h1>
+        <div className="mt-2 flex justify-center">
+          <StatusBadge label={orderStatusLabel} tone={orderStatusTone} />
+        </div>
         {!isCancelled && (
-          <p className="text-gray-500 mt-1">Terima kasih telah memesan</p>
+          <p className="text-slate-500 mt-1">Terima kasih telah memesan</p>
         )}
       </div>
 
@@ -485,41 +499,41 @@ export default function OrderTrackingPage({
       <div
         className={`rounded-lg p-4 space-y-3 ${
           isPaid
-            ? "bg-green-50 border border-green-200"
+            ? "bg-emerald-50 border border-emerald-200"
             : isPaymentFailed
-              ? "bg-red-50 border border-red-200"
-              : "bg-yellow-50 border border-yellow-200"
+              ? "bg-rose-50 border border-rose-200"
+              : "bg-amber-50 border border-amber-200"
         }`}
       >
         <div className="flex items-center gap-3">
           <CreditCard
             className={`h-5 w-5 ${
               isPaid
-                ? "text-green-600"
+                ? "text-emerald-600"
                 : isPaymentFailed
-                  ? "text-red-600"
-                  : "text-yellow-600"
+                  ? "text-rose-600"
+                  : "text-amber-600"
             }`}
           />
           <div className="flex-1">
             <p
               className={`text-sm font-medium ${
                 isPaid
-                  ? "text-green-800"
+                  ? "text-emerald-800"
                   : isPaymentFailed
-                    ? "text-red-800"
-                    : "text-yellow-800"
+                    ? "text-rose-800"
+                    : "text-amber-800"
               }`}
             >
               {paymentMessage}
             </p>
             {!isPaid && (
-              <p className="text-xs text-gray-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Total: Rp{Number(order.grandTotal).toLocaleString("id-ID")}
               </p>
             )}
             {isPaid && paymentMethodLabel && (
-              <p className="text-xs text-green-700 mt-0.5">
+              <p className="text-xs text-emerald-700 mt-0.5">
                 Dibayar dengan {paymentMethodLabel}
               </p>
             )}
@@ -550,11 +564,11 @@ export default function OrderTrackingPage({
             the cashier (covers both direct KASIR and QRIS→KASIR fallback). */}
         {isCashierPending && (
           <div className="bg-white/70 border border-amber-200 rounded-lg px-4 py-3 space-y-0.5">
-            <p className="text-xs text-gray-500">Nomor Pesanan</p>
+            <p className="text-xs text-slate-500">Nomor Pesanan</p>
             <p className="text-base font-bold font-mono">
               {order.orderNumber}
             </p>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Tunjukkan nomor pesanan ini kepada kasir.
             </p>
           </div>
@@ -563,7 +577,7 @@ export default function OrderTrackingPage({
         {/* Order QR — every order carries its order number as a scannable QR
             so the cashier can open the payment page instantly. */}
         {!isCancelled && (
-          <div className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 flex items-center gap-4">
             <QrCodeDisplay
               value={order.orderNumber}
               size={132}
@@ -571,7 +585,7 @@ export default function OrderTrackingPage({
             />
             <div className="space-y-0.5 min-w-0">
               <p className="text-sm font-semibold">QR Pesanan</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-slate-500">
                 Tunjukkan QR ini ke kasir saat melakukan pembayaran di tempat.
               </p>
               <p className="text-sm font-mono font-semibold">
@@ -597,7 +611,7 @@ export default function OrderTrackingPage({
             <button
               onClick={() => handleCreatePayment("KASIR")}
               disabled={isPaying}
-              className="flex-1 border border-gray-300 bg-white text-gray-700 text-xs font-medium px-3 py-2 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+              className="flex-1 border border-slate-300 bg-white text-slate-700 text-xs font-medium px-3 py-2 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
             >
               Bayar di Kasir
             </button>
@@ -606,14 +620,14 @@ export default function OrderTrackingPage({
       </div>
 
       {/* Order Info Card */}
-      <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
         <div className="flex justify-between items-start">
           <div>
-            <p className="text-sm text-gray-500">Nomor Pesanan</p>
+            <p className="text-sm text-slate-500">Nomor Pesanan</p>
             <p className="font-bold text-lg">{order.orderNumber}</p>
           </div>
           <div className="text-right">
-            <p className="text-sm text-gray-500">Tipe</p>
+            <p className="text-sm text-slate-500">Tipe</p>
             <p className="font-medium">
               {order.orderType === "DINE_IN"
                 ? "Dine In"
@@ -626,9 +640,9 @@ export default function OrderTrackingPage({
 
         {order.table && (
           <div className="flex items-center gap-2">
-            <Table2 className="h-4 w-4 text-gray-500" />
+            <Table2 className="h-4 w-4 text-slate-500" />
             <div>
-              <p className="text-sm text-gray-500">Meja</p>
+              <p className="text-sm text-slate-500">Meja</p>
               <p className="font-medium">{order.table.name}</p>
             </div>
           </div>
@@ -636,33 +650,33 @@ export default function OrderTrackingPage({
 
         {order.visitorCount && (
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-gray-500" />
+            <Users className="h-4 w-4 text-slate-500" />
             <div>
-              <p className="text-sm text-gray-500">Pengunjung</p>
+              <p className="text-sm text-slate-500">Pengunjung</p>
               <p className="font-medium">{order.visitorCount} orang</p>
             </div>
           </div>
         )}
 
         <div className="flex items-center gap-2">
-          <p className="text-sm text-gray-500">Atas Nama</p>
+          <p className="text-sm text-slate-500">Atas Nama</p>
           <p className="font-medium">{order.customer?.name || "Guest"}</p>
         </div>
       </div>
 
       {/* Delivery / courier tracking */}
       {order.orderType === "DELIVERY" && (
-        <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Truck className="h-4 w-4 text-gray-500" />
+              <Truck className="h-4 w-4 text-slate-500" />
               <h2 className="font-medium">Pengiriman</h2>
             </div>
             {order.shipment && (
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                   SHIPMENT_STATUS_META[order.shipment.status]?.cls ||
-                  "bg-gray-100 text-gray-600"
+                  "bg-slate-100 text-slate-600"
                 }`}
               >
                 {SHIPMENT_STATUS_META[order.shipment.status]?.label ||
@@ -673,8 +687,8 @@ export default function OrderTrackingPage({
 
           {order.deliveryAddress && (
             <div>
-              <p className="text-xs text-gray-500">Alamat Antar</p>
-              <p className="text-sm text-gray-700 whitespace-pre-line">
+              <p className="text-xs text-slate-500">Alamat Antar</p>
+              <p className="text-sm text-slate-700 whitespace-pre-line">
                 {order.deliveryAddress}
               </p>
             </div>
@@ -683,7 +697,7 @@ export default function OrderTrackingPage({
           {order.shipment ? (
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Kurir</span>
+                <span className="text-slate-500">Kurir</span>
                 <span className="font-medium capitalize">
                   {order.shipment.courierCode} — {order.shipment.serviceType}
                 </span>
@@ -691,7 +705,7 @@ export default function OrderTrackingPage({
 
               {order.shipment.driverName && (
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Driver</span>
+                  <span className="text-slate-500">Driver</span>
                   <span className="font-medium">
                     {order.shipment.driverName}
                     {order.shipment.driverPlate
@@ -703,7 +717,7 @@ export default function OrderTrackingPage({
 
               {order.shipment.driverPhone && (
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Telepon Driver</span>
+                  <span className="text-slate-500">Telepon Driver</span>
                   <a
                     href={`tel:${order.shipment.driverPhone.replace(/[^0-9+]/g, "")}`}
                     className="inline-flex items-center gap-1 font-medium text-brand-primary hover:underline"
@@ -716,7 +730,7 @@ export default function OrderTrackingPage({
 
               {order.shipment.waybillId && (
                 <div className="flex justify-between">
-                  <span className="text-gray-500">No. Resi</span>
+                  <span className="text-slate-500">No. Resi</span>
                   <span className="font-mono text-xs">
                     {order.shipment.waybillId}
                   </span>
@@ -736,14 +750,14 @@ export default function OrderTrackingPage({
               )}
             </div>
           ) : (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-slate-400">
               Driver belum dipanggil. Status akan diperbarui otomatis setelah
               pembayaran/kesiapan pesanan.
             </p>
           )}
 
           {order.deliveryNotes && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Catatan kurir: {order.deliveryNotes}
             </p>
           )}
@@ -752,7 +766,7 @@ export default function OrderTrackingPage({
 
       {/* Status Timeline */}
       {!isCancelled && (
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
           <h2 className="font-medium mb-4">Status Pesanan</h2>
           <div className="space-y-4">
             {STATUS_STEPS.map((step, index) => {
@@ -765,23 +779,23 @@ export default function OrderTrackingPage({
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
                       isCompleted
-                        ? "bg-green-500 text-white"
-                        : "bg-gray-100 text-gray-400"
-                    } ${isCurrent ? "ring-2 ring-green-200" : ""}`}
+                        ? "bg-emerald-500 text-white"
+                        : "bg-slate-100 text-slate-400"
+                    } ${isCurrent ? "ring-2 ring-emerald-200" : ""}`}
                   >
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="flex-1">
                     <p
                       className={`text-sm font-medium ${
-                        isCompleted ? "text-green-600" : "text-gray-400"
+                        isCompleted ? "text-emerald-600" : "text-slate-400"
                       }`}
                     >
                       {step.label}
                     </p>
                   </div>
                   {isCompleted && !isCurrent && (
-                    <Check className="h-4 w-4 text-green-500" />
+                    <Check className="h-4 w-4 text-emerald-500" />
                   )}
                 </div>
               );
@@ -791,7 +805,7 @@ export default function OrderTrackingPage({
       )}
 
       {/* Order Items */}
-      <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
         <h2 className="font-medium">Item Pesanan</h2>
         <div className="space-y-3">
           {order.items.map((item, index) => (
@@ -809,10 +823,10 @@ export default function OrderTrackingPage({
               {item.customizations && (
                 <div className="pl-2 space-y-0.5">
                   {item.customizations.selections.map((s, i) => (
-                    <p key={i} className="text-[11px] text-gray-500">
+                    <p key={i} className="text-[11px] text-slate-500">
                       {s.groupName}: {s.optionName}
                       {s.priceAdjustment > 0 && (
-                        <span className="text-gray-400">
+                        <span className="text-slate-400">
                           {" "}
                           +Rp{s.priceAdjustment.toLocaleString("id-ID")}
                         </span>
@@ -820,10 +834,10 @@ export default function OrderTrackingPage({
                     </p>
                   ))}
                   {item.customizations.addons.map((a, i) => (
-                    <p key={i} className="text-[11px] text-gray-500">
+                    <p key={i} className="text-[11px] text-slate-500">
                       + {a.name} x{a.quantity}
                       {a.price > 0 && (
-                        <span className="text-gray-400">
+                        <span className="text-slate-400">
                           {" "}
                           +Rp{(a.price * a.quantity).toLocaleString("id-ID")}
                         </span>
@@ -835,7 +849,7 @@ export default function OrderTrackingPage({
 
               {/* Item notes */}
               {item.notes && (
-                <p className="pl-2 text-[11px] text-gray-400 italic">
+                <p className="pl-2 text-[11px] text-slate-400 italic">
                   Catatan: {item.notes}
                 </p>
               )}
@@ -846,13 +860,13 @@ export default function OrderTrackingPage({
         {/* Price Breakdown */}
         <div className="border-t pt-3 space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-gray-500">Subtotal</span>
+            <span className="text-slate-500">Subtotal</span>
             <span>
               Rp{Number(order.subtotal).toLocaleString("id-ID")}
             </span>
           </div>
           {Number(order.discount) > 0 && (
-            <div className="flex justify-between text-green-600">
+            <div className="flex justify-between text-emerald-600">
               <span>Diskon</span>
               <span>
                 -Rp{Number(order.discount).toLocaleString("id-ID")}
@@ -861,14 +875,14 @@ export default function OrderTrackingPage({
           )}
           {Number(order.deliveryFee ?? 0) > 0 && (
             <div className="flex justify-between">
-              <span className="text-gray-500">Ongkir</span>
+              <span className="text-slate-500">Ongkir</span>
               <span>Rp{Number(order.deliveryFee).toLocaleString("id-ID")}</span>
             </div>
           )}
           {/* Tax/service rows only when they apply (DINE_IN orders are free) */}
           {Number(order.tax) > 0 && (
             <div className="flex justify-between">
-              <span className="text-gray-500">Pajak</span>
+              <span className="text-slate-500">Pajak</span>
               <span>
                 Rp{Number(order.tax).toLocaleString("id-ID")}
               </span>
@@ -876,7 +890,7 @@ export default function OrderTrackingPage({
           )}
           {Number(order.serviceCharge) > 0 && (
             <div className="flex justify-between">
-              <span className="text-gray-500">Service Charge</span>
+              <span className="text-slate-500">Service Charge</span>
               <span>
                 Rp{Number(order.serviceCharge).toLocaleString("id-ID")}
               </span>
@@ -893,7 +907,7 @@ export default function OrderTrackingPage({
         {/* Payment method */}
         {paymentMethodLabel && (
           <div className="border-t pt-3">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Metode Pembayaran: {paymentMethodLabel}
             </p>
           </div>
@@ -902,16 +916,16 @@ export default function OrderTrackingPage({
 
       {/* Notes */}
       {order.notes && (
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
           <h2 className="font-medium mb-1">Catatan</h2>
-          <p className="text-sm text-gray-600">{order.notes}</p>
+          <p className="text-sm text-slate-600">{order.notes}</p>
         </div>
       )}
 
       {/* Back to Menu */}
       <Link
         href="/menu"
-        className="block w-full bg-gray-100 text-center py-3 rounded-xl font-medium text-gray-600 hover:bg-gray-200 transition-colors"
+        className="block w-full bg-slate-100 text-center py-3 rounded-xl font-medium text-slate-600 hover:bg-slate-200 transition-colors"
       >
         Kembali ke Menu
       </Link>

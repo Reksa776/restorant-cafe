@@ -436,7 +436,7 @@ export function KasirQrisScreen({
       {!payment?.gatewayTransactionId && <p className="text-center text-xs text-muted-foreground">Transaction ID iPaymu belum tersedia.</p>}
 
       {/* QR */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
+      <div className="bg-white rounded-xl border border-slate-200 p-4">
         {qrImgSrc && !qrBroken ? (
           <div className="flex flex-col items-center gap-3 py-2">
             <div className="w-52 h-52 flex items-center justify-center">
@@ -453,24 +453,24 @@ export function KasirQrisScreen({
               Menunggu pembayaran...
             </div>
             {qrCountdown && pendingExpiresAt && (
-              <p className="text-xs text-gray-500 flex items-center gap-1">
+              <p className="text-xs text-slate-500 flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 Berlaku hingga: {qrCountdown}
               </p>
             )}
-            <p className="text-xs text-gray-500 text-center">
+            <p className="text-xs text-slate-500 text-center">
               Scan QRIS dengan aplikasi mobile banking atau e-wallet
             </p>
           </div>
         ) : qrPreparing ? (
           <div className="py-10 text-center">
-            <Loader2 className="h-8 w-8 mx-auto animate-spin text-gray-400" />
-            <p className="text-sm text-gray-500 mt-2">Menyiapkan QR...</p>
+            <Loader2 className="h-8 w-8 mx-auto animate-spin text-slate-400" />
+            <p className="text-sm text-slate-500 mt-2">Menyiapkan QR...</p>
           </div>
         ) : (
           <div className="py-10 text-center">
             <QrCode className="h-10 w-10 mx-auto text-gray-300" />
-            <p className="text-sm text-gray-500 mt-2">
+            <p className="text-sm text-slate-500 mt-2">
               {qrUnavailable
                 ? "Kode QR tidak tersedia saat ini."
                 : "Menyiapkan QR..."}

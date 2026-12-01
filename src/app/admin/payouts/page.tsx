@@ -303,7 +303,7 @@ export default function PayoutsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Rekening &amp; Pencairan Dana
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -358,10 +358,10 @@ export default function PayoutsPage() {
           </div>
 
           {/* Form pencairan */}
-          <div className="w-full max-w-sm rounded-xl bg-white p-4 text-gray-900 shadow-sm">
+          <div className="w-full max-w-sm rounded-xl bg-white p-4 text-slate-900 shadow-sm">
             <p className="text-sm font-semibold">Ajukan Pencairan Dana</p>
             <div className="mt-3 space-y-2">
-              <Label htmlFor="amount" className="text-xs text-gray-500">
+              <Label htmlFor="amount" className="text-xs text-slate-500">
                 Nominal yang ingin dicairkan
               </Label>
               <Input
@@ -407,17 +407,17 @@ export default function PayoutsPage() {
               </Button>
             </div>
 
-            <div className="mt-3 space-y-1 rounded-lg bg-gray-50 p-3 text-sm">
+            <div className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Nominal diajukan</span>
+                <span className="text-slate-500">Nominal diajukan</span>
                 <span className="font-medium">{rupiah(numericAmount)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Biaya admin</span>
+                <span className="text-slate-500">Biaya admin</span>
                 <span className="font-medium">−{rupiah(config.payoutFlatFee)}</span>
               </div>
-              <div className="flex justify-between border-t border-gray-200 pt-1">
-                <span className="font-medium text-gray-700">Dana diterima bersih</span>
+              <div className="flex justify-between border-t border-slate-200 pt-1">
+                <span className="font-medium text-slate-700">Dana diterima bersih</span>
                 <span className="font-bold text-emerald-700">{rupiah(netEstimate)}</span>
               </div>
             </div>
@@ -535,22 +535,22 @@ export default function PayoutsPage() {
             {!editingBank ? (
               <Card>
                 <CardContent className="space-y-3 pt-6 text-sm">
-                  <div className="flex justify-between border-b border-gray-100 pb-2">
-                    <span className="text-gray-500">Nama bank</span>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Nama bank</span>
                     <span className="font-medium">{wallet.bankName || "—"}</span>
                   </div>
-                  <div className="flex justify-between border-b border-gray-100 pb-2">
-                    <span className="text-gray-500">Nomor rekening</span>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Nomor rekening</span>
                     <span className="font-mono font-medium">
                       {wallet.bankAccountNumber || "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between border-b border-gray-100 pb-2">
-                    <span className="text-gray-500">Nama pemilik rekening</span>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Nama pemilik rekening</span>
                     <span className="font-medium">{wallet.bankAccountHolder || "—"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-500">Nama pemilik usaha (sesuai KTP)</span>
+                    <span className="text-slate-500">Nama pemilik usaha (sesuai KTP)</span>
                     <span className="font-medium">{wallet.ownerFullName || "—"}</span>
                   </div>
                   {!isProfileComplete && (
@@ -613,7 +613,7 @@ export default function PayoutsPage() {
                     </div>
                   </div>
 
-                  <div className="h-px bg-gray-100" />
+                  <div className="h-px bg-slate-100" />
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
@@ -665,7 +665,7 @@ export default function PayoutsPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+                  <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                     <Button
                       onClick={() => void saveProfile()}
                       disabled={savingProfile || !canSaveProfile}
@@ -697,10 +697,10 @@ export default function PayoutsPage() {
         <CardContent className="pt-0">
           {data.withdrawals.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-10 text-center">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                 <Landmark className="h-5 w-5" />
               </span>
-              <p className="text-sm font-medium text-gray-900">Belum ada pencairan</p>
+              <p className="text-sm font-medium text-slate-900">Belum ada pencairan</p>
               <p className="max-w-sm text-xs text-muted-foreground">
                 Setiap pencairan akan tampil di sini lengkap dengan biaya admin,
                 dana diterima bersih, dan statusnya.
@@ -722,26 +722,26 @@ export default function PayoutsPage() {
                 <TableBody>
                   {data.withdrawals.map((item: WithdrawalRecord) => (
                     <TableRow key={item.id}>
-                      <TableCell className="whitespace-nowrap text-xs text-gray-500">
+                      <TableCell className="whitespace-nowrap text-xs text-slate-500">
                         {formatDateTime(item.createdAt)}
-                        <span className="mt-0.5 block font-mono text-[10px] text-gray-400">
+                        <span className="mt-0.5 block font-mono text-[10px] text-slate-400">
                           {item.withdrawalCode}
                         </span>
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums">
                         {rupiah(item.amount)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-gray-500">
+                      <TableCell className="text-right tabular-nums text-slate-500">
                         {item.feeAmount > 0 ? `−${rupiah(item.feeAmount)}` : "—"}
                       </TableCell>
                       <TableCell className="text-right font-bold tabular-nums text-emerald-700">
                         {rupiah(item.netAmount)}
                       </TableCell>
-                      <TableCell className="text-sm text-gray-600">
+                      <TableCell className="text-sm text-slate-600">
                         <p className="font-medium">
                           {item.bankName} · {item.bankAccountNumber}
                         </p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-slate-400">
                           a.n. {item.bankAccountHolder}
                         </p>
                       </TableCell>
@@ -776,14 +776,14 @@ export default function PayoutsPage() {
               Belum ada pergerakan saldo.
             </p>
           ) : (
-            <div className="divide-y divide-gray-100">
+            <div className="divide-y divide-slate-100">
               {data.ledger.map((entry) => (
                 <div
                   key={entry.id}
                   className="flex items-start justify-between gap-3 py-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-gray-900">
+                    <p className="text-sm font-medium text-slate-900">
                       {LEDGER_LABEL[entry.type]}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
@@ -797,7 +797,7 @@ export default function PayoutsPage() {
                     <p
                       className={cn(
                         "text-sm font-bold",
-                        entry.amount >= 0 ? "text-emerald-600" : "text-gray-600"
+                        entry.amount >= 0 ? "text-emerald-600" : "text-slate-600"
                       )}
                     >
                       {entry.amount >= 0 ? "+" : "−"}

@@ -23,7 +23,7 @@ export function ReservationPaymentStatusBadge({
     <span
       className={cn(
         "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap",
-        PAYMENT_STATUS_BADGE_CLASSES[status] ?? "bg-gray-100 text-gray-600",
+        PAYMENT_STATUS_BADGE_CLASSES[status] ?? "bg-slate-100 text-slate-600",
         className
       )}
     >

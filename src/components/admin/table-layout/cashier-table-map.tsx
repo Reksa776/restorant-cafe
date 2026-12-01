@@ -93,7 +93,7 @@ function TableCard({
         } ${
           selected
             ? "border-brand-primary bg-brand-secondary text-brand-primary ring-2 ring-brand-primary/40"
-            : STATUS_BORDER[table.status] ?? "border-gray-300 bg-gray-50 text-gray-700"
+            : STATUS_BORDER[table.status] ?? "border-gray-300 bg-slate-50 text-slate-700"
         }`}
       >
         <span className="block max-w-full truncate text-lg font-extrabold leading-none">
@@ -107,7 +107,7 @@ function TableCard({
           className={`mt-1 block max-w-full truncate rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none ${
             selected
               ? "bg-brand-primary text-brand-primary-foreground"
-              : STATUS_BADGE[table.status] ?? "bg-gray-100 text-gray-600"
+              : STATUS_BADGE[table.status] ?? "bg-slate-100 text-slate-600"
           }`}
         >
           {statusLabel}
@@ -142,7 +142,7 @@ export function CashierTableMap({
         aria-label="Legenda status meja"
       >
         {(["AVAILABLE", "OCCUPIED", "MAINTENANCE"] as const).map((status) => (
-          <li key={status} className="flex items-center gap-1.5 text-xs text-gray-600">
+          <li key={status} className="flex items-center gap-1.5 text-xs text-slate-600">
             <span
               aria-hidden="true"
               className={`h-2.5 w-2.5 rounded-full ${STATUS_DOT[status]}`}
@@ -153,7 +153,7 @@ export function CashierTableMap({
       </ul>
 
       {merged.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-center text-sm text-gray-500">
+        <p className="rounded-xl border border-dashed border-gray-300 bg-slate-50 p-4 text-center text-sm text-slate-500">
           Belum ada meja untuk cabang ini.
         </p>
       ) : (

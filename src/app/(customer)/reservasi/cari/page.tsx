@@ -56,28 +56,28 @@ export default function FindReservationPage() {
   return (
     <div className="mx-auto max-w-xl space-y-4 pb-10">
       <div className="flex items-center justify-between">
-        <h1 className="flex items-center gap-2 text-xl font-bold text-gray-900">
+        <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900">
           <Search className="h-5 w-5 text-brand-primary" /> Cari Reservasi
         </h1>
-        <Link href="/reservasi" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-brand-primary">
+        <Link href="/reservasi" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-primary">
           <ArrowLeft className="h-4 w-4" /> Reservasi
         </Link>
       </div>
 
-      <form onSubmit={submit} className="space-y-3 rounded-xl border border-gray-200 bg-white p-4">
-        <p className="text-sm text-gray-600">
+      <form onSubmit={submit} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <p className="text-sm text-slate-600">
           Masukkan kode reservasi dan nomor WhatsApp untuk membuka kembali QR dan invoice.
         </p>
-        <label className="block text-sm font-medium text-gray-700">
+        <label className="block text-sm font-medium text-slate-700">
           Kode reservasi
           <Input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="R-AB12CD34" autoComplete="off" className="mt-1 font-mono uppercase" required />
         </label>
-        <label className="block text-sm font-medium text-gray-700">
+        <label className="block text-sm font-medium text-slate-700">
           Nomor WhatsApp
           <Input type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="08xxxxxxxxxx" autoComplete="tel" className="mt-1" required />
         </label>
         {error && (
-          <div className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <div className="flex items-start gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -89,34 +89,34 @@ export default function FindReservationPage() {
       </form>
 
       {reservation && (
-        <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4">
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="text-xs text-gray-500">Kode Reservasi</p>
+              <p className="text-xs text-slate-500">Kode Reservasi</p>
               <p className="font-mono text-lg font-bold">{reservation.code}</p>
             </div>
             <ReservationStatusBadge status={reservation.status} />
           </div>
-          <div className="rounded-xl border border-gray-100 p-4 text-center">
+          <div className="rounded-xl border border-slate-100 p-4 text-center">
             <p className="text-sm font-semibold">QR Reservasi</p>
             <div className="mt-2 flex justify-center">
               <QrCodeDisplay value={reservationQrPayload(reservation.code)} size={190} ariaLabel={`QR reservasi ${reservation.code}`} />
             </div>
-            <p className="mt-2 text-xs text-gray-500">Tunjukkan QR ini kepada kasir saat datang.</p>
+            <p className="mt-2 text-xs text-slate-500">Tunjukkan QR ini kepada kasir saat datang.</p>
           </div>
-          <dl className="divide-y divide-gray-100 text-sm">
-            <div className="flex justify-between gap-3 py-2"><dt className="text-gray-500">Nama</dt><dd className="text-right font-medium">{reservation.guestName}</dd></div>
-            <div className="flex justify-between gap-3 py-2"><dt className="text-gray-500">WhatsApp</dt><dd className="text-right font-medium">{formatPhoneDisplay(reservation.guestPhone ?? phone)}</dd></div>
-            <div className="flex justify-between gap-3 py-2"><dt className="text-gray-500">Cabang</dt><dd className="text-right font-medium">{reservation.branch?.name ?? "-"}</dd></div>
-            <div className="flex justify-between gap-3 py-2"><dt className="text-gray-500">Tanggal / Jam</dt><dd className="text-right font-medium">{formatReservationDate(reservation.reservationDate)} · {formatTimeSlot(reservation.startMinutes, reservation.durationMinutes)}</dd></div>
-            <div className="flex justify-between gap-3 py-2"><dt className="text-gray-500">Tamu</dt><dd className="text-right font-medium">{reservation.partySize} orang</dd></div>
+          <dl className="divide-y divide-slate-100 text-sm">
+            <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">Nama</dt><dd className="text-right font-medium">{reservation.guestName}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">WhatsApp</dt><dd className="text-right font-medium">{formatPhoneDisplay(reservation.guestPhone ?? phone)}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">Cabang</dt><dd className="text-right font-medium">{reservation.branch?.name ?? "-"}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">Tanggal / Jam</dt><dd className="text-right font-medium">{formatReservationDate(reservation.reservationDate)} · {formatTimeSlot(reservation.startMinutes, reservation.durationMinutes)}</dd></div>
+            <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">Tamu</dt><dd className="text-right font-medium">{reservation.partySize} orang</dd></div>
           </dl>
-          <div className="flex justify-center border-t border-gray-100 pt-4">
+          <div className="flex justify-center border-t border-slate-100 pt-4">
             <ReservationInvoice reservation={reservation} siteName={branding.siteName || "Restoran"} />
           </div>
         </section>
       )}
-      <p className="flex items-start gap-2 text-xs text-gray-500">
+      <p className="flex items-start gap-2 text-xs text-slate-500">
         <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         Untuk keamanan, data reservasi hanya tampil jika nomor WhatsApp cocok dengan reservasi.
       </p>

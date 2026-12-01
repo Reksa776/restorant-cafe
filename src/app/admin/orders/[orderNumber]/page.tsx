@@ -46,7 +46,7 @@ const ORDER_STATUS_META: Record<string, { label: string; cls: string }> = {
 };
 
 const PAYMENT_STATUS_META: Record<string, { label: string; cls: string }> = {
-  UNPAID: { label: "Belum Bayar", cls: "bg-gray-100 text-gray-600" },
+  UNPAID: { label: "Belum Bayar", cls: "bg-slate-100 text-slate-600" },
   PENDING: { label: "Menunggu Pembayaran", cls: "bg-yellow-100 text-yellow-700" },
   PAID: { label: "Lunas", cls: "bg-green-100 text-green-700" },
   FAILED: { label: "Pembayaran Gagal", cls: "bg-red-100 text-red-700" },
@@ -58,7 +58,7 @@ const SHIPMENT_STATUS_META: Record<
   string,
   { label: string; cls: string }
 > = {
-  PENDING: { label: "Menunggu Kurir", cls: "bg-gray-100 text-gray-600" },
+  PENDING: { label: "Menunggu Kurir", cls: "bg-slate-100 text-slate-600" },
   ALLOCATING: { label: "Mencari Driver", cls: "bg-yellow-100 text-yellow-700" },
   PICKING_UP: { label: "Driver Menuju Resto", cls: "bg-blue-100 text-blue-700" },
   IN_DELIVERY: { label: "Sedang Diantar", cls: "bg-indigo-100 text-indigo-700" },
@@ -384,7 +384,7 @@ export default function AdminOrderByNumberPage({
                 <Badge
                   className={`${
                     SHIPMENT_STATUS_META[shipment.status]?.cls ||
-                    "bg-gray-100 text-gray-600"
+                    "bg-slate-100 text-slate-600"
                   } border`}
                 >
                   {SHIPMENT_STATUS_META[shipment.status]?.label ||

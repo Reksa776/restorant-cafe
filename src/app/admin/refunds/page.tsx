@@ -28,6 +28,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  EmptyStateCard,
+  FilterToolbar,
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
+import {
   Table,
   TableBody,
   TableCell,
@@ -247,7 +254,7 @@ export default function RefundsPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Pengembalian Dana</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Pengembalian Dana</h1>
           <p className="text-muted-foreground">
             Cari pesanan yang sudah dibayar, lalu ajukan pengembalian dana.
             Pemilik toko yang akan menyetujuinya.
@@ -414,78 +421,45 @@ export default function RefundsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Pengembalian Dana</h1>
-          <p className="text-muted-foreground">
-            Semua dana yang dikembalikan ke pelanggan, beserta pengajuan yang
-            masih menunggu keputusan Anda.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ReportBranchFilter />
+      <PageHeader
+        eyebrow="Keuangan"
+        title="Pengembalian Dana"
+        description="Semua dana yang dikembalikan ke pelanggan, beserta pengajuan yang masih menunggu keputusan Anda."
+        filters={<ReportBranchFilter />}
+        actions={
           <Button
             variant="outline"
-            size="sm"
             onClick={() => void loadReport(true)}
             disabled={loading || refreshing}
           >
             <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             Muat Ulang
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-gray-700">Total Dana Dikembalikan</p>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <Wallet className="h-4.5 w-4.5" />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold tabular-nums text-emerald-800">
-            {rupiah(summary?.totalRefunded ?? 0)}
-          </p>
-          <p className="mt-1 text-xs text-gray-600">
-            {summary?.approvedCount ?? 0} pengembalian sudah selesai
-          </p>
-        </div>
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Dana Dikembalikan"
+          value={rupiah(summary?.totalRefunded ?? 0)}
+          hint={`${summary?.approvedCount ?? 0} pengembalian sudah selesai`}
+          tone="emerald"
+        />
+        <StatCard
+          label="Transaksi Dibatalkan / Refund"
+          value={String(summary?.totalRecords ?? 0)}
+          hint={`${summary?.rejectedCount ?? 0} pengajuan ditolak`}
+          tone="indigo"
+        />
+        <StatCard
+          label="Menunggu Persetujuan"
+          value={String(summary?.pendingCount ?? 0)}
+          hint={`Total ${rupiah(summary?.pendingAmount ?? 0)} menunggu keputusan`}
+          tone="amber"
+        />
+      </SummaryStatGrid>
 
-        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-gray-700">
-              Transaksi Dibatalkan / Refund
-            </p>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-sky-700">
-              <ReceiptText className="h-4.5 w-4.5" />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold tabular-nums text-sky-800">
-            {summary?.totalRecords ?? 0}
-          </p>
-          <p className="mt-1 text-xs text-gray-600">
-            {summary?.rejectedCount ?? 0} pengajuan ditolak
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-gray-700">Menunggu Persetujuan</p>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-700">
-              <Clock className="h-4.5 w-4.5" />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold tabular-nums text-amber-800">
-            {summary?.pendingCount ?? 0}
-          </p>
-          <p className="mt-1 text-xs text-gray-600">
-            Total {rupiah(summary?.pendingAmount ?? 0)} menunggu keputusan
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+      <FilterToolbar>
         {(
           [
             { key: "all", label: "Semua" },
@@ -501,7 +475,7 @@ export default function RefundsPage() {
             className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
               statusFilter === f.key
                 ? "border-gray-900 bg-gray-900 text-white"
-                : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                : "border-gray-300 text-slate-600 hover:bg-slate-100"
             }`}
           >
             {f.label}
@@ -513,9 +487,9 @@ export default function RefundsPage() {
           placeholder="Cari pesanan, pelanggan, atau alasan…"
           className="h-9 w-full sm:ml-auto sm:w-64"
         />
-      </div>
+      </FilterToolbar>
 
-      <div className="rounded-xl border bg-card">
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <p className="text-sm font-semibold">Riwayat Pengembalian Dana</p>
           <Badge variant="secondary">{filteredItems.length} catatan</Badge>
@@ -523,11 +497,14 @@ export default function RefundsPage() {
 
         {loading ? (
           <div className="flex justify-center py-14">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+            <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
-            Belum ada pengembalian dana pada filter ini.
+          <div className="p-4">
+            <EmptyStateCard
+              title="Belum ada pengembalian dana"
+              description="Tidak ada pengajuan yang cocok dengan filter ini. Coba pilih status lain atau hapus pencarian."
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -549,29 +526,29 @@ export default function RefundsPage() {
                   const meta = STATUS_META[item.status];
                   return (
                     <TableRow key={item.id}>
-                      <TableCell className="whitespace-nowrap text-xs text-gray-500">
+                      <TableCell className="whitespace-nowrap text-xs text-slate-500">
                         {fmtDate(item.requestedAt)}
                       </TableCell>
                       <TableCell className="font-mono text-xs">
                         #{item.orderNumber}
                       </TableCell>
-                      <TableCell className="text-sm text-gray-600">
+                      <TableCell className="text-sm text-slate-600">
                         {item.branchName ?? "—"}
                         {item.branchCode ? ` (${item.branchCode})` : ""}
                       </TableCell>
                       <TableCell className="text-sm">
                         <p>{item.customerName || "Tamu"}</p>
-                        <p className="text-xs text-gray-400">
+                        <p className="text-xs text-slate-400">
                           Kasir: {item.cashierName ?? "—"}
                         </p>
                       </TableCell>
                       <TableCell className="text-right font-semibold tabular-nums">
                         {rupiah(item.amount)}
                       </TableCell>
-                      <TableCell className="max-w-[220px] text-sm text-gray-600">
+                      <TableCell className="max-w-[220px] text-sm text-slate-600">
                         {item.reason}
                         {item.decisionNote && (
-                          <span className="mt-0.5 block text-xs text-gray-400">
+                          <span className="mt-0.5 block text-xs text-slate-400">
                             Catatan: {item.decisionNote}
                           </span>
                         )}
@@ -617,7 +594,7 @@ export default function RefundsPage() {
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-xs text-gray-400">
+                          <span className="text-xs text-slate-400">
                             {fmtDate(item.decidedAt)}
                           </span>
                         )}

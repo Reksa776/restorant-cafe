@@ -27,6 +27,12 @@ import {
   type RestaurantTable,
 } from "@/services/table.service";
 import { cn } from "@/lib/utils";
+import {
+  EmptyStateCard,
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import api from "@/lib/axios";
 import { buildTenantTableUrl } from "@/lib/tenant-url";
 import { useBranchContext } from "@/hooks/use-branch-context";
@@ -293,13 +299,12 @@ export default function TablesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Meja</h1>
-          <p className="text-gray-500">Kelola meja dan link QR restoran</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ReportBranchFilter />
+      <PageHeader
+        eyebrow="Operasional"
+        title="Meja & QR Meja"
+        description="Atur meja, kapasitas, dan link QR untuk pesanan pelanggan di setiap cabang."
+        filters={<ReportBranchFilter />}
+        actions={
           <Button
             onClick={() => {
               setEditingTable(null);
@@ -316,17 +321,39 @@ export default function TablesPage() {
             <Plus className="h-4 w-4 mr-2" />
             Tambah Meja
           </Button>
-        </div>
-      </div>
+        }
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Meja"
+          value={String(tables.length)}
+          hint="Semua meja yang terdaftar"
+          tone="indigo"
+        />
+        <StatCard
+          label="Meja Terisi"
+          value={String(tables.filter((t) => t.status === "OCCUPIED").length)}
+          hint="Sedang dipakai pelanggan"
+          tone="rose"
+        />
+        <StatCard
+          label="Meja Kosong"
+          value={String(tables.filter((t) => t.status === "AVAILABLE").length)}
+          hint="Siap menerima tamu"
+          tone="emerald"
+        />
+      </SummaryStatGrid>
 
       <Card>
         <CardContent className="pt-6">
           {isLoading ? (
-            <p className="text-center text-gray-500 py-8">Sedang memuat…</p>
+            <p className="text-center text-slate-500 py-8">Sedang memuat…</p>
           ) : tables.length === 0 ? (
-            <p className="text-center text-gray-500 py-8">
-              Belum ada meja
-            </p>
+            <EmptyStateCard
+              title="Belum ada meja"
+              description="Tambahkan meja pertama, lalu bagikan QR-nya agar pelanggan bisa memesan langsung dari meja."
+            />
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {tables.map((table) => {
@@ -342,7 +369,7 @@ export default function TablesPage() {
                           {statusLabels[table.status]}
                         </Badge>
                       </div>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-slate-400">
                         Meja Nomor {table.number} · Kapasitas {table.capacity}{" "}
                         orang
                       </p>
@@ -354,7 +381,7 @@ export default function TablesPage() {
                     </CardHeader>
                     <CardContent className="space-y-3">
                       {/* QR + customer link */}
-                      <div className="flex items-center gap-3 rounded-lg border border-gray-100 bg-gray-50/60 p-2.5">
+                      <div className="flex items-center gap-3 rounded-lg border border-slate-100 bg-slate-50/60 p-2.5">
                         {table.qrCode ? (
                           <Image
                             src={table.qrCode}
@@ -362,7 +389,7 @@ export default function TablesPage() {
                             width={56}
                             height={56}
                             unoptimized
-                            className="w-14 h-14 rounded-md border border-gray-200 bg-white flex-shrink-0"
+                            className="w-14 h-14 rounded-md border border-slate-200 bg-white flex-shrink-0"
                           />
                         ) : (
                           <div className="w-14 h-14 rounded-md border border-dashed border-gray-300 bg-white flex items-center justify-center flex-shrink-0">
@@ -372,13 +399,13 @@ export default function TablesPage() {
                         <div className="min-w-0 flex-1">
                           <p
                             title={url || "Load halaman untuk melihat link"}
-                            className="text-xs text-gray-600 font-mono truncate"
+                            className="text-xs text-slate-600 font-mono truncate"
                           >
                             {url || "Memuat link…"}
                           </p>
                           <button
                             onClick={() => handleCopyLink(table)}
-                            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-gray-700 hover:text-black transition-colors"
+                            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-black transition-colors"
                           >
                             <Copy className="h-3 w-3" />
                             Copy Link
@@ -520,12 +547,12 @@ export default function TablesPage() {
             {editingTable ? (
               <div>
                 <Label>Cabang Meja</Label>
-                <p className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                <p className="mt-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
                   {editingTable.branch
                     ? `${editingTable.branch.name} (${editingTable.branch.code})`
                     : "Tanpa cabang"}
                 </p>
-                <p className="mt-1 text-xs text-gray-400">
+                <p className="mt-1 text-xs text-slate-400">
                   Cabang meja tidak diubah dari sini agar meja yang sudah punya
                   riwayat pesanan tidak berpindah outlet.
                 </p>
@@ -559,7 +586,7 @@ export default function TablesPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-slate-400">
                 Meja otomatis terhubung ke cabang yang dipilih agar laporan dan
                 QR meja sesuai outlet.
               </p>
@@ -592,7 +619,7 @@ export default function TablesPage() {
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-col items-center gap-3">
-              <div className="rounded-xl border border-gray-200 bg-white p-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
                 {qrCode ? (
                   <Image
                     src={qrCode}
@@ -611,17 +638,17 @@ export default function TablesPage() {
 
               {/* Customer link */}
               {qrTable && (
-                <div className="w-full flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                  <Link2 className="h-4 w-4 text-gray-400 flex-shrink-0" />
+                <div className="w-full flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  <Link2 className="h-4 w-4 text-slate-400 flex-shrink-0" />
                   <span
-                    className="text-xs text-gray-600 font-mono truncate flex-1"
+                    className="text-xs text-slate-600 font-mono truncate flex-1"
                     title={customerUrl(qrTable)}
                   >
                     {customerUrl(qrTable)}
                   </span>
                   <button
                     onClick={() => handleCopyLink(qrTable)}
-                    className="text-xs font-medium text-gray-700 hover:text-black flex items-center gap-1 flex-shrink-0"
+                    className="text-xs font-medium text-slate-700 hover:text-black flex items-center gap-1 flex-shrink-0"
                   >
                     <Copy className="h-3 w-3" />
                     Copy

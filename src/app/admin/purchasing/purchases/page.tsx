@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/saas-surface";
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -112,24 +114,25 @@ export default function PurchasesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Pembelian</h1>
-          <p className="text-gray-500">Kelola transaksi pembelian barang</p>
-        </div>
-        {isAdmin && (
-          <div className="flex flex-wrap items-center gap-2">
-            <ReportBranchFilter />
-            <Link
-              href="/admin/purchasing/purchases/new"
-              className={cn(buttonVariants({ variant: "default" }), "w-full sm:w-auto")}
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              Buat Pembelian
-            </Link>
-          </div>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Menu & Bahan Baku"
+        title="Pembelian Bahan"
+        description="Catat belanja bahan baku dari pemasok agar stok dan modal bahan selalu akurat."
+        actions={
+          isAdmin ? (
+            <>
+              <ReportBranchFilter />
+              <Link
+                href="/admin/purchasing/purchases/new"
+                className={cn(buttonVariants({ variant: "default" }))}
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Buat Pembelian
+              </Link>
+            </>
+          ) : undefined
+        }
+      />
 
       <Card>
         <CardHeader>
@@ -137,7 +140,7 @@ export default function PurchasesPage() {
             <CardTitle className="text-base">Daftar Pembelian</CardTitle>
             <div className="grid grid-cols-2 gap-3 lg:flex lg:items-end">
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Status</Label>
+                <Label className="text-xs text-slate-500">Status</Label>
                 <Select value={status} onValueChange={(v) => setStatus(v || "all")}>
                   <SelectTrigger size="sm" className="w-full lg:w-36">
                     <SelectValue>
@@ -159,7 +162,7 @@ export default function PurchasesPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Pemasok</Label>
+                <Label className="text-xs text-slate-500">Pemasok</Label>
                 <Select value={supplierId} onValueChange={(v) => setSupplierId(v || "all")}>
                   <SelectTrigger size="sm" className="w-full lg:w-44">
                     <SelectValue>
@@ -178,11 +181,11 @@ export default function PurchasesPage() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Dari</Label>
+                <Label className="text-xs text-slate-500">Dari</Label>
                 <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-9" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-gray-500">Sampai</Label>
+                <Label className="text-xs text-slate-500">Sampai</Label>
                 <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-9" />
               </div>
             </div>
@@ -191,10 +194,10 @@ export default function PurchasesPage() {
         <CardContent className="pt-0">
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </div>
           ) : items.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-400">
+            <p className="py-8 text-center text-sm text-slate-400">
               Belum ada pembelian. {isAdmin ? "Klik \"Buat Pembelian\" untuk memulai." : ""}
             </p>
           ) : (
@@ -219,20 +222,20 @@ export default function PurchasesPage() {
                           href={`/admin/purchasing/purchases/${p.id}`}
                           className="flex items-center gap-2 font-medium text-brand-primary hover:underline"
                         >
-                          <PackageOpen className="h-4 w-4 text-gray-400" />
+                          <PackageOpen className="h-4 w-4 text-slate-400" />
                           <span className="font-mono text-xs">
                             {p.id.slice(-8).toUpperCase()}
                           </span>
                         </Link>
-                        <p className="mt-1 text-xs text-gray-400">{p.itemCount} item</p>
+                        <p className="mt-1 text-xs text-slate-400">{p.itemCount} item</p>
                       </TableCell>
                       <TableCell className="text-sm">{p.supplierName || "—"}</TableCell>
-                      <TableCell className="text-sm text-gray-500">
+                      <TableCell className="text-sm text-slate-500">
                         {p.branchCode ? `${p.branchCode} (${p.branchName})` : "—"}
                       </TableCell>
                       <TableCell>{statusBadge(p.status)}</TableCell>
                       <TableCell className="text-right font-medium tabular-nums">{rupiah(p.total)}</TableCell>
-                      <TableCell className="text-xs text-gray-500">
+                      <TableCell className="text-xs text-slate-500">
                         {new Date(p.createdAt).toLocaleString("id-ID", {
                           day: "2-digit",
                           month: "short",
@@ -241,7 +244,7 @@ export default function PurchasesPage() {
                           minute: "2-digit",
                         })}
                       </TableCell>
-                      <TableCell className="text-xs text-gray-500">
+                      <TableCell className="text-xs text-slate-500">
                         {p.receivedAt
                           ? new Date(p.receivedAt).toLocaleString("id-ID", {
                               day: "2-digit",
@@ -258,7 +261,7 @@ export default function PurchasesPage() {
               </Table>
             </div>
           )}
-          <p className="mt-3 text-xs text-gray-400">
+          <p className="mt-3 text-xs text-slate-400">
             Menampilkan {items.length} dari {total} pembelian
           </p>
         </CardContent>

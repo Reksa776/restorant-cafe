@@ -427,7 +427,7 @@ export function FloorLayoutEditor({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-24 text-gray-500">
+      <div className="flex items-center justify-center py-24 text-slate-500">
         <Loader2 className="h-5 w-5 animate-spin mr-2" />
         Memuat layout…
       </div>
@@ -439,7 +439,7 @@ export function FloorLayoutEditor({
       <Card>
         <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
           <TriangleAlert className="h-8 w-8 text-amber-500" />
-          <p className="text-sm text-gray-600">{loadError}</p>
+          <p className="text-sm text-slate-600">{loadError}</p>
           <Button variant="outline" onClick={reload}>
             <RefreshCw className="h-4 w-4 mr-1.5" />
             Muat Ulang
@@ -469,7 +469,7 @@ export function FloorLayoutEditor({
             <p className="text-base font-medium text-gray-800">
               Belum ada meja di cabang ini.
             </p>
-            <p className="max-w-md text-sm text-gray-500">
+            <p className="max-w-md text-sm text-slate-500">
               Tambahkan meja terlebih dahulu. Setelah dibuat, meja muncul di
               panel &quot;Meja&quot; dan dapat ditempatkan di canvas.
             </p>
@@ -499,7 +499,7 @@ export function FloorLayoutEditor({
             onRotate={handleRotate}
             onUnplace={handleUnplace}
           />
-          {!readOnly && <Card className="mt-4"><CardContent className="space-y-3 p-4"><h3 className="font-semibold">Area denah</h3><p className="text-xs text-gray-500">Klik area untuk memilih. Seret bagian tengah untuk memindahkan dan tarik handle sudut untuk mengubah ukuran.</p>{zones.map((zone) => <div key={zone.id} className={`grid grid-cols-2 gap-2 rounded-md p-2 md:grid-cols-7 ${zone.id === selectedZoneId ? "bg-gray-100" : ""}`}><Input aria-label="Nama area" placeholder="Nama area" value={zone.name} onFocus={() => setSelectedZoneId(zone.id)} onChange={(e) => setZones((prev) => prev.map((z) => z.id === zone.id ? { ...z, name: e.target.value } : z))} /><select aria-label="Jenis area" className="rounded-md border px-2 text-sm" value={zone.type} onFocus={() => setSelectedZoneId(zone.id)} onChange={(e) => setZones((prev) => prev.map((z) => z.id === zone.id ? { ...z, type: e.target.value as DraftLayoutZone["type"] } : z))}><option value="SMOKING">Merokok</option><option value="NON_SMOKING">Bebas asap</option><option value="TERRACE">Teras</option></select><Button variant="outline" onClick={() => { setZones((prev) => prev.filter((z) => z.id !== zone.id)); setSelectedZoneId((id) => id === zone.id ? null : id); }}>Hapus</Button></div>)}</CardContent></Card>}
+          {!readOnly && <Card className="mt-4"><CardContent className="space-y-3 p-4"><h3 className="font-semibold">Area denah</h3><p className="text-xs text-slate-500">Klik area untuk memilih. Seret bagian tengah untuk memindahkan dan tarik handle sudut untuk mengubah ukuran.</p>{zones.map((zone) => <div key={zone.id} className={`grid grid-cols-2 gap-2 rounded-md p-2 md:grid-cols-7 ${zone.id === selectedZoneId ? "bg-slate-100" : ""}`}><Input aria-label="Nama area" placeholder="Nama area" value={zone.name} onFocus={() => setSelectedZoneId(zone.id)} onChange={(e) => setZones((prev) => prev.map((z) => z.id === zone.id ? { ...z, name: e.target.value } : z))} /><select aria-label="Jenis area" className="rounded-md border px-2 text-sm" value={zone.type} onFocus={() => setSelectedZoneId(zone.id)} onChange={(e) => setZones((prev) => prev.map((z) => z.id === zone.id ? { ...z, type: e.target.value as DraftLayoutZone["type"] } : z))}><option value="SMOKING">Merokok</option><option value="NON_SMOKING">Bebas asap</option><option value="TERRACE">Teras</option></select><Button variant="outline" onClick={() => { setZones((prev) => prev.filter((z) => z.id !== zone.id)); setSelectedZoneId((id) => id === zone.id ? null : id); }}>Hapus</Button></div>)}</CardContent></Card>}
           </div>
           {!readOnly && <FloorLayoutSidebar
             activeItems={draft}
@@ -576,7 +576,7 @@ export function FloorLayoutEditor({
         }}
       />
 
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-slate-400">
         Cabang aktif: {branchName} ({branchCode})
       </p>
     </div>

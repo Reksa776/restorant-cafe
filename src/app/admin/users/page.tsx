@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { userService } from "@/services/shift.service";
@@ -274,26 +279,48 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Pengguna</h1>
-          <p className="text-muted-foreground">
-            Kelola akun karyawan — Kasir, Dapur, dan Co-Admin
-          </p>
-        </div>
-        <Button
-          onClick={() => setDialogOpen(true)}
-          disabled={quotaFull}
-          title={
-            quotaFull
-              ? "Kuota akun paket Anda sudah penuh — upgrade paket untuk menambah staf."
-              : undefined
+      <PageHeader
+        eyebrow="Tim"
+        title="Karyawan & Akses"
+        description="Kelola akun karyawan — Kasir, Dapur, dan Co-Admin — beserta cabang tempat mereka bertugas."
+        actions={
+          <Button
+            onClick={() => setDialogOpen(true)}
+            disabled={quotaFull}
+            title={
+              quotaFull
+                ? "Kuota akun paket Anda sudah penuh — upgrade paket untuk menambah staf."
+                : undefined
+            }
+          >
+            <UserPlus className="h-4 w-4 mr-1" />
+            Tambah Pengguna
+          </Button>
+        }
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Akun Staf"
+          value={String(users.length)}
+          hint="Kasir, dapur, dan co-admin"
+          tone="indigo"
+        />
+        <StatCard
+          label="Kuota Terpakai"
+          value={quota ? String(quota.used) : "—"}
+          hint={planName ? `Paket aktif: ${planName}` : "Paket belum bisa dimuat"}
+          tone="emerald"
+        />
+        <StatCard
+          label="Batas Akun"
+          value={
+            quota ? (quota.limit === null ? "Tanpa batas" : String(quota.limit)) : "—"
           }
-        >
-          <UserPlus className="h-4 w-4 mr-1" />
-          Tambah Pengguna
-        </Button>
-      </div>
+          hint="Sesuai paket langganan Anda"
+          tone="violet"
+        />
+      </SummaryStatGrid>
 
       {/* Plan quota */}
       <div className="rounded-xl border bg-card p-4">
@@ -306,7 +333,7 @@ export default function UsersPage() {
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Kuota Akun Pengguna
               </p>
-              <p className="text-xl font-bold text-gray-900">
+              <p className="text-xl font-bold text-slate-900">
                 {quota
                   ? quota.limit === null
                     ? `${quota.used} akun · Unlimited`
@@ -335,7 +362,7 @@ export default function UsersPage() {
           )}
         </div>
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-100">
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
           <div
             className={cn(
               "h-full rounded-full transition-all",
@@ -362,8 +389,8 @@ export default function UsersPage() {
             <div key={u.id}>
               <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100">
-                    <RoleIcon className="h-5 w-5 text-gray-600" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100">
+                    <RoleIcon className="h-5 w-5 text-slate-600" />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate font-medium">{u.name}</p>
@@ -399,7 +426,7 @@ export default function UsersPage() {
               <div className="px-4 pb-3">
                 <p className="text-xs text-muted-foreground">
                   Akses cabang:{" "}
-                  <span className="font-medium text-gray-700">
+                  <span className="font-medium text-slate-700">
                     {assignmentLabel(u)}
                   </span>
                 </p>
@@ -469,8 +496,8 @@ export default function UsersPage() {
                       className={cn(
                         "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
                         selected
-                          ? "border-gray-900 bg-gray-50 ring-1 ring-gray-900"
-                          : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                          ? "border-gray-900 bg-slate-50 ring-1 ring-gray-900"
+                          : "border-slate-200 hover:border-gray-300 hover:bg-slate-50"
                       )}
                     >
                       <span
@@ -478,13 +505,13 @@ export default function UsersPage() {
                           "grid h-9 w-9 shrink-0 place-items-center rounded-lg",
                           selected
                             ? "bg-gray-900 text-white"
-                            : "bg-gray-100 text-gray-600"
+                            : "bg-slate-100 text-slate-600"
                         )}
                       >
                         <RoleIcon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-gray-900">
+                        <span className="block text-sm font-semibold text-slate-900">
                           {meta.label}
                         </span>
                         <span className="block text-xs leading-relaxed text-muted-foreground">
@@ -580,7 +607,7 @@ export default function UsersPage() {
                   onChange={() => toggleDraftBranch(b.id)}
                   className="h-4 w-4 accent-gray-900"
                 />
-                <Store className="h-4 w-4 shrink-0 text-gray-400" />
+                <Store className="h-4 w-4 shrink-0 text-slate-400" />
                 <span className="font-medium">{b.name}</span>
                 <span className="text-xs text-muted-foreground">({b.code})</span>
                 {!b.isActive && (

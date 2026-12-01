@@ -8,6 +8,11 @@ import { refreshBranchContext } from "@/hooks/use-branch-context";
 import { toast } from "sonner";
 import { Loader2, Plus, Store, Pencil, Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -84,7 +89,7 @@ function LocationFields({
   const lngError = coordinateError(form.longitude, "Longitude", -180, 180);
 
   return (
-    <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
       <div>
         <p className="text-sm font-medium">Lokasi Penjemputan Kurir</p>
         <p className="text-[11px] text-muted-foreground">
@@ -290,25 +295,45 @@ export default function BranchSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Cabang</h1>
-          <p className="text-muted-foreground">
-            Kelola outlet — kode cabang dipakai di QR meja (contoh: /t/JKT/01)
-          </p>
-        </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4 mr-1" />
-          Tambah Cabang
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Pengaturan"
+        title="Cabang"
+        description="Kelola outlet Anda. Kode cabang dipakai pada QR meja, contoh: /t/JKT/01."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4 mr-1" />
+            Tambah Cabang
+          </Button>
+        }
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Cabang"
+          value={String(branches.length)}
+          hint="Outlet yang terdaftar"
+          tone="indigo"
+        />
+        <StatCard
+          label="Cabang Aktif"
+          value={String(branches.filter((b) => b.isActive).length)}
+          hint="Sedang beroperasi"
+          tone="emerald"
+        />
+        <StatCard
+          label="Cabang Nonaktif"
+          value={String(branches.filter((b) => !b.isActive).length)}
+          hint="Tidak bisa menerima pesanan"
+          tone="slate"
+        />
+      </SummaryStatGrid>
 
       {quota && (
         <div
           className={`rounded-xl border p-4 ${
             quota.used >= quota.limit
               ? "border-amber-300 bg-amber-50"
-              : "border-gray-200 bg-card"
+              : "border-slate-200 bg-card"
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -362,8 +387,8 @@ export default function BranchSettingsPage() {
           {branches.map((b) => (
             <div key={b.id} className="flex items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100">
-                  <Store className="h-5 w-5 text-gray-600" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100">
+                  <Store className="h-5 w-5 text-slate-600" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">

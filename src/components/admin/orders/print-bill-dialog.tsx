@@ -147,8 +147,8 @@ function BillHeader({
         />
       )}
       <h1 className="text-base font-bold uppercase tracking-wide">{siteName}</h1>
-      {restAddress && <p className="text-xs text-gray-600">{restAddress}</p>}
-      {restPhone && <p className="text-xs text-gray-600">Telp: {restPhone}</p>}
+      {restAddress && <p className="text-xs text-slate-600">{restAddress}</p>}
+      {restPhone && <p className="text-xs text-slate-600">Telp: {restPhone}</p>}
     </div>
   );
 }
@@ -184,7 +184,7 @@ function ProductTicket({
   });
 
   return (
-    <div className="bg-white text-gray-900 text-[13px] leading-relaxed">
+    <div className="bg-white text-slate-900 text-[13px] leading-relaxed">
       <BillHeader
         siteName={siteName}
         logoUrl={logoUrl}
@@ -195,7 +195,7 @@ function ProductTicket({
 
       {/* Ticket badge + product */}
       <div className="text-center mb-2">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
           Ticket Produk
         </p>
         <h2 className="text-lg font-bold leading-snug">{item.product.name}</h2>
@@ -207,27 +207,27 @@ function ProductTicket({
       {/* Order context — the identifier that ties the ticket to the order */}
       <div className="space-y-0.5">
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">No. Order</span>
+          <span className="text-slate-500">No. Order</span>
           <span className="font-mono font-medium">{order.orderNumber}</span>
         </div>
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Waktu</span>
+          <span className="text-slate-500">Waktu</span>
           <span>{orderDate}</span>
         </div>
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Tipe</span>
+          <span className="text-slate-500">Tipe</span>
           <span>{typeLabel}</span>
         </div>
         {order.orderType === "DINE_IN" && order.table && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Meja</span>
+            <span className="text-slate-500">Meja</span>
             <span>
               {order.table.name} ({order.table.number})
             </span>
           </div>
         )}
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Pelanggan</span>
+          <span className="text-slate-500">Pelanggan</span>
           <span>{order.customer?.name || "Tamu"}</span>
         </div>
       </div>
@@ -240,39 +240,39 @@ function ProductTicket({
         <div className="mt-2 border-t border-dashed border-gray-300 pt-2 space-y-0.5">
           {customizations?.selections &&
             customizations.selections.length > 0 && (
-              <div className="text-[12px] text-gray-700">
+              <div className="text-[12px] text-slate-700">
                 {customizations.selections.map((s, i) => (
                   <p key={i}>
-                    <span className="text-gray-500">{s.groupName}:</span>{" "}
+                    <span className="text-slate-500">{s.groupName}:</span>{" "}
                     {s.optionName}
                   </p>
                 ))}
               </div>
             )}
           {customizations?.addons && customizations.addons.length > 0 && (
-            <div className="text-[12px] text-gray-700">
+            <div className="text-[12px] text-slate-700">
               {customizations.addons.map((a, i) => (
                 <p key={i}>
-                  <span className="text-gray-500">Addon:</span> + {a.name} x
+                  <span className="text-slate-500">Addon:</span> + {a.name} x
                   {a.quantity}
                 </p>
               ))}
             </div>
           )}
           {(item.notes || customizations?.notes) && (
-            <p className="text-[12px] text-gray-700 italic">
+            <p className="text-[12px] text-slate-700 italic">
               Catatan: {item.notes || customizations?.notes}
             </p>
           )}
         </div>
       ) : (
-        <p className="mt-2 text-[12px] text-gray-400 italic">
+        <p className="mt-2 text-[12px] text-slate-400 italic">
           Tanpa variasi
         </p>
       )}
 
       {/* Footer */}
-      <div className="mt-4 pt-2 border-t-2 border-dashed border-gray-300 text-center text-xs text-gray-500">
+      <div className="mt-4 pt-2 border-t-2 border-dashed border-gray-300 text-center text-xs text-slate-500">
         <p>{order.orderNumber}</p>
         <p className="mt-0.5 font-mono text-[11px]">
           {item.product.name} — Qty 1
@@ -329,7 +329,7 @@ function FullBill({
   })();
 
   return (
-    <div className="bg-white text-gray-900 text-[13px] leading-relaxed">
+    <div className="bg-white text-slate-900 text-[13px] leading-relaxed">
       <BillHeader
         siteName={siteName}
         logoUrl={logoUrl}
@@ -340,27 +340,27 @@ function FullBill({
       {/* Order meta */}
       <div className="space-y-0.5">
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">No. Order</span>
+          <span className="text-slate-500">No. Order</span>
           <span className="font-mono font-medium">{order.orderNumber}</span>
         </div>
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Tanggal</span>
+          <span className="text-slate-500">Tanggal</span>
           <span>{orderDate}</span>
         </div>
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Tipe</span>
+          <span className="text-slate-500">Tipe</span>
           <span>{typeLabel}</span>
         </div>
         {order.orderType === "DINE_IN" && order.table && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Meja</span>
+            <span className="text-slate-500">Meja</span>
             <span>
               {order.table.name} ({order.table.number})
             </span>
           </div>
         )}
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Pelanggan</span>
+          <span className="text-slate-500">Pelanggan</span>
           <span>{order.customer?.name || "Tamu"}</span>
         </div>
         {/* Customer phone — only when the order actually carries one (the
@@ -369,7 +369,7 @@ function FullBill({
             (falls back to the raw value when it is not a valid ID number). */}
         {order.customer?.phone && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">No. HP</span>
+            <span className="text-slate-500">No. HP</span>
             <span>{formatPhoneDisplay(order.customer.phone)}</span>
           </div>
         )}
@@ -377,7 +377,7 @@ function FullBill({
             include name/code). Absent branch simply omits the row. */}
         {order.branch?.name && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Cabang</span>
+            <span className="text-slate-500">Cabang</span>
             <span>{order.branch.name}</span>
           </div>
         )}
@@ -385,7 +385,7 @@ function FullBill({
 
       {/* Items */}
       <div className="mt-3 border-t-2 border-dashed border-gray-300 pt-2">
-        <div className="flex justify-between font-semibold text-[13px] border-b border-gray-200 pb-1 mb-1">
+        <div className="flex justify-between font-semibold text-[13px] border-b border-slate-200 pb-1 mb-1">
           <span>Item</span>
           <span>Total</span>
         </div>
@@ -404,7 +404,7 @@ function FullBill({
               </div>
               {customizations?.selections &&
                 customizations.selections.length > 0 && (
-                  <div className="pl-3 text-[12px] text-gray-600">
+                  <div className="pl-3 text-[12px] text-slate-600">
                     {customizations.selections.map((s, i) => (
                       <p key={i}>
                         {s.groupName}: {s.optionName}
@@ -421,7 +421,7 @@ function FullBill({
                 )}
               {customizations?.addons &&
                 customizations.addons.length > 0 && (
-                  <div className="pl-3 text-[12px] text-gray-600">
+                  <div className="pl-3 text-[12px] text-slate-600">
                     {customizations.addons.map((a, i) => (
                       <p key={i}>
                         + {a.name} x{a.quantity}
@@ -430,7 +430,7 @@ function FullBill({
                   </div>
                 )}
               {item.notes && (
-                <p className="pl-3 text-[12px] text-gray-600 italic">
+                <p className="pl-3 text-[12px] text-slate-600 italic">
                   Catatan: {item.notes}
                 </p>
               )}
@@ -441,7 +441,7 @@ function FullBill({
               {(item.quantity > 1 ||
                 Number(item.unitPrice) !==
                   Number(item.totalPrice) / Math.max(item.quantity, 1)) && (
-                <p className="pl-3 text-[11px] text-gray-500">
+                <p className="pl-3 text-[11px] text-slate-500">
                   @ {rupiah(item.unitPrice)}
                 </p>
               )}
@@ -453,32 +453,32 @@ function FullBill({
       {/* Totals */}
       <div className="mt-2 border-t-2 border-dashed border-gray-300 pt-2 space-y-0.5">
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Subtotal</span>
+          <span className="text-slate-500">Subtotal</span>
           <span className="tabular-nums">{rupiah(order.subtotal)}</span>
         </div>
         {/* Promo code — the server-stored code only; the discount amount is
             never recomputed here (order.discount is the server value). */}
         {order.promoCode && order.promoCode.trim().length > 0 && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Promo</span>
+            <span className="text-slate-500">Promo</span>
             <span className="font-mono">{order.promoCode}</span>
           </div>
         )}
         {Number(order.discount) > 0 && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Diskon</span>
+            <span className="text-slate-500">Diskon</span>
             <span className="tabular-nums">-{rupiah(order.discount)}</span>
           </div>
         )}
         {Number(order.tax) > 0 && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Pajak</span>
+            <span className="text-slate-500">Pajak</span>
             <span className="tabular-nums">{rupiah(order.tax)}</span>
           </div>
         )}
         {Number(order.serviceCharge) > 0 && (
           <div className="flex justify-between gap-2">
-            <span className="text-gray-500">Biaya Layanan</span>
+            <span className="text-slate-500">Biaya Layanan</span>
             <span className="tabular-nums">{rupiah(order.serviceCharge)}</span>
           </div>
         )}
@@ -491,18 +491,18 @@ function FullBill({
       {/* Payment */}
       <div className="mt-3 border-t-2 border-dashed border-gray-300 pt-2 space-y-0.5">
         <div className="flex justify-between gap-2">
-          <span className="text-gray-500">Status Pembayaran</span>
+          <span className="text-slate-500">Status Pembayaran</span>
           <span className="font-medium">{payLabel}</span>
         </div>
         {latestPayment && (
           <>
             <div className="flex justify-between gap-2">
-              <span className="text-gray-500">Metode</span>
+              <span className="text-slate-500">Metode</span>
               <span>{methodLabel || "—"}</span>
             </div>
             {latestPayment.paidAt && (
               <div className="flex justify-between gap-2">
-                <span className="text-gray-500">Dibayar</span>
+                <span className="text-slate-500">Dibayar</span>
                 <span>
                   {new Date(latestPayment.paidAt).toLocaleString("id-ID", {
                     dateStyle: "medium",
@@ -519,7 +519,7 @@ function FullBill({
               latestPayment.expiresAt &&
               !Number.isNaN(new Date(latestPayment.expiresAt).getTime()) && (
                 <div className="flex justify-between gap-2">
-                  <span className="text-gray-500">Berlaku s/d</span>
+                  <span className="text-slate-500">Berlaku s/d</span>
                   <span>
                     {new Date(latestPayment.expiresAt).toLocaleString("id-ID", {
                       dateStyle: "medium",
@@ -533,13 +533,13 @@ function FullBill({
         {cashierAudit && (
           <>
             <div className="flex justify-between gap-2">
-              <span className="text-gray-500">Uang Diterima</span>
+              <span className="text-slate-500">Uang Diterima</span>
               <span className="tabular-nums">
                 {rupiah(cashierAudit.amountReceived)}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-gray-500">Kembalian</span>
+              <span className="text-slate-500">Kembalian</span>
               <span className="tabular-nums">
                 {rupiah(cashierAudit.changeAmount)}
               </span>
@@ -549,7 +549,7 @@ function FullBill({
       </div>
 
       {/* Footer */}
-      <div className="mt-4 pt-2 border-t-2 border-dashed border-gray-300 text-center text-xs text-gray-500">
+      <div className="mt-4 pt-2 border-t-2 border-dashed border-gray-300 text-center text-xs text-slate-500">
         <p>Terima kasih atas kunjungan Anda</p>
         <p className="mt-0.5 font-mono text-[11px]">{order.orderNumber}</p>
       </div>
@@ -620,7 +620,7 @@ export function PrintBillDialog({
   const billBody =
     mode === "all" ? (
       <div
-        className={`bill-inner mx-auto bg-white text-gray-900 ${paperWidthClass()} px-1 py-2 text-[13px] leading-relaxed`}
+        className={`bill-inner mx-auto bg-white text-slate-900 ${paperWidthClass()} px-1 py-2 text-[13px] leading-relaxed`}
       >
         <FullBill
           order={order}
@@ -635,7 +635,7 @@ export function PrintBillDialog({
         {tickets.map(({ item, key }, index) => (
           <div
             key={key}
-            className={`bill-inner mx-auto bg-white text-gray-900 ${paperWidthClass()} px-1 py-2 text-[13px] leading-relaxed ${
+            className={`bill-inner mx-auto bg-white text-slate-900 ${paperWidthClass()} px-1 py-2 text-[13px] leading-relaxed ${
               index < tickets.length - 1 ? "print:break-after-page" : ""
             }`}
           >
@@ -667,14 +667,14 @@ export function PrintBillDialog({
                 className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
                   mode === opt.value
                     ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    : "border-gray-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
-          <span className="rounded-full border border-gray-300 px-3 py-1 text-xs text-gray-600">Thermal 80 mm</span>
+          <span className="rounded-full border border-gray-300 px-3 py-1 text-xs text-slate-600">Thermal 80 mm</span>
           <Button onClick={() => void printReceiptSmart()}>
             <Printer className="h-4 w-4 mr-1" />
             Cetak
@@ -683,7 +683,7 @@ export function PrintBillDialog({
 
         {/* Hint (never printed) */}
         {mode === "perProduct" && (
-          <p className="print:hidden text-xs text-gray-500 shrink-0">
+          <p className="print:hidden text-xs text-slate-500 shrink-0">
             {tickets.length} ticket akan dicetak — 1 halaman per unit produk
             (Qty 1 per ticket).
           </p>

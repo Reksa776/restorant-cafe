@@ -122,8 +122,8 @@ function DetailRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-gray-100 py-2 last:border-0">
-      <dt className="shrink-0 text-sm text-gray-500">{label}</dt>
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2 last:border-0">
+      <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
       <dd className="min-w-0 text-right text-sm font-medium break-words">
         {children}
       </dd>
@@ -228,7 +228,7 @@ export default function AccountReservationDetailPage() {
     return (
       <div className="space-y-4 pb-8">
         <Skeleton className="h-5 w-24" />
-        <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-2">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-3 w-48" />
           <Skeleton className="h-3 w-32" />
@@ -243,15 +243,15 @@ export default function AccountReservationDetailPage() {
   if (!customer) {
     return (
       <div className="space-y-4 pb-8">
-        <h1 className="text-xl font-bold text-gray-900">Detail Reservasi</h1>
-        <p className="text-xs text-gray-500 mt-0.5">
+        <h1 className="text-xl font-bold text-slate-900">Detail Reservasi</h1>
+        <p className="text-xs text-slate-500 mt-0.5">
           Masuk untuk melihat detail reservasi Anda
         </p>
 
-        <div className="bg-white rounded-xl border border-gray-200 p-6 text-center">
-          <User className="h-8 w-8 mx-auto text-gray-300" />
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 text-center">
+          <User className="h-8 w-8 mx-auto text-slate-300" />
           <p className="mt-2 font-semibold text-sm">Belum masuk</p>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Masuk atau daftar untuk melihat detail reservasi Anda.
           </p>
           <button
@@ -280,7 +280,7 @@ export default function AccountReservationDetailPage() {
     return (
       <div className="space-y-4 pb-8">
         <Skeleton className="h-5 w-24" />
-        <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-2">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-3 w-48" />
           <Skeleton className="h-3 w-32" />
@@ -293,8 +293,8 @@ export default function AccountReservationDetailPage() {
     return (
       <div className="space-y-4 pb-8">
         <div className="flex flex-col items-center justify-center py-14 text-center px-4">
-          <AlertCircle className="h-8 w-8 text-red-400 mb-2" />
-          <p className="text-sm text-gray-600">{error || "Reservasi tidak ditemukan."}</p>
+          <AlertCircle className="h-8 w-8 text-rose-400 mb-2" />
+          <p className="text-sm text-slate-600">{error || "Reservasi tidak ditemukan."}</p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
@@ -302,13 +302,13 @@ export default function AccountReservationDetailPage() {
                 setError(null);
                 setReloadKey((k) => k + 1);
               }}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 transition-colors"
             >
               Coba Lagi
             </button>
             <Link
               href="/account"
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 transition-colors"
             >
               Kembali
             </Link>
@@ -328,13 +328,13 @@ export default function AccountReservationDetailPage() {
   return (
     <div className="space-y-4 pb-16">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+        <h1 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
           <CalendarDays className="h-5 w-5 text-brand-primary" />
           Detail Reservasi
         </h1>
         <Link
           href="/account"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-brand-primary transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-primary transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Kembali
@@ -342,34 +342,34 @@ export default function AccountReservationDetailPage() {
       </div>
 
       {/* Header — code (copyable) + status */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-gray-400 mb-1">Kode Reservasi</p>
+            <p className="text-xs text-slate-400 mb-1">Kode Reservasi</p>
             <button
               type="button"
               onClick={handleCopyCode}
-              className="inline-flex items-center gap-1.5 font-mono text-base font-bold tracking-wide text-gray-900 hover:text-brand-primary transition-colors"
+              className="inline-flex items-center gap-1.5 font-mono text-base font-bold tracking-wide text-slate-900 hover:text-brand-primary transition-colors"
               aria-label="Salin kode reservasi"
             >
               {reservation.code}
               {copied ? (
-                <Check className="h-4 w-4 text-green-600" />
+                <Check className="h-4 w-4 text-emerald-600" />
               ) : (
-                <Copy className="h-4 w-4 text-gray-400" />
+                <Copy className="h-4 w-4 text-slate-400" />
               )}
             </button>
           </div>
           <ReservationStatusBadge status={reservation.status} />
         </div>
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs text-slate-500">
           {branding.siteName || "Restoran"} · {reservation.guestName}
         </p>
       </div>
 
       {/* QR Reservasi — payload is ONLY the reservation code (no PII). */}
-      <div className="bg-white rounded-xl border border-gray-200 p-5 text-center">
-        <p className="text-sm font-semibold text-gray-900">QR Reservasi</p>
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 text-center">
+        <p className="text-sm font-semibold text-slate-900">QR Reservasi</p>
         <div className="mt-3 flex justify-center">
           <QrCodeDisplay
             value={reservationQrPayload(reservation.code)}
@@ -377,7 +377,7 @@ export default function AccountReservationDetailPage() {
             ariaLabel={`QR reservasi ${reservation.code}`}
           />
         </div>
-        <p className="mt-3 text-xs text-gray-500">
+        <p className="mt-3 text-xs text-slate-500">
           Tunjukkan QR ini ke kasir saat datang
         </p>
       </div>
@@ -387,7 +387,7 @@ export default function AccountReservationDetailPage() {
       </div>
 
       {/* Reservation info */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
         <dl>
           <DetailRow label="Restoran">
             {branding.siteName || "Restoran"}
@@ -432,7 +432,7 @@ export default function AccountReservationDetailPage() {
         </dl>
 
         {hasTimeline && (
-          <div className="mt-4 border-t border-gray-100 pt-1">
+          <div className="mt-4 border-t border-slate-100 pt-1">
             <p className="my-1 text-sm font-semibold">Riwayat Status</p>
             <dl>
               {reservation.confirmedAt && (
@@ -457,7 +457,7 @@ export default function AccountReservationDetailPage() {
               )}
             </dl>
             {reservation.cancelReason && (
-              <div className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+              <div className="mt-2 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-800">
                 <span className="font-medium">Alasan: </span>
                 {reservation.cancelReason}
               </div>
@@ -517,7 +517,7 @@ export default function AccountReservationDetailPage() {
               />
             </div>
             {cancelError && (
-              <div className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div className="flex items-start gap-1.5 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{cancelError}</span>
               </div>

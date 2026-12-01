@@ -50,7 +50,7 @@ const PAYMENT_STATUS_META: Record<string, { label: string; cls: string }> = {
   PENDING: { label: "Menunggu", cls: "bg-yellow-100 text-yellow-700" },
   FAILED: { label: "Gagal", cls: "bg-red-100 text-red-700" },
   EXPIRED: { label: "Kedaluwarsa", cls: "bg-orange-100 text-orange-700" },
-  CANCELLED: { label: "Dibatalkan", cls: "bg-gray-100 text-gray-600" },
+  CANCELLED: { label: "Dibatalkan", cls: "bg-slate-100 text-slate-600" },
 };
 
 const ORDER_TYPE_LABEL: Record<string, string> = {
@@ -242,11 +242,11 @@ export default function CashierSalesPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Riwayat Penjualan</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Riwayat Penjualan</h1>
         </div>
         <div className="flex flex-col items-center justify-center py-16 space-y-3 text-center">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-sm text-gray-600">{error.message}</p>
+          <p className="text-sm text-slate-600">{error.message}</p>
           {error.retryable && (
             <Button variant="outline" size="sm" onClick={() => load()}>
               <RefreshCw className="h-4 w-4 mr-2" />
@@ -263,7 +263,7 @@ export default function CashierSalesPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">
             {isAdmin ? "Riwayat Penjualan" : "Riwayat Penjualan Saya"}
           </h1>
           <p className="text-muted-foreground">
@@ -333,7 +333,7 @@ export default function CashierSalesPage() {
                 className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
                   period === p.value
                     ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    : "border-gray-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -531,7 +531,7 @@ export default function CashierSalesPage() {
                 <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                   {t.shiftNumber || "—"}
                   {t.branchCode ? (
-                    <span className="ml-1 rounded bg-gray-100 px-1 py-0.5 text-[10px]">
+                    <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px]">
                       {t.branchCode}
                     </span>
                   ) : null}

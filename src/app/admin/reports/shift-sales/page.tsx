@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/saas-surface";
 import {
   Loader2,
   RefreshCw,
@@ -130,26 +131,27 @@ export default function ShiftSalesReportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">Laporan Penjualan per Giliran Kasir</h1>
-          <p className="text-gray-500">Ringkasan penjualan untuk setiap giliran kasir</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
-            Muat Ulang
-          </Button>
-          <Button size="sm" onClick={handleExport} disabled={isExporting}>
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4 mr-2" />
-            )}
-            Unduh Laporan
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Laporan"
+        title="Laporan Penjualan per Giliran Kasir"
+        description="Ringkasan penjualan untuk setiap giliran kasir"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => loadReport()} disabled={isLoading}>
+          <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
+          Muat Ulang
+        </Button>
+        <Button size="sm" onClick={handleExport} disabled={isExporting}>
+          {isExporting ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4 mr-2" />
+          )}
+          Unduh Laporan
+        </Button>
+          </div>
+        }
+      />
 
       <ReportSubNav />
 
@@ -163,8 +165,8 @@ export default function ShiftSalesReportPage() {
                 onClick={() => setPeriod(p.value)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   period === p.value
-                    ? "bg-gray-900 text-white border-gray-900"
-                    : "border-gray-300 text-gray-600 hover:bg-gray-100"
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {p.label}
@@ -174,19 +176,19 @@ export default function ShiftSalesReportPage() {
 
           {period === "custom" && (
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm text-gray-600">Dari</label>
+              <label className="text-sm text-slate-600">Dari</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
-              <label className="text-sm text-gray-600">sampai</label>
+              <label className="text-sm text-slate-600">sampai</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"
               />
               <Button variant="secondary" size="sm" onClick={() => loadReport()}>
                 Terapkan
@@ -194,11 +196,11 @@ export default function ShiftSalesReportPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-gray-100">
+          <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-slate-100">
             <ReportBranchFilter />
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Status</span>
+              <span className="text-xs text-slate-500">Status</span>
               <Select value={shiftStatus} onValueChange={(v) => v !== null && setShiftStatus(v)}>
                 <SelectTrigger className="w-[130px] text-sm h-8">
                   <SelectValue>
@@ -219,7 +221,7 @@ export default function ShiftSalesReportPage() {
           </div>
 
           {report && (
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Periode:{" "}
               {new Date(report.range.start).toLocaleDateString("id-ID")} —{" "}
               {new Date(report.range.end).toLocaleDateString("id-ID")}
@@ -230,12 +232,12 @@ export default function ShiftSalesReportPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
-          <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : error ? (
         <div className="flex flex-col items-center justify-center py-16 space-y-3">
           <AlertCircle className="h-10 w-10 text-red-500" />
-          <p className="text-gray-600">{error}</p>
+          <p className="text-slate-600">{error}</p>
           <Button variant="outline" onClick={() => loadReport()}>
             Coba Lagi
           </Button>
@@ -271,14 +273,14 @@ export default function ShiftSalesReportPage() {
             </CardHeader>
             <CardContent>
               {report.items.length === 0 ? (
-                <p className="text-sm text-gray-500 py-8 text-center">
+                <p className="text-sm text-slate-500 py-8 text-center">
                   Tidak ada data shift pada periode ini
                 </p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b text-left text-gray-500">
+                      <tr className="border-b text-left text-slate-500">
                         <th className="pb-2 font-medium">Giliran Kasir</th>
                         <th className="pb-2 font-medium">Kasir</th>
                         <th className="pb-2 font-medium">Status</th>
@@ -303,13 +305,13 @@ export default function ShiftSalesReportPage() {
                               className={
                                 s.status === "OPEN"
                                   ? "bg-green-100 text-green-800"
-                                  : "bg-gray-100 text-gray-600"
+                                  : "bg-slate-100 text-slate-600"
                               }
                             >
                               {s.status === "OPEN" ? "Buka" : "Tutup"}
                             </Badge>
                           </td>
-                          <td className="py-2 text-xs text-gray-500">
+                          <td className="py-2 text-xs text-slate-500">
                             {new Date(s.openedAt).toLocaleString("id-ID", {
                               day: "2-digit",
                               month: "short",

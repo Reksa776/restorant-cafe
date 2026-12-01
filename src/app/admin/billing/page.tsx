@@ -1,5 +1,7 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/saas-surface";
+
 import { useCallback, useEffect, useState } from "react";
 import {
   Check,
@@ -74,10 +76,10 @@ function Stat({
   hint?: string;
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-3">
-      <p className="text-[11px] uppercase tracking-wide text-gray-500">{label}</p>
-      <p className="mt-0.5 text-lg font-bold text-gray-900">{value}</p>
-      {hint && <p className="text-[11px] text-gray-500">{hint}</p>}
+    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+      <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="mt-0.5 text-lg font-bold text-slate-900">{value}</p>
+      {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
     </div>
   );
 }
@@ -169,7 +171,7 @@ export default function BillingPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-24 text-gray-400">
+      <div className="flex items-center justify-center py-24 text-slate-400">
         <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
@@ -177,12 +179,10 @@ export default function BillingPage() {
 
   if (!data) {
     return (
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold">Paket &amp; Billing</h1>
-        <p className="text-gray-500">
-          Data billing tidak dapat dimuat. Muat ulang halaman ini.
-        </p>
-      </div>
+      <PageHeader
+        title="Paket & Tagihan"
+        description="Data paket tidak dapat dimuat. Muat ulang halaman ini."
+      />
     );
   }
 
@@ -198,12 +198,11 @@ export default function BillingPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Paket &amp; Billing</h1>
-        <p className="text-gray-500">
-          Kelola langganan, kuota cabang, dan riwayat tagihan restoran Anda.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Pengaturan Toko"
+        title="Paket & Tagihan"
+        description="Kelola paket langganan, jumlah cabang, dan riwayat tagihan toko Anda."
+      />
 
       {/* ===== Status paket aktif ===== */}
       <Card>
@@ -225,7 +224,7 @@ export default function BillingPage() {
               {SUBSCRIPTION_STATUS_LABEL[subscription.status] ??
                 subscription.status}
             </Badge>
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-slate-500">
               {subscription.billingCycle === "YEARLY" ? "Tahunan" : "Bulanan"}
             </span>
           </div>
@@ -260,7 +259,7 @@ export default function BillingPage() {
             />
           </div>
 
-          <p className="flex items-center gap-1.5 text-xs text-gray-500">
+          <p className="flex items-center gap-1.5 text-xs text-slate-500">
             <Users className="h-3.5 w-3.5" />
             Staf terpakai: {usage.staff.used}
             {usage.staff.limit ? ` / ${usage.staff.limit}` : " (unlimited)"}
@@ -278,14 +277,14 @@ export default function BillingPage() {
       {/* ===== Upgrade paket ===== */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold">Upgrade Paket</h2>
-        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
           <button
             type="button"
             onClick={() => setCycle("MONTHLY")}
             className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               cycle === "MONTHLY"
                 ? "bg-brand-primary text-brand-primary-foreground"
-                : "text-gray-600 hover:bg-gray-50"
+                : "text-slate-600 hover:bg-slate-50"
             }`}
           >
             Bulanan
@@ -296,7 +295,7 @@ export default function BillingPage() {
             className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               cycle === "YEARLY"
                 ? "bg-brand-primary text-brand-primary-foreground"
-                : "text-gray-600 hover:bg-gray-50"
+                : "text-slate-600 hover:bg-slate-50"
             }`}
           >
             Tahunan
@@ -342,14 +341,14 @@ export default function BillingPage() {
                       </Badge>
                     )}
                   </CardTitle>
-                  <p className="text-xs text-gray-500">{plan.tagline}</p>
+                  <p className="text-xs text-slate-500">{plan.tagline}</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
                     <span className="text-2xl font-bold">
                       {formatRupiah(price)}
                     </span>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-slate-500">
                       /{cycle === "YEARLY" ? "tahun" : "bulan"}
                     </span>
                     {cycle === "YEARLY" && plan.monthlyPrice > 0 && (
@@ -364,7 +363,7 @@ export default function BillingPage() {
                     {plan.highlights.map((item) => (
                       <li
                         key={item}
-                        className="flex items-start gap-1.5 text-xs text-gray-600"
+                        className="flex items-start gap-1.5 text-xs text-slate-600"
                       >
                         <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
                         {item}
@@ -404,13 +403,13 @@ export default function BillingPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {!currentPlan?.canBuyBranchAddon ? (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-600">
               Paket Starter hanya mendukung 1 cabang utama. Upgrade ke Basic
               atau lebih tinggi untuk membeli Add-On Cabang Baru.
             </p>
           ) : (
             <>
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-slate-600">
                 Setiap add-on menambah 1 kuota cabang baru di luar cabang utama.
                 Harga per cabang untuk paket {subscription.planName}:{" "}
                 <span className="font-semibold">
@@ -428,7 +427,7 @@ export default function BillingPage() {
                     className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
                       addonQty === qty
                         ? "border-brand-primary bg-brand-secondary text-brand-secondary-foreground"
-                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     +{qty} cabang
@@ -442,7 +441,7 @@ export default function BillingPage() {
                   <span className="text-lg font-bold">
                     {formatRupiah(addonUnitPrice * addonQty)}
                   </span>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-slate-500">
                     {" "}
                     /{cycle === "YEARLY" ? "tahun" : "bulan"}
                   </span>
@@ -479,14 +478,14 @@ export default function BillingPage() {
         </CardHeader>
         <CardContent>
           {data.invoices.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-500">
+            <p className="py-6 text-center text-sm text-slate-500">
               Belum ada invoice.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500">
+                  <tr className="border-b text-left text-xs uppercase tracking-wide text-slate-500">
                     <th className="py-2 pr-3">Invoice</th>
                     <th className="py-2 pr-3">Tanggal</th>
                     <th className="py-2 pr-3">Jenis</th>
@@ -507,13 +506,13 @@ export default function BillingPage() {
                         <td className="py-2.5 pr-3 font-mono text-xs">
                           {invoice.invoiceNumber}
                         </td>
-                        <td className="py-2.5 pr-3 text-gray-600">
+                        <td className="py-2.5 pr-3 text-slate-600">
                           {formatDate(invoice.createdAt)}
                         </td>
-                        <td className="py-2.5 pr-3 text-gray-600">
+                        <td className="py-2.5 pr-3 text-slate-600">
                           {INVOICE_TYPE_LABEL[invoice.type] ?? invoice.type}
                         </td>
-                        <td className="py-2.5 pr-3 text-gray-600">
+                        <td className="py-2.5 pr-3 text-slate-600">
                           {invoice.targetPlanCode}
                           {invoice.addonBranchesQty > 0
                             ? ` · +${invoice.addonBranchesQty} cabang`
@@ -529,7 +528,7 @@ export default function BillingPage() {
                                 ? "bg-emerald-100 text-emerald-800"
                                 : invoice.status === "PENDING"
                                   ? "bg-amber-100 text-amber-800"
-                                  : "bg-gray-100 text-gray-600"
+                                  : "bg-slate-100 text-slate-600"
                             }
                           >
                             {INVOICE_STATUS_LABEL[invoice.status] ??
@@ -553,7 +552,7 @@ export default function BillingPage() {
                                 type="button"
                                 onClick={() => handleConfirmMock(invoice)}
                                 disabled={busy !== null}
-                                className="text-xs font-medium text-gray-600 hover:text-black disabled:opacity-50"
+                                className="text-xs font-medium text-slate-600 hover:text-black disabled:opacity-50"
                               >
                                 {busy === `confirm-${invoice.id}` ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -563,7 +562,7 @@ export default function BillingPage() {
                               </button>
                             )}
                             {invoice.status !== "PENDING" && !canPay && (
-                              <span className="text-xs text-gray-400">-</span>
+                              <span className="text-xs text-slate-400">-</span>
                             )}
                           </div>
                         </td>

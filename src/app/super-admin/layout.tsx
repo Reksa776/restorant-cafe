@@ -119,13 +119,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-500 text-white">
+      <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-4">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm">
           <ShieldCheck className="h-5 w-5" />
         </span>
         <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-bold text-white">{APP_NAME}</p>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-300">
+          <p className="truncate text-sm font-bold text-slate-900">{APP_NAME}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-indigo-500">
             Pengelola Aplikasi
           </p>
         </div>
@@ -134,7 +134,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
         {NAVIGATION.map((group) => (
           <div key={group.section} className="space-y-1">
-            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
               {group.section}
             </p>
             {group.items.map((item) => {
@@ -148,10 +148,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   href={item.href}
                   onClick={onNavigate}
                   className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors",
                     active
-                      ? "bg-indigo-500 text-white"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                   )}
                 >
                   <item.icon className="h-4.5 w-4.5 shrink-0" />
@@ -163,14 +163,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        <p className="px-2 pb-2 text-[10px] leading-relaxed text-slate-500">
+      <div className="border-t border-slate-100 p-3">
+        <p className="px-2 pb-2 text-[10px] leading-relaxed text-slate-400">
           Akun ini mengelola seluruh toko di aplikasi. Tidak terikat pada satu
           usaha.
         </p>
         <Button
           variant="ghost"
-          className="w-full justify-start text-slate-300 hover:bg-white/5 hover:text-white"
+          className="w-full justify-start text-slate-600 hover:bg-slate-50 hover:text-slate-900"
           onClick={handleLogout}
           disabled={isLoggingOut}
           aria-busy={isLoggingOut}
@@ -204,8 +204,8 @@ export default function SuperAdminLayout({
   }, [open]);
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 bg-slate-950 lg:block">
+    <div className="min-h-screen bg-slate-50/70">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-slate-200/80 bg-white lg:block">
         <SidebarContent />
       </aside>
 
@@ -236,13 +236,13 @@ export default function SuperAdminLayout({
       <aside
         aria-label="Menu navigasi pengelola aplikasi"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-slate-950 shadow-xl transition-transform duration-200 lg:hidden",
+          "fixed inset-y-0 left-0 z-50 w-64 border-r border-slate-200/80 bg-white shadow-xl transition-transform duration-200 lg:hidden",
           open ? "translate-x-0" : "-translate-x-full"
         )}
       >
         <Button
           variant="ghost"
-          className="absolute top-3 right-3 z-10 h-10 w-10 px-0 text-white hover:bg-white/10"
+          className="absolute top-3 right-3 z-10 h-10 w-10 px-0 text-slate-600 hover:bg-slate-100"
           onClick={() => setOpen(false)}
           aria-label="Tutup menu navigasi"
         >
@@ -252,7 +252,7 @@ export default function SuperAdminLayout({
       </aside>
 
       <main className="lg:ml-64">
-        <div className="p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-8">
+        <div className="mx-auto w-full max-w-[1440px] p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-8">
           {children}
         </div>
       </main>

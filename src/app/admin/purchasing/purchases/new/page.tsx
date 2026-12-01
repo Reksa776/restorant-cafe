@@ -257,7 +257,7 @@ export default function NewPurchasePage() {
 
   if (loadingOptions) {
     return (
-      <div className="flex items-center justify-center py-16 text-gray-400">
+      <div className="flex items-center justify-center py-16 text-slate-400">
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     );
@@ -266,8 +266,8 @@ export default function NewPurchasePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Buat Pembelian Bahan Baku</h1>
-        <p className="text-gray-500">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]">Buat Pembelian Bahan Baku</h1>
+        <p className="text-slate-500">
           Pembelian draft — stok bahan baku dan WAC diperbarui setelah barang diterima
         </p>
       </div>
@@ -360,9 +360,9 @@ export default function NewPurchasePage() {
                   onChange={(e) => setShowAllIngredients(e.target.checked)}
                   className="mt-0.5 h-4 w-4 rounded border-gray-300"
                 />
-                <span className="text-gray-700">
+                <span className="text-slate-700">
                   Tampilkan semua bahan baku
-                  <span className="block text-xs text-gray-500">
+                  <span className="block text-xs text-slate-500">
                     {showAllIngredients
                       ? `Menampilkan seluruh ${ingredients.length} bahan baku master.`
                       : `Menampilkan ${supplierIngredientIds.size} bahan baku yang disuplai ${selectedSupplier.name}.`}
@@ -378,7 +378,7 @@ export default function NewPurchasePage() {
                 </Link>
                 <Link
                   href="/admin/purchasing/suppliers"
-                  className="font-medium text-gray-600 hover:underline"
+                  className="font-medium text-slate-600 hover:underline"
                 >
                   Atur bahan baku pemasok
                 </Link>
@@ -395,7 +395,7 @@ export default function NewPurchasePage() {
                 className="grid grid-cols-12 items-end gap-2 rounded-lg border border-blue-50 p-3"
               >
                 <div className="col-span-12 space-y-1 sm:col-span-4">
-                  <Label className="text-xs text-gray-500">Bahan Baku</Label>
+                  <Label className="text-xs text-slate-500">Bahan Baku</Label>
                   <Select
                     value={it.ingredientId}
                     onValueChange={(v) =>
@@ -409,7 +409,7 @@ export default function NewPurchasePage() {
                     </SelectTrigger>
                     <SelectContent>
                       {availableIngredients.length === 0 ? (
-                        <div className="px-2 py-2 text-xs text-gray-500">
+                        <div className="px-2 py-2 text-xs text-slate-500">
                           Pemasok ini belum punya bahan baku tertaut.
                         </div>
                       ) : (
@@ -423,7 +423,7 @@ export default function NewPurchasePage() {
                   </Select>
                 </div>
                 <div className="col-span-3 space-y-1 sm:col-span-2">
-                  <Label className="text-xs text-gray-500">Jumlah</Label>
+                  <Label className="text-xs text-slate-500">Jumlah</Label>
                   <Input
                     type="number"
                     min={0.001}
@@ -437,7 +437,7 @@ export default function NewPurchasePage() {
                   />
                 </div>
                 <div className="col-span-3 space-y-1 sm:col-span-2">
-                  <Label className="text-xs text-gray-500">Satuan</Label>
+                  <Label className="text-xs text-slate-500">Satuan</Label>
                   <Select value={it.unit ?? "__none__"} onValueChange={(unit) => setIngredientItem(index, { unit: unit ?? "" })} disabled={!selectedIng}>
                     <SelectTrigger className="h-9"><SelectValue placeholder="Satuan" /></SelectTrigger>
                     <SelectContent>
@@ -446,7 +446,7 @@ export default function NewPurchasePage() {
                   </Select>
                 </div>
                 <div className="col-span-3 space-y-1 sm:col-span-2">
-                  <Label className="text-xs text-gray-500">Harga per {it.unit || "satuan"}</Label>
+                  <Label className="text-xs text-slate-500">Harga per {it.unit || "satuan"}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -461,7 +461,7 @@ export default function NewPurchasePage() {
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <p className="text-right text-sm font-medium tabular-nums text-gray-600">
+                  <p className="text-right text-sm font-medium tabular-nums text-slate-600">
                     {rupiah(lt)}
                   </p>
                 </div>
@@ -469,7 +469,7 @@ export default function NewPurchasePage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-9 w-9 text-gray-400"
+                    className="h-9 w-9 text-slate-400"
                     onClick={() => removeIngredientItem(index)}
                     aria-label="Hapus bahan baku"
                   >
@@ -487,7 +487,7 @@ export default function NewPurchasePage() {
         <CardContent className="pt-6">
           <div className="flex flex-col items-end gap-3">
             <div className="text-right">
-              <p className="text-sm text-gray-500">Total Pembelian</p>
+              <p className="text-sm text-slate-500">Total Pembelian</p>
               <p className="text-2xl font-bold tabular-nums">{rupiah(total)}</p>
             </div>
             <div className="flex gap-2">

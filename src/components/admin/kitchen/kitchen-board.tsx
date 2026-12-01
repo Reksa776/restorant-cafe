@@ -115,7 +115,7 @@ export function KitchenBoard({ orders, onActionDone }: KitchenBoardProps) {
                 {col.label}
               </span>
             </div>
-            <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-bold text-gray-600">
+            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
               {col.items.length}
             </span>
           </div>
@@ -126,7 +126,7 @@ export function KitchenBoard({ orders, onActionDone }: KitchenBoardProps) {
       {totalActive === 0 && (
         <div className="flex-1 flex flex-col items-center justify-center text-center py-16">
           <ChefHat className="h-16 w-16 text-gray-300 mb-4" />
-          <p className="text-lg font-medium text-gray-400">
+          <p className="text-lg font-medium text-slate-400">
             Belum ada pesanan di dapur
           </p>
           <p className="text-sm text-gray-300 mt-1">
@@ -145,7 +145,7 @@ export function KitchenBoard({ orders, onActionDone }: KitchenBoardProps) {
             >
               <div className="flex-1 overflow-y-auto space-y-3 pr-1 kitchen-scroll">
                 {col.items.length === 0 && (
-                  <div className="flex items-center justify-center h-24 text-xs text-gray-400">
+                  <div className="flex items-center justify-center h-24 text-xs text-slate-400">
                     Kosong
                   </div>
                 )}

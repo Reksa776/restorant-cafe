@@ -7,6 +7,7 @@ import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
 import { FloorLayoutEditor } from "@/components/admin/table-layout/floor-layout-editor";
 import { ReportBranchFilter } from "@/components/admin/reports/report-branch-filter";
+import { PageHeader } from "@/components/ui/saas-surface";
 
 /**
  * Admin/Cashier floor layout editor — visual arrangement of tables per branch.
@@ -30,21 +31,20 @@ export default function TableLayoutPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Layout Cafe</h1>
-          <p className="text-gray-500">
-            {isAdminReview
-              ? "Review layout meja per cabang. Perubahan layout dilakukan kasir di lokasi cabang."
-              : "Susun meja dan buat zona area merokok, bebas asap rokok, atau teras di denah. Perubahan berlaku setelah disimpan."}
-          </p>
-        </div>
-        <ReportBranchFilter />
-      </div>
+      <PageHeader
+        eyebrow="Operasional Harian"
+        title="Denah Meja"
+        description={
+          isAdminReview
+            ? "Tinjau susunan meja per cabang. Perubahan denah dilakukan kasir di lokasi cabang."
+            : "Susun meja dan buat zona area merokok, bebas asap rokok, atau teras di denah. Perubahan berlaku setelah disimpan."
+        }
+        actions={<ReportBranchFilter />}
+      />
 
       {branchCtxLoading ? (
         <Card>
-          <CardContent className="flex items-center justify-center gap-2 py-16 text-gray-500">
+          <CardContent className="flex items-center justify-center gap-2 py-16 text-slate-500">
             <Loader2 className="h-5 w-5 animate-spin" />
             Memuat cabang…
           </CardContent>
@@ -56,7 +56,7 @@ export default function TableLayoutPage() {
             <p className="text-base font-medium text-gray-800">
               Pilih cabang terlebih dahulu
             </p>
-            <p className="max-w-md text-sm text-gray-500">
+            <p className="max-w-md text-sm text-slate-500">
               Layout disusun per cabang. Gunakan pemilih cabang di pojok kanan
               atas untuk memilih satu cabang.
             </p>

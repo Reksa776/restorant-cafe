@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  EmptyStateCard,
+  FilterToolbar,
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -110,6 +117,8 @@ interface BomTarget {
 export default function MenuPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [menuSearch, setMenuSearch] = useState("");
+  const [menuCategory, setMenuCategory] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
 
   // Category form state
@@ -761,16 +770,54 @@ export default function MenuPage() {
     }
   };
 
+  // Daftar produk yang sudah disaring pencarian + kategori.
+  const visibleProducts = products.filter((prod) => {
+    const matchCategory =
+      menuCategory === "all" || prod.category.id === menuCategory;
+    const keyword = menuSearch.trim().toLowerCase();
+    const matchSearch =
+      keyword === "" || prod.name.toLowerCase().includes(keyword);
+    return matchCategory && matchSearch;
+  });
+
   // ============================================================
   // Render
   // ============================================================
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Menu</h1>
-        <p className="text-gray-500">Kelola menu restoran</p>
-      </div>
+      <PageHeader
+        eyebrow="Katalog"
+        title="Menu"
+        description="Semua makanan dan minuman yang bisa dipesan pelanggan, lengkap dengan kategori dan ketersediaannya."
+      />
+
+      <SummaryStatGrid>
+        <StatCard
+          label="Total Menu"
+          value={String(products.length)}
+          hint="Seluruh produk di daftar"
+          tone="indigo"
+        />
+        <StatCard
+          label="Menu Aktif"
+          value={String(products.filter((p) => p.isAvailable).length)}
+          hint="Bisa dipesan pelanggan"
+          tone="emerald"
+        />
+        <StatCard
+          label="Menu Tidak Tersedia"
+          value={String(products.filter((p) => !p.isAvailable).length)}
+          hint="Sementara disembunyikan"
+          tone="rose"
+        />
+        <StatCard
+          label="Kategori"
+          value={String(categories.length)}
+          hint="Kelompok menu yang tampil"
+          tone="violet"
+        />
+      </SummaryStatGrid>
 
       {/* If customizing a product, show customization view */}
       {customizingProduct ? (
@@ -843,16 +890,19 @@ export default function MenuPage() {
               </CardHeader>
               <CardContent>
                 {isLoading ? (
-                  <p className="text-center text-gray-500 py-8">Sedang memuat…</p>
+                  <p className="text-center text-slate-500 py-8">Sedang memuat…</p>
                 ) : categories.length === 0 ? (
-                  <p className="text-center text-gray-500 py-8">Belum ada kategori</p>
+                  <EmptyStateCard
+                    title="Belum ada kategori"
+                    description="Buat kategori pertama agar daftar menu pelanggan lebih rapi dan mudah dicari."
+                  />
                 ) : (
                   <div className="space-y-2">
                     {categories.map((cat) => (
                       <div key={cat.id} className="flex flex-col gap-2 border-b pb-2 last:border-0 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <p className="font-medium">{cat.name}</p>
-                          <p className="text-sm text-gray-500">{cat.productCount || 0} produk</p>
+                          <p className="text-sm text-slate-500">{cat.productCount || 0} produk</p>
                         </div>
                         <div className="flex shrink-0 gap-2">
                           <Button variant="outline" size="sm" onClick={() => { setEditingCategory(cat); setCategoryForm({ name: cat.name, description: cat.description || "" }); setIsCategoryDialogOpen(true); }}>
@@ -872,6 +922,31 @@ export default function MenuPage() {
 
           {/* Products Tab */}
           <TabsContent value="products">
+            <FilterToolbar>
+              <div className="relative min-w-0 flex-1 sm:max-w-xs">
+                <Input
+                  value={menuSearch}
+                  onChange={(e) => setMenuSearch(e.target.value)}
+                  placeholder="Cari nama menu…"
+                  className="h-10"
+                />
+              </div>
+              <select
+                value={menuCategory}
+                onChange={(e) => setMenuCategory(e.target.value)}
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 sm:w-56"
+              >
+                <option value="all">Semua kategori</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-slate-500 sm:ml-auto">
+                {visibleProducts.length} dari {products.length} menu
+              </span>
+            </FilterToolbar>
             <Card>
               <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle>Produk</CardTitle>
@@ -881,12 +956,20 @@ export default function MenuPage() {
               </CardHeader>
               <CardContent>
                 {isLoading ? (
-                  <p className="text-center text-gray-500 py-8">Sedang memuat…</p>
+                  <p className="text-center text-slate-500 py-8">Sedang memuat…</p>
                 ) : products.length === 0 ? (
-                  <p className="text-center text-gray-500 py-8">Belum ada produk</p>
+                  <EmptyStateCard
+                    title="Belum ada produk"
+                    description="Tambahkan produk pertama, atur harganya, lalu tentukan ketersediaannya per cabang."
+                  />
                 ) : (
                   <div className="space-y-2">
-                    {products.map((prod) => (
+                    {visibleProducts.length === 0 ? (
+                      <EmptyStateCard
+                        title="Menu tidak ditemukan"
+                        description="Coba kata kunci lain atau pilih kategori yang berbeda."
+                      />
+                    ) : visibleProducts.map((prod) => (
                       <div key={prod.id} className="flex flex-col gap-2 border-b pb-2 last:border-0 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -897,7 +980,7 @@ export default function MenuPage() {
                                 <Badge variant="outline">{prod.category.name}</Badge>
                                 {!prod.isAvailable && <Badge variant="destructive">Tidak Tersedia</Badge>}
                               </div>
-                              <p className="text-sm text-gray-500">{formatPrice(Number(prod.price))}</p>
+                              <p className="text-sm text-slate-500">{formatPrice(Number(prod.price))}</p>
                             </div>
                           </div>
                         </div>
@@ -1007,16 +1090,16 @@ export default function MenuPage() {
 
               <TabsContent value="komposisi" className="space-y-4">
                 {isRecipeLoading ? (
-                  <div className="flex items-center justify-center py-8 text-gray-500">
+                  <div className="flex items-center justify-center py-8 text-slate-500">
                     <Loader2 className="h-5 w-5 animate-spin mr-2" /> Memuat komposisi...
                   </div>
                 ) : recipeRows.length === 0 ? (
-                  <p className="py-4 text-sm text-gray-500">
+                  <p className="py-4 text-sm text-slate-500">
                     Belum ada komposisi. Tambahkan bahan baku untuk produk ini.
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-[minmax(0,1fr)_64px_64px_32px] gap-2 text-xs font-medium text-gray-500 sm:grid-cols-[minmax(0,1fr)_100px_100px_36px]">
+                    <div className="grid grid-cols-[minmax(0,1fr)_64px_64px_32px] gap-2 text-xs font-medium text-slate-500 sm:grid-cols-[minmax(0,1fr)_100px_100px_36px]">
                       <span>Bahan Baku</span>
                       <span>Qty</span>
                       <span>Unit</span>
@@ -1226,7 +1309,7 @@ export default function MenuPage() {
             <div>
               <Label>Penyesuaian Harga (Rp)</Label>
               <Input type="number" value={optionForm.priceAdjustment} onChange={(e) => setOptionForm({ ...optionForm, priceAdjustment: parseInt(e.target.value) || 0 })} placeholder="0 = tidak ada tambahan harga" />
-              <p className="text-xs text-gray-400 mt-1">Positif = tambah harga, Negatif = kurangi harga</p>
+              <p className="text-xs text-slate-400 mt-1">Positif = tambah harga, Negatif = kurangi harga</p>
             </div>
             <div>
               <Label>Urutan</Label>
@@ -1291,8 +1374,8 @@ export default function MenuPage() {
           </DialogHeader>
 
           {bomTarget && (
-            <div className="rounded-md border bg-gray-50 px-3 py-2 text-sm">
-              <span className="text-gray-500">Harga jual</span>{" "}
+            <div className="rounded-md border bg-slate-50 px-3 py-2 text-sm">
+              <span className="text-slate-500">Harga jual</span>{" "}
               <span className="font-semibold">
                 {bomTarget.kind === "option" && bomTarget.sellingPrice > 0 ? "+" : ""}
                 {formatPrice(bomTarget.sellingPrice)}
@@ -1301,21 +1384,21 @@ export default function MenuPage() {
           )}
 
           <div className="space-y-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Komposisi bahan (BOM)
             </p>
 
             {isBomLoading ? (
-              <div className="flex items-center justify-center py-6 text-gray-500">
+              <div className="flex items-center justify-center py-6 text-slate-500">
                 <Loader2 className="h-5 w-5 animate-spin mr-2" /> Memuat komposisi...
               </div>
             ) : bomRows.length === 0 ? (
-              <p className="py-3 text-sm text-gray-500">
+              <p className="py-3 text-sm text-slate-500">
                 Belum ada komposisi bahan. Tambahkan bahan baku untuk komponen ini.
               </p>
             ) : (
               <div className="space-y-2">
-                <div className="grid grid-cols-[minmax(0,1fr)_64px_64px_32px] gap-2 text-xs font-medium text-gray-500 sm:grid-cols-[minmax(0,1fr)_100px_80px_36px]">
+                <div className="grid grid-cols-[minmax(0,1fr)_64px_64px_32px] gap-2 text-xs font-medium text-slate-500 sm:grid-cols-[minmax(0,1fr)_100px_80px_36px]">
                   <span>Bahan Baku</span>
                   <span>Qty / unit</span>
                   <span>Satuan</span>
@@ -1445,7 +1528,7 @@ function ProductThumb({ url, name }: { url?: string; name: string }) {
     <img
       src={url}
       alt={name}
-      className="h-9 w-9 shrink-0 rounded object-cover bg-gray-100"
+      className="h-9 w-9 shrink-0 rounded object-cover bg-slate-100"
       onError={() => setBroken(true)}
     />
   );
@@ -1509,7 +1592,7 @@ function CustomizationView({
         <Button variant="outline" size="sm" onClick={onBack}>← Kembali</Button>
         <div>
           <h2 className="text-xl font-bold">{product.name}</h2>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-slate-500">
             {formatPrice(Number(product.price))} · {product.category.name}
           </p>
         </div>
@@ -1525,7 +1608,7 @@ function CustomizationView({
         </CardHeader>
         <CardContent>
           {product.optionGroups.length === 0 ? (
-            <p className="text-center text-gray-400 py-6 text-sm">
+            <p className="text-center text-slate-400 py-6 text-sm">
               Belum ada option group. Tambahkan group untuk mengaktifkan kustomisasi produk.
             </p>
           ) : (
@@ -1535,9 +1618,9 @@ function CustomizationView({
                 return (
                   <div key={group.id} className="border rounded-lg overflow-hidden">
                     {/* Group Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-gray-50">
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <button onClick={() => toggleExpand(group.id)} className="text-gray-500 hover:text-gray-700" aria-label={isExpanded ? "Ciutkan group" : "Bentangkan group"}>
+                        <button onClick={() => toggleExpand(group.id)} className="text-slate-500 hover:text-slate-700" aria-label={isExpanded ? "Ciutkan group" : "Bentangkan group"}>
                           {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                         </button>
                         <span className="font-medium text-sm">{group.name}</span>
@@ -1564,14 +1647,14 @@ function CustomizationView({
                     {isExpanded && (
                       <div className="p-3 space-y-2">
                         {group.options.length === 0 ? (
-                          <p className="text-xs text-gray-400 text-center py-2">Belum ada option</p>
+                          <p className="text-xs text-slate-400 text-center py-2">Belum ada option</p>
                         ) : (
                           group.options.map((opt) => (
-                            <div key={opt.id} className="flex flex-wrap items-center justify-between gap-1.5 py-1.5 px-2 rounded hover:bg-gray-50">
+                            <div key={opt.id} className="flex flex-wrap items-center justify-between gap-1.5 py-1.5 px-2 rounded hover:bg-slate-50">
                               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                <span className={`text-sm ${opt.isActive ? "" : "text-gray-400 line-through"}`}>{opt.name}</span>
+                                <span className={`text-sm ${opt.isActive ? "" : "text-slate-400 line-through"}`}>{opt.name}</span>
                                 {opt.priceAdjustment !== 0 && (
-                                  <span className="text-xs text-gray-500">
+                                  <span className="text-xs text-slate-500">
                                     {opt.priceAdjustment > 0 ? `+${formatPrice(opt.priceAdjustment)}` : formatPrice(opt.priceAdjustment)}
                                   </span>
                                 )}
@@ -1630,7 +1713,7 @@ function CustomizationView({
         </CardHeader>
         <CardContent>
           {product.addons.length === 0 ? (
-            <p className="text-center text-gray-400 py-6 text-sm">
+            <p className="text-center text-slate-400 py-6 text-sm">
               Belum ada addon.
             </p>
           ) : (
@@ -1638,8 +1721,8 @@ function CustomizationView({
               {product.addons.map((addon) => (
                 <div key={addon.id} className="flex flex-wrap items-center justify-between gap-1.5 py-2 px-3 border rounded-lg">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className={`text-sm font-medium ${addon.isActive ? "" : "text-gray-400 line-through"}`}>{addon.name}</span>
-                    <span className="text-sm text-gray-500">{formatPrice(addon.price)}</span>
+                    <span className={`text-sm font-medium ${addon.isActive ? "" : "text-slate-400 line-through"}`}>{addon.name}</span>
+                    <span className="text-sm text-slate-500">{formatPrice(addon.price)}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Button
@@ -1834,7 +1917,7 @@ function RecommendationsTab() {
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-slate-500">
           Atur produk mana yang direkomendasikan untuk setiap produk. Produk
           rekomendasi tampil pertama di bagian{" "}
           <span className="font-medium">Rekomendasi</span> pada menu pelanggan.
@@ -1866,29 +1949,29 @@ function RecommendationsTab() {
 
         {isLoading ? (
           <div className="flex items-center justify-center py-10">
-            <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+            <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
           </div>
         ) : (
           <>
             {/* Curated list */}
             <div className="space-y-2">
               {recs.length === 0 ? (
-                <p className="text-center text-sm text-gray-400 py-6">
+                <p className="text-center text-sm text-slate-400 py-6">
                   Belum ada produk rekomendasi. Tambahkan di bawah.
                 </p>
               ) : (
                 recs.map((r, index) => (
                   <div
                     key={r.recommendedProductId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-xs text-gray-400 tabular-nums">
+                      <span className="text-xs text-slate-400 tabular-nums">
                         {index + 1}.
                       </span>
                       <span
                         className={`text-sm font-medium ${
-                          r.isActive ? "" : "text-gray-400 line-through"
+                          r.isActive ? "" : "text-slate-400 line-through"
                         }`}
                       >
                         {r.name}
@@ -1959,7 +2042,7 @@ function RecommendationsTab() {
                 </SelectTrigger>
                 <SelectContent>
                   {addableProducts.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-gray-400">
+                    <p className="px-3 py-2 text-xs text-slate-400">
                       Semua produk sudah direkomendasikan
                     </p>
                   ) : (

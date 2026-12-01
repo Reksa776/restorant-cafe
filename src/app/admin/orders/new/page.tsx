@@ -438,14 +438,14 @@ function CustomizeModal({
     <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative bg-white w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl">
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between">
+        <div className="sticky top-0 bg-white border-b border-slate-100 px-4 py-3 flex items-center justify-between">
           <div>
             <h2 className="font-bold text-base">{product.name}</h2>
-            <p className="text-sm text-gray-500">{rupiah(product.price)}</p>
+            <p className="text-sm text-slate-500">{rupiah(product.price)}</p>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200"
+            className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-gray-200"
           >
             <X className="h-4 w-4" />
           </button>
@@ -462,7 +462,7 @@ function CustomizeModal({
                   </span>
                 )}
                 {isMulti(group) && (
-                  <span className="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">
+                  <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-full">
                     {group.minSelect > 0
                       ? `Pilih ${group.minSelect}-${group.maxSelect}`
                       : `Hingga ${group.maxSelect}`}
@@ -485,12 +485,12 @@ function CustomizeModal({
                       className={`w-full flex items-center justify-between p-3 rounded-lg border-2 transition-colors text-sm ${
                         isSelected
                           ? "border-brand-primary bg-brand-secondary text-brand-primary"
-                          : "border-gray-200 hover:border-brand-primary/40"
+                          : "border-slate-200 hover:border-brand-primary/40"
                       }`}
                     >
                       <span>{option.name}</span>
                       {Number(option.priceAdjustment) !== 0 && (
-                        <span className="text-gray-500 text-xs">
+                        <span className="text-slate-500 text-xs">
                           {Number(option.priceAdjustment) > 0 ? "+" : ""}
                           Rp{Math.abs(Number(option.priceAdjustment)).toLocaleString("id-ID")}
                         </span>
@@ -511,7 +511,7 @@ function CustomizeModal({
                   return (
                     <div
                       key={addon.id}
-                      className="flex items-center justify-between p-3 rounded-lg border border-gray-200"
+                      className="flex items-center justify-between p-3 rounded-lg border border-slate-200"
                     >
                       <div className="flex items-center gap-2">
                         <button
@@ -528,7 +528,7 @@ function CustomizeModal({
                         </button>
                         <span className="text-sm">{addon.name}</span>
                       </div>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-slate-500">
                         + {rupiah(addon.price)}
                       </span>
                     </div>
@@ -548,7 +548,7 @@ function CustomizeModal({
                     quantity: Math.max(1, prev.quantity - 1),
                   }))
                 }
-                className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200"
+                className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center hover:bg-gray-200"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -566,19 +566,19 @@ function CustomizeModal({
 
           <div>
             <h3 className="text-sm font-medium mb-2">
-              Catatan <span className="text-gray-400 font-normal">(opsional)</span>
+              Catatan <span className="text-slate-400 font-normal">(opsional)</span>
             </h3>
             <textarea
               value={state.notes}
               onChange={(e) => setState((prev) => ({ ...prev, notes: e.target.value }))}
               placeholder="Contoh: Es batu sedikit, tanpa sambal..."
               rows={2}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
             />
           </div>
         </div>
 
-        <div className="sticky bottom-0 bg-white border-t border-gray-100 px-4 py-3">
+        <div className="sticky bottom-0 bg-white border-t border-slate-100 px-4 py-3">
           <button
             onClick={() => onConfirm(state)}
             disabled={!isValid}
@@ -1131,7 +1131,7 @@ export default function KasirManualOrderPage() {
           </Button>
         </div>
 
-        <div className="mt-4 rounded-xl bg-gray-100 p-3 flex items-center justify-between">
+        <div className="mt-4 rounded-xl bg-slate-100 p-3 flex items-center justify-between">
           <span className="text-sm text-muted-foreground flex items-center gap-1.5">
             <Banknote className="h-4 w-4" />
             Kembalian
@@ -1219,7 +1219,7 @@ export default function KasirManualOrderPage() {
         <div className="space-y-4">
           {/* Search */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -1235,7 +1235,7 @@ export default function KasirManualOrderPage() {
               className={`flex-shrink-0 rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                 activeCategoryId === "all"
                   ? "bg-brand-primary text-brand-primary-foreground border-brand-primary"
-                  : "bg-white text-gray-700 border-gray-200 hover:border-brand-primary/40"
+                  : "bg-white text-slate-700 border-slate-200 hover:border-brand-primary/40"
               }`}
             >
               Semua
@@ -1247,7 +1247,7 @@ export default function KasirManualOrderPage() {
                 className={`flex-shrink-0 rounded-full px-4 py-1.5 text-sm font-medium border transition-colors ${
                   activeCategoryId === cat.id
                     ? "bg-brand-primary text-brand-primary-foreground border-brand-primary"
-                    : "bg-white text-gray-700 border-gray-200 hover:border-brand-primary/40"
+                    : "bg-white text-slate-700 border-slate-200 hover:border-brand-primary/40"
                 }`}
               >
                 {cat.name}
@@ -1279,7 +1279,7 @@ export default function KasirManualOrderPage() {
                 return (
                   <div
                     key={product.id}
-                    className="bg-white rounded-xl border border-gray-200 p-3 flex flex-col min-w-0"
+                    className="bg-white rounded-xl border border-slate-200 p-3 flex flex-col min-w-0"
                   >
                     <SafeProductImage url={product.imageUrl} alt={product.name} />
                     <h3 className="text-sm font-semibold leading-snug line-clamp-2 mt-2">
@@ -1295,7 +1295,7 @@ export default function KasirManualOrderPage() {
                         </span>
                       )}
                     </h3>
-                    <p className="text-sm font-bold text-gray-900 mt-1 tabular-nums">
+                    <p className="text-sm font-bold text-slate-900 mt-1 tabular-nums">
                       {rupiah(product.price)}
                     </p>
                     <div className="mt-auto pt-2.5">
@@ -1308,7 +1308,7 @@ export default function KasirManualOrderPage() {
                               ? "Belum tersedia di cabang ini"
                               : "Stok habis"
                           }
-                          className="w-full min-h-10 rounded-lg bg-gray-100 text-gray-400 text-sm font-medium px-3 cursor-not-allowed"
+                          className="w-full min-h-10 rounded-lg bg-slate-100 text-slate-400 text-sm font-medium px-3 cursor-not-allowed"
                         >
                           {unconfigured
                             ? "Belum Tersedia di Cabang Ini"
@@ -1361,7 +1361,7 @@ export default function KasirManualOrderPage() {
 
         {/* ---------------- Cart + order details ---------------- */}
         <div className="space-y-4 lg:sticky lg:top-6 self-start">
-          <div className="bg-white rounded-xl border border-gray-200 p-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold flex items-center gap-2">
                 <ShoppingCart className="h-4 w-4" />
@@ -1370,7 +1370,7 @@ export default function KasirManualOrderPage() {
               {cart.length > 0 && (
                 <button
                   onClick={() => setCart([])}
-                  className="text-xs text-gray-400 hover:text-red-600"
+                  className="text-xs text-slate-400 hover:text-red-600"
                 >
                   Kosongkan
                 </button>
@@ -1378,17 +1378,17 @@ export default function KasirManualOrderPage() {
             </div>
 
             {cart.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-8">
+              <p className="text-sm text-slate-400 text-center py-8">
                 Belum ada item — pilih produk dari menu
               </p>
             ) : (
               <div className="mt-3 space-y-2.5 max-h-72 overflow-y-auto pr-1">
                 {cart.map((line) => (
-                  <div key={line.key} className="rounded-lg border border-gray-100 p-2.5">
+                  <div key={line.key} className="rounded-lg border border-slate-100 p-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-medium truncate">
                         {line.name}
-                        <span className="text-gray-400"> x{line.quantity}</span>
+                        <span className="text-slate-400"> x{line.quantity}</span>
                       </p>
                       <button
                         onClick={() => removeLine(line.key)}
@@ -1399,15 +1399,15 @@ export default function KasirManualOrderPage() {
                       </button>
                     </div>
                     {customizationLabel(line) && (
-                      <p className="text-[11px] text-gray-400 truncate">
+                      <p className="text-[11px] text-slate-400 truncate">
                         {customizationLabel(line)}
                       </p>
                     )}
                     <div className="mt-1.5 flex items-center justify-between">
-                      <div className="flex items-center bg-gray-100 rounded-md overflow-hidden h-7">
+                      <div className="flex items-center bg-slate-100 rounded-md overflow-hidden h-7">
                         <button
                           onClick={() => changeQty(line.key, -1)}
-                          className="w-7 h-full flex items-center justify-center text-gray-600 hover:bg-gray-200"
+                          className="w-7 h-full flex items-center justify-center text-slate-600 hover:bg-gray-200"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -1416,7 +1416,7 @@ export default function KasirManualOrderPage() {
                         </span>
                         <button
                           onClick={() => changeQty(line.key, 1)}
-                          className="w-7 h-full flex items-center justify-center text-gray-600 hover:bg-gray-200"
+                          className="w-7 h-full flex items-center justify-center text-slate-600 hover:bg-gray-200"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -1433,7 +1433,7 @@ export default function KasirManualOrderPage() {
             {/* Totals */}
             <div className="mt-3 border-t pt-2 space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-500">Subtotal</span>
+                <span className="text-slate-500">Subtotal</span>
                 <span className="tabular-nums">{rupiah(subtotal)}</span>
               </div>
               <div className="flex justify-between font-bold text-base pt-1">
@@ -1444,7 +1444,7 @@ export default function KasirManualOrderPage() {
           </div>
 
           {/* Customer */}
-          <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
             <h2 className="font-semibold flex items-center gap-2">
               <User className="h-4 w-4" />
               Pelanggan
@@ -1474,7 +1474,7 @@ export default function KasirManualOrderPage() {
                   <button
                     key={customer.id}
                     type="button"
-                    className="block w-full px-3 py-2 text-left hover:bg-gray-50"
+                    className="block w-full px-3 py-2 text-left hover:bg-slate-50"
                     onClick={() => {
                       setCustomerId(customer.id);
                       setCustomerName(customer.name || "");
@@ -1483,7 +1483,7 @@ export default function KasirManualOrderPage() {
                     }}
                   >
                     <span className="block text-sm font-medium">{customer.name || "Tanpa nama"}</span>
-                    <span className="block text-xs text-gray-500">{customer.phone || "Tanpa nomor telepon"}</span>
+                    <span className="block text-xs text-slate-500">{customer.phone || "Tanpa nomor telepon"}</span>
                   </button>
                 ))}
               </div>
@@ -1492,7 +1492,7 @@ export default function KasirManualOrderPage() {
           </div>
 
           {/* Order type + table */}
-          <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
             <h2 className="font-semibold">Tipe Pesanan</h2>
             <div className="grid grid-cols-3 gap-2">
               {(
@@ -1511,7 +1511,7 @@ export default function KasirManualOrderPage() {
                     className={`flex flex-col items-center gap-1 rounded-lg border-2 p-2.5 text-xs font-medium transition-colors ${
                       orderType === opt.value
                         ? "border-brand-primary bg-brand-secondary text-brand-primary"
-                        : "border-gray-200 hover:border-brand-primary/40 text-gray-600"
+                        : "border-slate-200 hover:border-brand-primary/40 text-slate-600"
                     }`}
                   >
                     <Icon className="h-5 w-5" />
@@ -1548,7 +1548,7 @@ export default function KasirManualOrderPage() {
           </div>
 
           {/* Payment method */}
-          <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-3">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
             <h2 className="font-semibold">Metode Pembayaran</h2>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -1557,7 +1557,7 @@ export default function KasirManualOrderPage() {
                 className={`flex items-center gap-2 rounded-xl border-2 p-3 text-sm font-medium transition-colors ${
                   paymentMethod === "CASH"
                     ? "border-green-500 bg-green-50 text-green-700"
-                    : "border-gray-200 hover:border-green-300 text-gray-600"
+                    : "border-slate-200 hover:border-green-300 text-slate-600"
                 }`}
               >
                 <Banknote className="h-5 w-5" />
@@ -1569,7 +1569,7 @@ export default function KasirManualOrderPage() {
                 className={`flex items-center gap-2 rounded-xl border-2 p-3 text-sm font-medium transition-colors ${
                   paymentMethod === "QRIS"
                     ? "border-brand-primary bg-brand-secondary text-brand-primary"
-                    : "border-gray-200 hover:border-brand-primary/40 text-gray-600"
+                    : "border-slate-200 hover:border-brand-primary/40 text-slate-600"
                 }`}
               >
                 <QrCode className="h-5 w-5" />
@@ -1589,7 +1589,7 @@ export default function KasirManualOrderPage() {
               )}
               Buat Pesanan &amp; {paymentMethod === "CASH" ? "Bayar Cash" : "Bayar QRIS"}
             </Button>
-            <p className="text-[11px] text-gray-400 text-center">
+            <p className="text-[11px] text-slate-400 text-center">
               Stok &amp; harga divalidasi server — stok berkurang saat pesanan
               selesai (COMPLETED).
             </p>

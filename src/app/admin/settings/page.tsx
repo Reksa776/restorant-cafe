@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/saas-surface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -148,10 +149,10 @@ function ColorField({
     <div>
       <div className="flex items-center justify-between">
         <Label className="text-sm font-medium">{label}</Label>
-        <span className="text-xs text-gray-400">{description}</span>
+        <span className="text-xs text-slate-400">{description}</span>
       </div>
       <div className="mt-1.5 flex items-center gap-2">
-        <div className="relative h-9 w-11 shrink-0 overflow-hidden rounded-md border border-gray-200">
+        <div className="relative h-9 w-11 shrink-0 overflow-hidden rounded-md border border-slate-200">
           <input
             type="color"
             value={BRANDING_COLOR_REGEX.test(value) ? value : "#111827"}
@@ -220,7 +221,7 @@ function BrandingPreview({
   return (
     <div className="overflow-hidden rounded-xl border-2" style={{ borderColor: primary }}>
       {/* Mock header */}
-      <div className="flex items-center gap-2 border-b border-gray-100 bg-white px-4 py-2.5">
+      <div className="flex items-center gap-2 border-b border-slate-100 bg-white px-4 py-2.5">
         {previewUrl && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -237,7 +238,7 @@ function BrandingPreview({
         </span>
       </div>
       {/* Mock content */}
-      <div className="space-y-2 bg-gray-50 p-4">
+      <div className="space-y-2 bg-slate-50 p-4">
         <div
           className="flex h-9 items-center justify-center rounded-lg text-xs font-semibold"
           style={{ backgroundColor: primary, color: primaryFg }}
@@ -256,7 +257,7 @@ function BrandingPreview({
         >
           Aksen
         </div>
-        <p className="pt-1 text-center text-[10px] text-gray-400">
+        <p className="pt-1 text-center text-[10px] text-slate-400">
           Pratinjau — perubahan tersimpan saat menekan Simpan
         </p>
       </div>
@@ -568,10 +569,11 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Pengaturan</h1>
-        <p className="text-gray-500">Pengaturan sistem dan tampilan website</p>
-      </div>
+      <PageHeader
+        eyebrow="Pengaturan"
+        title="Pengaturan Toko"
+        description="Nama toko, tampilan menu pelanggan, pembayaran, dan notifikasi WhatsApp — semuanya di satu tempat."
+      />
 
       {/* ===== Profil Restoran (multi-tenant) ===== */}
       <Card>
@@ -624,13 +626,13 @@ export default function SettingsPage() {
                     href={profile.subdomainUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    className="inline-flex h-9 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
                     Buka Toko
                   </a>
                 )}
               </div>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-slate-500">
                 {profile?.subdomainEnabled && profile.subdomainUrl ? (
                   <>
                     Link cadangan: <code>/r/{profile.slug}</code>.{" "}
@@ -719,18 +721,18 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-5">
           {!delivery ? (
-            <div className="flex items-center justify-center py-6 text-gray-400">
+            <div className="flex items-center justify-center py-6 text-slate-400">
               <Loader2 className="h-5 w-5 animate-spin" />
             </div>
           ) : (
             <>
               {/* Enable toggle */}
-              <label className="flex items-start justify-between gap-4 rounded-lg border border-gray-200 p-3 cursor-pointer">
+              <label className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 cursor-pointer">
                 <span className="min-w-0">
                   <span className="block text-sm font-medium">
                     Aktifkan Pengiriman Instan
                   </span>
-                  <span className="block text-xs text-gray-500 mt-0.5">
+                  <span className="block text-xs text-slate-500 mt-0.5">
                     Pelanggan dapat memesan tipe Delivery dan memanggil kurir
                     otomatis. Setiap cabang wajib memiliki koordinat.
                   </span>
@@ -761,7 +763,7 @@ export default function SettingsPage() {
                   >
                     <option value="MOCK">Internal — simulasi ongkir &amp; driver</option>
                   </select>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-[11px] text-slate-500">
                     Mode internal menghitung ongkir dan membuat driver
                     simulasi, sehingga alur bisa dites tanpa biaya.
                   </p>
@@ -783,7 +785,7 @@ export default function SettingsPage() {
                     <option value="PAID">Saat Lunas (webhook pembayaran)</option>
                     <option value="READY">Saat Makanan Siap (status READY)</option>
                   </select>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-[11px] text-slate-500">
                     Jika pemanggilan gagal, status pengiriman menjadi Gagal dan
                     kasir dapat menekan “Panggil Ulang Driver”.
                   </p>
@@ -797,7 +799,7 @@ export default function SettingsPage() {
               </p>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-                <p className="text-[11px] text-gray-500">
+                <p className="text-[11px] text-slate-500">
                   Webhook status kurir: <code>/api/webhooks/delivery</code>
                   {" "}— set <code>DELIVERY_WEBHOOK_SECRET</code> di server untuk
                   provider nyata.
@@ -829,7 +831,7 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             {isLoading ? (
-              <div className="flex items-center justify-center py-12 text-gray-400">
+              <div className="flex items-center justify-center py-12 text-slate-400">
                 <Loader2 className="h-6 w-6 animate-spin" />
               </div>
             ) : (
@@ -845,7 +847,7 @@ export default function SettingsPage() {
                     placeholder={restaurantName ?? "Nama website"}
                     onChange={(e) => setSiteName(e.target.value)}
                   />
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-slate-400">
                     Kosongkan untuk memakai nama restoran ({restaurantName ?? "-"}).
                   </p>
                 </div>
@@ -854,7 +856,7 @@ export default function SettingsPage() {
                 <div className="space-y-2">
                   <Label>Logo</Label>
                   <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
                       {logoPreviewUrl || logoFile ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -901,14 +903,14 @@ export default function SettingsPage() {
                         )}
                       </div>
                       {logo.kind === "file" && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-slate-500">
                           {logo.file.name} · {formatFileSize(logo.file.size)} —
                           akan diupload saat Simpan
                         </span>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-slate-400">
                     PNG, JPEG, atau WebP — maksimal {BRANDING_LOGO_MAX_MB} MB.
                   </p>
                 </div>
@@ -939,7 +941,7 @@ export default function SettingsPage() {
                     {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                     {isSaving ? "Menyimpan..." : "Simpan Perubahan"}
                   </Button>
-                  <span className="text-xs text-gray-400">
+                  <span className="text-xs text-slate-400">
                     Perubahan hanya tersimpan saat menekan Simpan
                   </span>
                 </div>
@@ -959,7 +961,7 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               {isLoading ? (
-                <div className="flex items-center justify-center py-12 text-gray-400">
+                <div className="flex items-center justify-center py-12 text-slate-400">
                   <Loader2 className="h-5 w-5 animate-spin" />
                 </div>
               ) : (
@@ -984,7 +986,7 @@ export default function SettingsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-gray-500 mb-4">
+              <p className="text-slate-500 mb-4">
                 Kelola outlet dan kode cabang (untuk QR meja).
               </p>
               <Link href="/admin/settings/branches">
@@ -1003,7 +1005,7 @@ export default function SettingsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-gray-500 mb-4">
+              <p className="text-slate-500 mb-4">
                 Kelola koneksi WhatsApp restoran.
               </p>
               <Link href="/admin/whatsapp">

@@ -209,7 +209,7 @@ function CostingDetailPage({
               "Rincian HPP"
             )}
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-slate-500">
             {detail ? detail.categoryName : "Memuat detail..."}
           </p>
           </div>
@@ -217,7 +217,7 @@ function CostingDetailPage({
       </div>
 
         {loading && (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-gray-500">
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin" />
             Memuat...
           </div>
@@ -228,7 +228,7 @@ function CostingDetailPage({
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border bg-muted/20 p-4 text-sm sm:grid-cols-3">
               {summary.map((row) => (
                 <div key={row.label}>
-                  <dt className="text-xs text-gray-500">{row.label}</dt>
+                  <dt className="text-xs text-slate-500">{row.label}</dt>
                   <dd className="mt-0.5 font-medium">{row.value}</dd>
                 </div>
               ))}
@@ -236,7 +236,7 @@ function CostingDetailPage({
 
             {/* G.1 — HPP method: automatic from ingredients, or manual. */}
             <div className="mt-4 rounded-lg border p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Cara menghitung HPP di cabang ini
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -260,7 +260,7 @@ function CostingDetailPage({
                 <div className="mt-3 space-y-2">
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="space-y-1">
-                      <label className="text-xs text-gray-500">Modal bahan per porsi (Rp)</label>
+                      <label className="text-xs text-slate-500">Modal bahan per porsi (Rp)</label>
                       <Input
                         type="number"
                         min={0}
@@ -292,7 +292,7 @@ function CostingDetailPage({
                 </div>
               ) : (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     HPP dasar dihitung dari jumlah bahan dalam resep dikalikan biaya rata-rata bahan di cabang ini.
                   </p>
                   {modeDraft !== detail.costingMode && (
@@ -325,11 +325,11 @@ function CostingDetailPage({
 
             <h4 className="mt-5 mb-2 text-sm font-semibold">Rincian biaya bahan dasar</h4>
             {detail.costingMode === "MANUAL" ? (
-              <p className="rounded-lg border border-dashed p-4 text-sm text-gray-500">
+              <p className="rounded-lg border border-dashed p-4 text-sm text-slate-500">
                 HPP dasar menggunakan angka yang dimasukkan secara manual. Biaya pilihan tambahan dihitung terpisah saat pilihan itu dipesan.
               </p>
             ) : detail.items.length === 0 ? (
-              <p className="rounded-lg border border-dashed p-4 text-sm text-gray-500">
+              <p className="rounded-lg border border-dashed p-4 text-sm text-slate-500">
                 Resep bahan untuk produk ini belum diisi.
               </p>
             ) : (
@@ -358,7 +358,7 @@ function CostingDetailPage({
               PILIHAN TAMBAHAN (biaya per pilihan)
             </h4>
             {components.length === 0 ? (
-              <p className="rounded-lg border border-dashed p-4 text-sm text-gray-500">
+              <p className="rounded-lg border border-dashed p-4 text-sm text-slate-500">
               Produk ini belum memiliki pilihan tambahan.
               </p>
             ) : (
@@ -416,7 +416,7 @@ function CostingDetailPage({
                   </TableBody>
                 </Table>
                 </div>
-                <p className="mt-2 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-slate-500">
                   Biaya pilihan dihitung dari bahan yang dipakai dan biaya rata-rata bahan di cabang ini. Harga jual pilihan tidak digunakan sebagai biaya. Jika tertulis belum lengkap, komposisi atau biaya rata-rata bahannya perlu dilengkapi.
                 </p>
               </>
@@ -603,37 +603,37 @@ function WhatIfDialog({
         </DialogHeader>
 
         {!current && !loading && (
-          <p className="py-4 text-sm text-gray-500">Memuat data produk...</p>
+          <p className="py-4 text-sm text-slate-500">Memuat data produk...</p>
         )}
 
         {current && (
           <div className="space-y-5">
             {/* CURRENT */}
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">Saat Ini</h4>
+              <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">Saat Ini</h4>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border bg-muted/20 p-3 text-sm sm:grid-cols-3">
                 <div>
-                  <dt className="text-xs text-gray-500">Harga jual</dt>
+                  <dt className="text-xs text-slate-500">Harga jual</dt>
                   <dd className="mt-0.5 font-medium">{formatRupiah(Number(current.sellingPrice))}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">HPP</dt>
+                  <dt className="text-xs text-slate-500">HPP</dt>
                   <dd className="mt-0.5 font-medium">{current.hpp == null ? "—" : formatRupiah(Number(current.hpp))}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">Laba kotor</dt>
+                  <dt className="text-xs text-slate-500">Laba kotor</dt>
                   <dd className="mt-0.5 font-medium">{current.grossProfit == null ? "—" : formatRupiah(Number(current.grossProfit))}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">Margin laba</dt>
+                  <dt className="text-xs text-slate-500">Margin laba</dt>
                   <dd className="mt-0.5 font-medium">{formatPct(current.grossMarginPct)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">Biaya bahan dari harga jual</dt>
+                  <dt className="text-xs text-slate-500">Biaya bahan dari harga jual</dt>
                   <dd className="mt-0.5 font-medium">{formatPct(current.foodCostPct)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-gray-500">Status</dt>
+                  <dt className="text-xs text-slate-500">Status</dt>
                   <dd className="mt-0.5"><StatusBadge status={current.costStatus} /></dd>
                 </div>
               </dl>
@@ -641,7 +641,7 @@ function WhatIfDialog({
 
             {/* SIMULATION INPUTS */}
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">Simulasi</h4>
+              <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">Simulasi</h4>
               <div className="space-y-3">
                 <div className="flex gap-1">
                   {simModeLabels.map((m) => (
@@ -663,7 +663,7 @@ function WhatIfDialog({
 
                 {(mode === "price" || mode === "combined") && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
                       Perubahan harga jual (%)
                     </label>
                     <Input
@@ -679,7 +679,7 @@ function WhatIfDialog({
 
                 {(mode === "hpp" || mode === "combined") && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
                       Perubahan biaya per porsi (%)
                     </label>
                     <Input
@@ -695,7 +695,7 @@ function WhatIfDialog({
 
                 {mode === "target_margin" && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
                       Margin laba yang diinginkan (%)
                     </label>
                     <Input
@@ -753,32 +753,32 @@ function WhatIfDialog({
 
                 {/* Projected */}
                 <div>
-                  <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">Hasil Proyeksi</h4>
+                  <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">Hasil Proyeksi</h4>
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border bg-muted/20 p-3 text-sm sm:grid-cols-3">
                     <div>
-                      <dt className="text-xs text-gray-500">Harga jual</dt>
+                      <dt className="text-xs text-slate-500">Harga jual</dt>
                       <dd className="mt-0.5 font-medium">
                         {result.projected.price == null ? "—" : formatRupiah(Number(result.projected.price))}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-gray-500">HPP</dt>
+                      <dt className="text-xs text-slate-500">HPP</dt>
                       <dd className="mt-0.5 font-medium">
                         {result.projected.hpp == null ? "—" : formatRupiah(Number(result.projected.hpp))}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-gray-500">Laba kotor</dt>
+                      <dt className="text-xs text-slate-500">Laba kotor</dt>
                       <dd className="mt-0.5 font-medium">
                         {result.projected.grossProfit == null ? "—" : formatRupiah(Number(result.projected.grossProfit))}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-gray-500">Margin laba</dt>
+                      <dt className="text-xs text-slate-500">Margin laba</dt>
                       <dd className="mt-0.5 font-medium">{formatPct(result.projected.marginPct)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-gray-500">Biaya bahan dari harga jual</dt>
+                      <dt className="text-xs text-slate-500">Biaya bahan dari harga jual</dt>
                       <dd className="mt-0.5 font-medium">{formatPct(result.projected.foodCostPct)}</dd>
                     </div>
                   </dl>
@@ -787,19 +787,19 @@ function WhatIfDialog({
                 {/* Impact */}
                 {result.impact.profitPerUnit != null && (
                   <div>
-                    <h4 className="mb-2 text-xs font-semibold uppercase text-gray-500">Perubahan laba kotor per porsi</h4>
+                    <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">Perubahan laba kotor per porsi</h4>
                     <div className="flex items-baseline gap-3">
                       <span className="text-lg font-semibold">
                         {impactSign(result.impact.profitPerUnit)}
                       </span>
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-slate-500">
                         ({changeSign(result.impact.profitChangePct)})
                       </span>
                     </div>
                   </div>
                 )}
 
-                <p className="text-[11px] text-gray-400">
+                <p className="text-[11px] text-slate-400">
                   Simulasi menggunakan harga efektif cabang. Harga aktual order saat ini mengikuti pricing flow existing.
                 </p>
               </div>
@@ -818,7 +818,7 @@ export default function CostingPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-40 items-center justify-center text-sm text-gray-500">
+        <div className="flex min-h-40 items-center justify-center text-sm text-slate-500">
           <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Memuat HPP...
         </div>
       }
@@ -932,7 +932,7 @@ function CostingPageContent() {
     <div className="space-y-4">
       <div>
       <h1 className="text-xl font-bold">Modal Bahan (HPP)</h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-slate-500">
           HPP adalah perkiraan biaya bahan untuk membuat satu porsi menu di
           cabang yang dipilih. Menu tetap bisa dipesan meski HPP belum diisi.
         </p>
@@ -940,10 +940,10 @@ function CostingPageContent() {
 
       <Card className="border-blue-100 bg-blue-50/50">
         <CardContent className="grid gap-3 p-4 text-sm md:grid-cols-3">
-          <div><p className="font-semibold">1. Catat bahan baku</p><p className="text-gray-600">Tambahkan nama bahan dan satuan yang dipakai.</p><a className="text-blue-700 underline" href="/admin/ingredients">Buka daftar bahan baku</a></div>
-          <div><p className="font-semibold">2. Masukkan biaya bahan</p><p className="text-gray-600">Catat pembelian atau isi biaya stok awal di cabang.</p><a className="text-blue-700 underline" href="/admin/purchasing/purchases/new">Catat pembelian</a></div>
-          <div><p className="font-semibold">3. Isi bahan dalam menu</p><p className="text-gray-600">Pilih menu, lalu tulis bahan dan jumlah yang dipakai.</p><a className="text-blue-700 underline" href="/admin/menu">Buka daftar menu</a></div>
-          <p className="text-xs text-gray-500 md:col-span-3">Stok menu dan stok bahan baku dicatat terpisah, jadi keduanya bisa habis sendiri-sendiri.</p>
+          <div><p className="font-semibold">1. Catat bahan baku</p><p className="text-slate-600">Tambahkan nama bahan dan satuan yang dipakai.</p><a className="text-blue-700 underline" href="/admin/ingredients">Buka daftar bahan baku</a></div>
+          <div><p className="font-semibold">2. Masukkan biaya bahan</p><p className="text-slate-600">Catat pembelian atau isi biaya stok awal di cabang.</p><a className="text-blue-700 underline" href="/admin/purchasing/purchases/new">Catat pembelian</a></div>
+          <div><p className="font-semibold">3. Isi bahan dalam menu</p><p className="text-slate-600">Pilih menu, lalu tulis bahan dan jumlah yang dipakai.</p><a className="text-blue-700 underline" href="/admin/menu">Buka daftar menu</a></div>
+          <p className="text-xs text-slate-500 md:col-span-3">Stok menu dan stok bahan baku dicatat terpisah, jadi keduanya bisa habis sendiri-sendiri.</p>
         </CardContent>
       </Card>
 
@@ -1001,7 +1001,7 @@ function CostingPageContent() {
             </Select>
 
             <div className="relative min-w-[200px] flex-1">
-              <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 className="h-9 pl-8 text-sm"
                 placeholder="Cari produk..."
@@ -1038,14 +1038,14 @@ function CostingPageContent() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center text-sm text-gray-500">
+                    <TableCell colSpan={7} className="h-24 text-center text-sm text-slate-500">
                       <Loader2 className="mx-auto mb-1 h-5 w-5 animate-spin" />
                       Memuat...
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center text-sm text-gray-500">
+                    <TableCell colSpan={7} className="h-24 text-center text-sm text-slate-500">
                       {!workingBranch
                         ? "Pilih cabang untuk melihat HPP."
                         : error
@@ -1062,7 +1062,7 @@ function CostingPageContent() {
                     >
                       <TableCell>
                         <div className="font-medium">{item.name}</div>
-                        <div className="text-xs text-gray-500">{item.categoryName}</div>
+                        <div className="text-xs text-slate-500">{item.categoryName}</div>
                       </TableCell>
                       <TableCell className="text-right">{formatRupiah(Number(item.sellingPrice))}</TableCell>
                       <TableCell className="text-right">
@@ -1088,7 +1088,7 @@ function CostingPageContent() {
 
           {!loading && items.length > 0 && (
             <div className="mt-4 flex items-center justify-between">
-              <p className="text-sm text-gray-500">{total} produk</p>
+              <p className="text-sm text-slate-500">{total} produk</p>
               {totalPages > 1 && (
                 <div className="flex gap-2">
                   <Button
@@ -1099,7 +1099,7 @@ function CostingPageContent() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <span className="self-center text-sm text-gray-500">
+                  <span className="self-center text-sm text-slate-500">
                     {page} / {totalPages}
                   </span>
                   <Button

@@ -42,7 +42,7 @@ export function DesktopPrintBadge({ className }: { className?: string }) {
         "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
         silent
           ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-          : "border-gray-200 bg-gray-50 text-gray-600",
+          : "border-slate-200 bg-slate-50 text-slate-600",
         className
       )}
     >

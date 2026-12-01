@@ -9,6 +9,11 @@ import { ingredientService } from "@/services/ingredient.service";
 import { useUserRole } from "@/hooks/use-user-role";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -209,25 +214,47 @@ export default function SuppliersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Pemasok</h1>
-          <p className="text-gray-500">Kelola pemasok bahan baku restoran</p>
-        </div>
-        {isAdmin && (
-          <Button onClick={openCreate}>
-            <Plus className="mr-1 h-4 w-4" />
-            Tambah Pemasok
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        eyebrow="Pembelian"
+        title="Pemasok"
+        description="Tempat Anda membeli bahan baku — lengkap dengan kontak dan statusnya."
+        actions={
+          isAdmin ? (
+            <Button onClick={openCreate}>
+              <Plus className="mr-1 h-4 w-4" />
+              Tambah Pemasok
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Pemasok"
+          value={String(suppliers.length)}
+          hint="Semua pemasok terdaftar"
+          tone="indigo"
+        />
+        <StatCard
+          label="Pemasok Aktif"
+          value={String(suppliers.filter((s) => s.isActive).length)}
+          hint="Masih bisa dipakai untuk pembelian"
+          tone="emerald"
+        />
+        <StatCard
+          label="Pemasok Nonaktif"
+          value={String(suppliers.filter((s) => !s.isActive).length)}
+          hint="Tidak muncul saat membeli bahan"
+          tone="slate"
+        />
+      </SummaryStatGrid>
 
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <CardTitle className="text-base">Daftar Pemasok</CardTitle>
             <div className="relative w-full sm:max-w-xs">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -240,10 +267,10 @@ export default function SuppliersPage() {
         <CardContent className="pt-0">
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </div>
           ) : suppliers.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-400">
+            <p className="py-8 text-center text-sm text-slate-400">
               Belum ada supplier. {isAdmin ? "Klik \"Tambah Supplier\" untuk memulai." : ""}
             </p>
           ) : (
@@ -264,44 +291,44 @@ export default function SuppliersPage() {
                     <TableRow key={s.id} className={!s.isActive ? "opacity-60" : ""}>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <UserRound className="h-4 w-4 text-gray-400" />
+                          <UserRound className="h-4 w-4 text-slate-400" />
                           <span className="font-medium">{s.name}</span>
                         </div>
                         {s.notes && (
-                          <p className="mt-0.5 max-w-xs truncate text-xs text-gray-400">{s.notes}</p>
+                          <p className="mt-0.5 max-w-xs truncate text-xs text-slate-400">{s.notes}</p>
                         )}
                       </TableCell>
                       <TableCell>
                         {s.phone && <p className="text-sm">{s.phone}</p>}
                         {s.email && (
-                          <p className="text-xs text-gray-400">{s.email}</p>
+                          <p className="text-xs text-slate-400">{s.email}</p>
                         )}
                         {!s.phone && !s.email && (
-                          <p className="text-xs text-gray-400">—</p>
+                          <p className="text-xs text-slate-400">—</p>
                         )}
                       </TableCell>
                       <TableCell>
                         {(s.ingredients ?? []).length === 0 ? (
-                          <span className="text-xs text-gray-400">Belum ditautkan</span>
+                          <span className="text-xs text-slate-400">Belum ditautkan</span>
                         ) : (
                           <div className="flex max-w-[220px] flex-wrap gap-1">
                             {(s.ingredients ?? []).slice(0, 2).map((ing) => (
                               <span
                                 key={ing.id}
-                                className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600"
+                                className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600"
                               >
                                 {ing.name}
                               </span>
                             ))}
                             {(s.ingredients ?? []).length > 2 && (
-                              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
                                 +{(s.ingredients ?? []).length - 2} lagi
                               </span>
                             )}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="max-w-[180px] truncate text-sm text-gray-500">
+                      <TableCell className="max-w-[180px] truncate text-sm text-slate-500">
                         {s.address || "—"}
                       </TableCell>
                       <TableCell>
@@ -334,7 +361,7 @@ export default function SuppliersPage() {
                             </Button>
                           </div>
                         ) : (
-                          <span className="text-xs text-gray-400">Read-only</span>
+                          <span className="text-xs text-slate-400">Read-only</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -407,10 +434,10 @@ export default function SuppliersPage() {
             </div>
 
             {/* Bahan baku yang disuplai — hanya menautkan master yang sudah ada. */}
-            <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
               <div>
                 <Label className="text-sm">Bahan Baku yang Disuplai</Label>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-slate-500">
                   Pilih dari daftar bahan baku yang sudah ada. Ingin bahan baru?
                   Tambahkan dulu di menu Stok &amp; Bahan Baku.
                 </p>
@@ -422,7 +449,7 @@ export default function SuppliersPage() {
                 className="h-8 bg-white text-sm"
               />
               {allIngredients.length === 0 ? (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-slate-400">
                   Belum ada bahan baku di master. Tambahkan lewat menu Stok &amp;
                   Bahan Baku.
                 </p>
@@ -437,7 +464,7 @@ export default function SuppliersPage() {
                       return (
                         <label
                           key={ing.id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-gray-50"
+                          className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-sm hover:bg-slate-50"
                         >
                           <input
                             type="checkbox"
@@ -452,7 +479,7 @@ export default function SuppliersPage() {
                             className="h-4 w-4 rounded border-gray-300"
                           />
                           <span className="truncate">{ing.name}</span>
-                          <span className="ml-auto text-[11px] text-gray-400">
+                          <span className="ml-auto text-[11px] text-slate-400">
                             {ing.baseUnit}
                           </span>
                         </label>
@@ -460,7 +487,7 @@ export default function SuppliersPage() {
                     })}
                 </div>
               )}
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-slate-500">
                 {selectedIngredientIds.length} bahan baku dipilih
               </p>
             </div>

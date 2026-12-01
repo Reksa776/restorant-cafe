@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  PageHeader,
+  StatCard,
+  SummaryStatGrid,
+} from "@/components/ui/saas-surface";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -319,11 +324,37 @@ export default function ReservationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Reservasi</h1>
-        <p className="text-gray-500">Kelola reservasi pelanggan</p>
-        <Button className="mt-3" onClick={openCreate}>Buat Reservasi</Button>
-      </div>
+      <PageHeader
+        eyebrow="Operasional"
+        title="Reservasi"
+        description="Atur pesanan tempat untuk tamu, lengkap dengan jam kedatangan dan jumlah orang."
+        actions={<Button onClick={openCreate}>Buat Reservasi</Button>}
+      />
+
+      <SummaryStatGrid columns={3}>
+        <StatCard
+          label="Total Reservasi"
+          value={String(total)}
+          hint="Sesuai filter yang dipilih"
+          tone="indigo"
+        />
+        <StatCard
+          label="Masih Aktif di Halaman Ini"
+          value={String(
+            items.filter(
+              (r) => r.status === "PENDING" || r.status === "CONFIRMED"
+            ).length
+          )}
+          hint="Menunggu atau sudah dikonfirmasi"
+          tone="emerald"
+        />
+        <StatCard
+          label="Halaman"
+          value={`${page} / ${Math.max(totalPages, 1)}`}
+          hint={`${items.length} reservasi tampil`}
+          tone="slate"
+        />
+      </SummaryStatGrid>
 
       {createOpen && (
         <Card>
@@ -429,7 +460,7 @@ export default function ReservationsPage() {
           {error && !loading ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <AlertCircle className="h-12 w-12 text-destructive" />
-              <p className="text-gray-600">{error}</p>
+              <p className="text-slate-600">{error}</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -484,7 +515,7 @@ export default function ReservationsPage() {
             </div>
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <p className="text-gray-500">
+              <p className="text-slate-500">
                 {hasActiveFilters
                   ? "Reservasi tidak ditemukan untuk filter ini."
                   : "Belum ada reservasi"}
@@ -519,7 +550,7 @@ export default function ReservationsPage() {
                         </TableCell>
                         <TableCell>
                           <p className="font-medium">{r.guestName}</p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-xs text-slate-500">
                             {formatPhoneDisplay(r.guestPhone)}
                           </p>
                         </TableCell>
@@ -527,7 +558,7 @@ export default function ReservationsPage() {
                           <p className="whitespace-nowrap">
                             {formatReservationDate(r.reservationDate)}
                           </p>
-                          <p className="text-xs text-gray-500 whitespace-nowrap">
+                          <p className="text-xs text-slate-500 whitespace-nowrap">
                             {formatTimeSlot(r.startMinutes, r.durationMinutes)}
                           </p>
                         </TableCell>
@@ -546,7 +577,7 @@ export default function ReservationsPage() {
                         <TableCell>
                           <ReservationStatusBadge status={r.status} />
                         </TableCell>
-                        <TableCell className="hidden xl:table-cell text-gray-500 whitespace-nowrap">
+                        <TableCell className="hidden xl:table-cell text-slate-500 whitespace-nowrap">
                           {formatReservationDateTime(r.createdAt)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -594,7 +625,7 @@ export default function ReservationsPage() {
 
               {totalPages > 1 && (
                 <div className="mt-4 flex items-center justify-between">
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-slate-500">
                     {total} reservasi · halaman {page} dari {totalPages}
                   </p>
                   <div className="flex gap-2">

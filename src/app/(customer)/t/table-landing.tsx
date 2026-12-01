@@ -148,8 +148,8 @@ export default function TableLanding({
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-gray-400" />
-        <p className="text-gray-500 font-medium">Memuat informasi meja...</p>
+        <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+        <p className="text-slate-500 font-medium">Memuat informasi meja...</p>
       </div>
     );
   }
@@ -161,11 +161,11 @@ export default function TableLanding({
   if (error || !tableInfo) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center px-4">
-        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center">
-          <AlertCircle className="h-8 w-8 text-red-500" />
+        <div className="w-16 h-16 rounded-full bg-rose-50 flex items-center justify-center">
+          <AlertCircle className="h-8 w-8 text-rose-500" />
         </div>
-        <h1 className="text-xl font-bold text-gray-900">Meja Tidak Ditemukan</h1>
-        <p className="text-gray-500 text-sm max-w-sm">
+        <h1 className="text-xl font-bold text-slate-900">Meja Tidak Ditemukan</h1>
+        <p className="text-slate-500 text-sm max-w-sm">
           {error || "QR code tidak valid atau meja tidak tersedia."}
         </p>
         <button
@@ -198,11 +198,11 @@ export default function TableLanding({
             }}
           />
         )}
-        <p className="text-sm text-gray-400">
+        <p className="text-sm text-slate-400">
           {tableInfo.restaurant.branding?.siteName || tableInfo.restaurant.name}
         </p>
         {tableInfo.branch?.name && (
-          <p className="text-xs font-medium text-gray-500">
+          <p className="text-xs font-medium text-slate-500">
             Cabang {tableInfo.branch.name}
           </p>
         )}
@@ -213,17 +213,17 @@ export default function TableLanding({
           <Table2 className="h-4 w-4" />
           Meja {tableInfo.tableNumber}
         </span>
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-slate-400">
           Kapasitas meja: {tableInfo.capacity} orang
         </p>
       </div>
 
       {/* Divider */}
-      <div className="w-16 h-px bg-gray-200" />
+      <div className="w-16 h-px bg-slate-200" />
 
       {/* Visitor Count */}
       <div className="w-full max-w-xs space-y-3">
-        <label className="block text-base font-semibold text-gray-900 text-center">
+        <label className="block text-base font-semibold text-slate-900 text-center">
           Berapa orang yang makan?
         </label>
         <div className="flex items-center justify-center gap-4">
@@ -259,7 +259,7 @@ export default function TableLanding({
             +
           </button>
         </div>
-        <p className="text-center text-xs text-gray-400 flex items-center justify-center gap-1">
+        <p className="text-center text-xs text-slate-400 flex items-center justify-center gap-1">
           <Users className="h-3 w-3" />
           orang
         </p>
