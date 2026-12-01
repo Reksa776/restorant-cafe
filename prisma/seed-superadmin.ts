@@ -22,10 +22,21 @@ import { parseDatabaseUrl } from "../src/lib/database-url";
 // always corrected, and the password is reset to the chosen value.
 // ============================================================
 
-const url =
-  process.env.DATABASE_URL ||
-  "mysql://root:password@localhost:3306/restaurant_app";
+// FAIL-CLOSED: never fall back to a localhost database. A silent fallback
+// would seed a different MySQL server than the one the app reads, print
+// success, and leave the real deployment without a Superadmin.
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error(
+    "❌ DATABASE_URL is not set — refusing to seed an unknown database."
+  );
+  console.error(
+    "   Export the production URL (or run from the directory whose .env holds it)."
+  );
+  process.exit(1);
+}
 const { host, port, user, password, database } = parseDatabaseUrl(url);
+console.log(`🔌 Seeding database on ${host}:${port}/${database}`);
 const adapter = new PrismaMariaDb({
   host,
   port,
@@ -57,6 +68,28 @@ async function main() {
   const name = (process.env.SUPERADMIN_NAME || "Pengelola Aplikasi").trim();
 
   const passwordHash = await bcrypt.hash(plainPassword, 12);
+
+  // Safety: never convert an existing owner/staff account into the platform
+  // owner. The upsert below always sets `restaurantId: null`, so taking over
+  // an ADMIN row would silently unbind that owner from their tenant — the
+  // account would then vanish from the tenant's user list (`/admin/staff`)
+  // and the owner could no longer sign in to the store portal.
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, role: true, restaurantId: true },
+  });
+  if (existing && existing.role !== "SUPER_ADMIN") {
+    throw new Error(
+      [
+        `Email ${email} sudah dipakai akun ${existing.role}` +
+          ` (restaurantId: ${existing.restaurantId ?? "-"}).`,
+        "Seed Superadmin dibatalkan agar akun Owner/staf tidak berubah menjadi",
+        "SUPER_ADMIN dan terlepas dari tokonya.",
+        "Gunakan SUPERADMIN_EMAIL lain, atau ubah role akun tersebut secara",
+        "manual bila perpindahan peran memang disengaja.",
+      ].join(" ")
+    );
+  }
 
   const admin = await prisma.user.upsert({
     where: { email },
