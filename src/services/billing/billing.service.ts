@@ -7,16 +7,18 @@ import {
 } from "@/lib/errors";
 import {
   MAX_ADDON_BRANCHES_PER_INVOICE,
-  PLAN_CATALOG,
   PLAN_ORDER,
   branchQuota,
-  computeCheckoutAmount,
   daysRemaining,
   getPlan,
   type BillingCycleCode,
   type InvoiceType,
   type PlanCode,
 } from "@/lib/subscription";
+import {
+  priceFromCatalog,
+  resolvePlanCatalog,
+} from "@/services/saas/plan-catalog.service";
 import { getOrCreateSubscription } from "./plan-guard.service";
 import { createSaasPayment, isSaasPaymentMockMode } from "./saas-payment";
 
@@ -111,8 +113,11 @@ function isUniqueViolation(error: unknown): boolean {
 export class BillingService {
   /** Current plan, quota usage and invoice history for one tenant. */
   async getOverview(restaurantId: string) {
-    const sub = await getOrCreateSubscription(restaurantId);
-    const plan = getPlan(sub.planCode);
+    const [sub, catalog] = await Promise.all([
+      getOrCreateSubscription(restaurantId),
+      resolvePlanCatalog(),
+    ]);
+    const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
     const monthStart = startOfMonth();
 
     const [branchesUsed, staffUsed, transactionsUsed, invoices] =
@@ -157,7 +162,9 @@ export class BillingService {
           periodStart: monthStart,
         },
       },
-      catalog: PLAN_ORDER.map((code) => PLAN_CATALOG[code]),
+      // Prices/limits shown to the owner come from the DB catalog managed in
+      // /super-admin/pricing/plans (static defaults as a fallback).
+      catalog: PLAN_ORDER.map((code) => catalog[code]).filter(Boolean),
       paymentMode: isSaasPaymentMockMode() ? "MOCK" : "IPAYMU",
       invoices: invoices.map((invoice) =>
         toInvoiceDto(invoice as unknown as InvoiceRow)
@@ -171,8 +178,11 @@ export class BillingService {
    * leaves a PENDING invoice the merchant cannot pay).
    */
   async checkout(restaurantId: string, input: BillingCheckoutInput) {
-    const sub = await getOrCreateSubscription(restaurantId);
-    const plan = getPlan(sub.planCode);
+    const [sub, catalog] = await Promise.all([
+      getOrCreateSubscription(restaurantId),
+      resolvePlanCatalog(),
+    ]);
+    const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
     const isAddon = input.type === "BRANCH_ADDON";
     const qty = isAddon ? Math.trunc(input.addonBranchesQty ?? 0) : 0;
 
@@ -210,13 +220,17 @@ export class BillingService {
     }
 
     // BRANCH_ADDON is priced by the CURRENT plan tier; upgrades by the target.
+    // The amount is ALWAYS computed here from the DB catalog — never from the
+    // client payload.
     const targetPlanCode = isAddon ? sub.planCode : input.planCode;
-    const amount = computeCheckoutAmount({
-      type: input.type,
-      planCode: targetPlanCode,
-      billingCycle: input.billingCycle,
-      addonBranchesQty: qty,
-    });
+    const unitPrice = isAddon
+      ? input.billingCycle === "YEARLY"
+        ? (catalog[targetPlanCode]?.addonBranchYearly ??
+            getPlan(targetPlanCode as PlanCode).addonBranchYearly)
+        : (catalog[targetPlanCode]?.addonBranchMonthly ??
+            getPlan(targetPlanCode as PlanCode).addonBranchMonthly)
+      : priceFromCatalog(catalog, targetPlanCode, input.billingCycle);
+    const amount = isAddon ? unitPrice * Math.max(1, qty) : unitPrice;
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: restaurantId },
@@ -250,9 +264,11 @@ export class BillingService {
       throw new ValidationError("Gagal membuat nomor invoice. Coba lagi.");
     }
 
+    const targetPlanName =
+      catalog[targetPlanCode]?.name ?? getPlan(targetPlanCode as PlanCode).name;
     const description = isAddon
       ? `Add-On ${qty} Cabang — ${plan.name} (${input.billingCycle})`
-      : `Paket ${getPlan(targetPlanCode).name} (${input.billingCycle})`;
+      : `Paket ${targetPlanName} (${input.billingCycle})`;
 
     try {
       const payment = await createSaasPayment({

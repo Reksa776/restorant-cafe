@@ -231,12 +231,151 @@ model User {
 model PlatformSetting {
   id               String   @id @default("platform")
   appName          String   @default("RestoPOS Cloud")
+  tagline          String?
   supportContact   String?
+  supportWhatsapp  String?
+  supportEmail     String?
   registrationOpen Boolean  @default(true)
+  /// Masa coba gratis (hari) untuk toko yang baru mendaftar.
+  defaultTrialDays Int      @default(14)
+  maintenanceMode  Boolean  @default(false)
+  /// Info rekening pembayaran SaaS yang ditampilkan ke pemilik usaha.
+  bankName         String?
+  bankAccountNumber String?
+  bankAccountHolder String?
+  paymentInstructions String? @db.Text
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   @@map("platformsetting")
+}
+
+// ============================================================
+// SAAS MANAGEMENT — katalog paket, add-on, promo & transaksi langganan.
+//
+// Harga di tabel ini adalah sumber data untuk halaman landing, /admin/billing
+// dan seluruh layar Super Admin. `PlanCatalogService` menyinkronkan baris di
+// sini dengan PLAN_CATALOG (nilai default di kode) saat tabel masih kosong.
+//
+// Nominal uang disimpan sebagai Int Rupiah (tanpa sen) — sama dengan
+// SaasInvoice dan WalletLedger.
+// ============================================================
+
+enum SaaSBillingUnit {
+  PER_MONTH
+  ONE_TIME
+  PER_UNIT
+}
+
+enum SaaSDiscountType {
+  PERCENT
+  FIXED
+}
+
+enum SaaSTransactionStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+/// Paket berlangganan utama yang tampil di landing page & halaman tagihan.
+/// `code` bebas (bukan enum) agar pengelola bisa menambah paket baru tanpa
+/// migrasi; paket bawaan memakai STARTER/BASIC/PRO/ENTERPRISE.
+model SaaSPlan {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?  @db.Text
+  /// Rupiah per bulan / per tahun. 0 = gratis (masa coba).
+  monthlyPrice Int      @default(0)
+  yearlyPrice  Int      @default(0)
+  /// NULL = tanpa batas.
+  maxOutlets   Int?
+  maxStaff     Int?
+  /// Daftar fasilitas paket: [{ key, label, included }]
+  features     Json
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transactions SaaSSubscriptionTransaction[]
+
+  @@index([isActive, sortOrder])
+  @@map("saasplan")
+}
+
+/// Harga layanan tambahan (add-on) di luar paket utama.
+model SaaSServicePrice {
+  id           String          @id @default(cuid())
+  code         String          @unique
+  name         String
+  description  String?         @db.Text
+  price        Int             @default(0)
+  billingUnit  SaaSBillingUnit @default(ONE_TIME)
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([isActive])
+  @@map("saasserviceprice")
+}
+
+/// Kode promo & diskon pemasaran. `targetPlanCode` NULL = berlaku semua paket.
+model SaaSMarketingPromo {
+  id             String           @id @default(cuid())
+  code           String           @unique
+  title          String
+  discountType   SaaSDiscountType @default(PERCENT)
+  /// PERCENT = 1..100, FIXED = Rupiah.
+  discountValue  Int              @default(0)
+  validFrom      DateTime?
+  validUntil     DateTime?
+  /// 0 = tanpa batas kuota.
+  maxUsage       Int              @default(0)
+  usedCount      Int              @default(0)
+  targetPlanCode String?
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([isActive])
+  @@map("saasmarketingpromo")
+}
+
+/// Satu baris = satu tagihan/perpanjangan langganan milik pemilik usaha.
+/// Baris PAID adalah satu-satunya sumber angka "pemasukan langganan".
+model SaaSSubscriptionTransaction {
+  id              String               @id @default(cuid())
+  /// INV-SUB-YYYYMMDD-XXXXXX
+  invoiceNumber   String               @unique
+  restaurantId    String
+  planId          String?
+  /// Nama paket saat transaksi dibuat (snapshot, tetap terbaca bila paket
+  /// dihapus/di-rename).
+  planName        String
+  billingCycle    BillingCycle         @default(MONTHLY)
+  /// Total yang benar-benar dibayar (setelah diskon).
+  amount          Int                  @default(0)
+  discountAmount  Int                  @default(0)
+  promoCode       String?
+  paymentMethod   String?
+  status          SaaSTransactionStatus @default(PENDING)
+  paidAt          DateTime?
+  periodStart     DateTime
+  periodEnd       DateTime
+  notes           String?              @db.Text
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  plan       SaaSPlan?  @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([restaurantId, createdAt])
+  @@index([status, createdAt])
+  @@index([paidAt])
+  @@map("saassubscriptiontransaction")
 }
 
 model Restaurant {
@@ -281,6 +420,7 @@ model Restaurant {
   shipments                OrderShipment[]
   subscription             RestaurantSubscription?
   saasInvoices             SaasInvoice[]
+  saasTransactions         SaaSSubscriptionTransaction[]
   wallet                   RestaurantWallet?
   walletLedger             WalletLedger[]
   withdrawals              WithdrawalRequest[]

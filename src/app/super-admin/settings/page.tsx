@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  Building2,
   CheckCircle2,
   KeyRound,
   Loader2,
@@ -9,20 +10,53 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { performLogout } from "@/lib/logout-client";
 
 interface SettingsPayload {
   settings: {
     appName: string;
+    tagline: string | null;
     supportContact: string | null;
+    supportWhatsapp: string | null;
+    supportEmail: string | null;
     registrationOpen: boolean;
+    defaultTrialDays: number;
+    maintenanceMode: boolean;
+    bankName: string | null;
+    bankAccountNumber: string | null;
+    bankAccountHolder: string | null;
+    paymentInstructions: string | null;
   };
   profile: { id: string; name: string; email: string } | null;
+}
+
+function SectionTitle({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof Settings;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+        <Icon className="h-4 w-4" />
+      </span>
+      <div>
+        <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+        <p className="text-[11px] text-slate-500">{description}</p>
+      </div>
+    </div>
+  );
 }
 
 export default function SuperAdminSettingsPage() {
@@ -31,14 +65,40 @@ export default function SuperAdminSettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [appName, setAppName] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [supportWhatsapp, setSupportWhatsapp] = useState("");
+  const [supportEmail, setSupportEmail] = useState("");
   const [supportContact, setSupportContact] = useState("");
   const [registrationOpen, setRegistrationOpen] = useState(true);
+  const [defaultTrialDays, setDefaultTrialDays] = useState("14");
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [bankName, setBankName] = useState("");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
+  const [bankAccountHolder, setBankAccountHolder] = useState("");
+  const [paymentInstructions, setPaymentInstructions] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+
+  const applyPayload = (payload: SettingsPayload) => {
+    setData(payload);
+    const settings = payload.settings;
+    setAppName(settings.appName);
+    setTagline(settings.tagline ?? "");
+    setSupportWhatsapp(settings.supportWhatsapp ?? "");
+    setSupportEmail(settings.supportEmail ?? "");
+    setSupportContact(settings.supportContact ?? "");
+    setRegistrationOpen(settings.registrationOpen);
+    setDefaultTrialDays(String(settings.defaultTrialDays));
+    setMaintenanceMode(settings.maintenanceMode);
+    setBankName(settings.bankName ?? "");
+    setBankAccountNumber(settings.bankAccountNumber ?? "");
+    setBankAccountHolder(settings.bankAccountHolder ?? "");
+    setPaymentInstructions(settings.paymentInstructions ?? "");
+  };
 
   const load = async () => {
     setLoading(true);
@@ -57,10 +117,7 @@ export default function SuperAdminSettingsPage() {
         setError(payload?.message ?? "Gagal memuat pengaturan aplikasi.");
         return;
       }
-      setData(payload.data);
-      setAppName(payload.data.settings.appName);
-      setSupportContact(payload.data.settings.supportContact ?? "");
-      setRegistrationOpen(payload.data.settings.registrationOpen);
+      applyPayload(payload.data);
     } catch {
       setError("Terjadi gangguan sementara, silakan coba beberapa saat lagi.");
     } finally {
@@ -82,8 +139,17 @@ export default function SuperAdminSettingsPage() {
         credentials: "include",
         body: JSON.stringify({
           appName,
-          supportContact,
+          tagline: tagline || null,
+          supportWhatsapp: supportWhatsapp || null,
+          supportEmail: supportEmail || null,
+          supportContact: supportContact || null,
           registrationOpen,
+          defaultTrialDays: Number(defaultTrialDays) || 0,
+          maintenanceMode,
+          bankName: bankName || null,
+          bankAccountNumber: bankAccountNumber || null,
+          bankAccountHolder: bankAccountHolder || null,
+          paymentInstructions: paymentInstructions || null,
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -94,12 +160,7 @@ export default function SuperAdminSettingsPage() {
       if (!response.ok || !payload?.success) {
         throw new Error(payload?.message ?? "Gagal menyimpan pengaturan.");
       }
-      if (payload.data) {
-        setData(payload.data);
-        setAppName(payload.data.settings.appName);
-        setSupportContact(payload.data.settings.supportContact ?? "");
-        setRegistrationOpen(payload.data.settings.registrationOpen);
-      }
+      if (payload.data) applyPayload(payload.data);
       toast.success("Pengaturan aplikasi berhasil disimpan");
     } catch (err) {
       toast.error(
@@ -161,8 +222,8 @@ export default function SuperAdminSettingsPage() {
           Pengaturan Aplikasi
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Atur identitas aplikasi, kontak bantuan, dan status pendaftaran toko
-          baru.
+          Atur identitas aplikasi, pendaftaran toko baru, mode perawatan, info
+          pembayaran, dan keamanan akun Anda.
         </p>
       </div>
 
@@ -180,19 +241,11 @@ export default function SuperAdminSettingsPage() {
       ) : (
         <>
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
-                <ShieldCheck className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Identitas Aplikasi
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Nama ini tampil sebagai merek aplikasi Anda.
-                </p>
-              </div>
-            </div>
+            <SectionTitle
+              icon={ShieldCheck}
+              title="Identitas Aplikasi"
+              description="Nama dan kontak bantuan yang dilihat pemilik usaha."
+            />
 
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -208,28 +261,90 @@ export default function SuperAdminSettingsPage() {
                 />
               </div>
               <div className="space-y-1.5">
+                <Label htmlFor="tagline" className="text-xs">
+                  Slogan Aplikasi
+                </Label>
+                <Input
+                  id="tagline"
+                  value={tagline}
+                  onChange={(event) => setTagline(event.target.value)}
+                  placeholder="Kasir & manajemen resto dalam satu aplikasi"
+                  className="h-10"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="support-wa" className="text-xs">
+                  WhatsApp Bantuan
+                </Label>
+                <Input
+                  id="support-wa"
+                  value={supportWhatsapp}
+                  onChange={(event) => setSupportWhatsapp(event.target.value)}
+                  placeholder="0812-3456-7890"
+                  className="h-10"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="support-email" className="text-xs">
+                  Email Bantuan
+                </Label>
+                <Input
+                  id="support-email"
+                  value={supportEmail}
+                  onChange={(event) => setSupportEmail(event.target.value)}
+                  placeholder="halo@domain.com"
+                  className="h-10"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="support-contact" className="text-xs">
-                  Kontak Bantuan / WhatsApp Admin Pusat
+                  Kontak Bantuan Tambahan
                 </Label>
                 <Input
                   id="support-contact"
                   value={supportContact}
                   onChange={(event) => setSupportContact(event.target.value)}
-                  placeholder="0812-3456-7890 atau halo@domain.com"
+                  placeholder="Jam operasional 09.00–17.00 WIB"
                   className="h-10"
                 />
               </div>
             </div>
+          </section>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-              <label className="flex cursor-pointer items-start gap-3">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <SectionTitle
+              icon={Store}
+              title="Pendaftaran Toko & Operasional"
+              description="Kendalikan siapa yang boleh mendaftar dan fasilitas masa coba."
+            />
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="trial-days" className="text-xs">
+                  Masa Coba Gratis (hari)
+                </Label>
+                <Input
+                  id="trial-days"
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={defaultTrialDays}
+                  onChange={(event) => setDefaultTrialDays(event.target.value)}
+                  className="h-10"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Dipakai untuk toko baru saat pertama kali membuat langganan.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
                 <input
                   type="checkbox"
                   checked={registrationOpen}
-                  onChange={(event) =>
-                    setRegistrationOpen(event.target.checked)
-                  }
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  onChange={(event) => setRegistrationOpen(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
                 />
                 <span>
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
@@ -237,12 +352,90 @@ export default function SuperAdminSettingsPage() {
                     Pendaftaran toko baru dibuka
                   </span>
                   <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
-                    Saat dimatikan, formulir pendaftaran toko baru akan
-                    ditolak dengan pesan yang sopan. Toko yang sudah ada tetap
-                    berjalan normal.
+                    Saat dimatikan, formulir pendaftaran toko baru ditolak
+                    dengan pesan yang sopan. Toko yang sudah ada tetap berjalan
+                    normal.
                   </span>
                 </span>
               </label>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <input
+                  type="checkbox"
+                  checked={maintenanceMode}
+                  onChange={(event) => setMaintenanceMode(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+                />
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                    <Wrench className="h-3.5 w-3.5" />
+                    Mode perawatan
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                    Tandai aplikasi sedang dalam perawatan. Pengelola tetap bisa
+                    masuk untuk menyelesaikan pekerjaan.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <SectionTitle
+              icon={Building2}
+              title="Info Pembayaran Langganan"
+              description="Rekening tujuan transfer manual yang ditampilkan ke pemilik usaha."
+            />
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="bank-name" className="text-xs">
+                  Nama Bank
+                </Label>
+                <Input
+                  id="bank-name"
+                  value={bankName}
+                  onChange={(event) => setBankName(event.target.value)}
+                  placeholder="BCA"
+                  className="h-10"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bank-account" className="text-xs">
+                  Nomor Rekening
+                </Label>
+                <Input
+                  id="bank-account"
+                  value={bankAccountNumber}
+                  onChange={(event) => setBankAccountNumber(event.target.value)}
+                  placeholder="1234567890"
+                  className="h-10"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bank-holder" className="text-xs">
+                  Nama Pemilik Rekening
+                </Label>
+                <Input
+                  id="bank-holder"
+                  value={bankAccountHolder}
+                  onChange={(event) => setBankAccountHolder(event.target.value)}
+                  placeholder="PT Nama Perusahaan"
+                  className="h-10"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="payment-instructions" className="text-xs">
+                  Instruksi Pembayaran
+                </Label>
+                <Textarea
+                  id="payment-instructions"
+                  value={paymentInstructions}
+                  onChange={(event) => setPaymentInstructions(event.target.value)}
+                  rows={3}
+                  placeholder="Transfer sesuai nominal tagihan, lalu kirim bukti ke WhatsApp admin."
+                />
+              </div>
             </div>
 
             <div className="mt-4 flex justify-end">
@@ -258,19 +451,11 @@ export default function SuperAdminSettingsPage() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-600">
-                <KeyRound className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Akun Pengelola Aplikasi
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Akun yang sedang Anda gunakan sekarang.
-                </p>
-              </div>
-            </div>
+            <SectionTitle
+              icon={KeyRound}
+              title="Akun Pengelola Aplikasi"
+              description="Akun yang sedang Anda gunakan sekarang."
+            />
 
             <div className="mt-4 rounded-xl bg-slate-50 p-3">
               <p className="text-sm font-semibold text-slate-900">
@@ -323,7 +508,7 @@ export default function SuperAdminSettingsPage() {
               </div>
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="mt-4 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <p className="text-[11px] leading-relaxed text-slate-500">
                 Setelah kata sandi diubah, Anda akan keluar otomatis dan harus
                 masuk kembali.

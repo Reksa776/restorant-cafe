@@ -1,32 +1,18 @@
 import { NextResponse } from "next/server";
-import { AppError } from "@/lib/errors";
-import { getPlatformOverview } from "@/lib/super-admin-data";
+import { errorResponse } from "@/lib/super-admin-http";
+import { getSaasDashboard } from "@/lib/super-admin-saas";
 import { requireSuperAdmin } from "@/lib/superadmin";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** GET /api/super-admin/overview — platform KPI cards + recent activity. */
+/** GET /api/super-admin/overview — SaaS revenue, growth and expiry analytics. */
 export async function GET() {
   try {
     await requireSuperAdmin();
-    const data = await getPlatformOverview();
+    const data = await getSaasDashboard();
     return NextResponse.json({ success: true, data });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json(
-        { success: false, message: error.message, error: error.code },
-        { status: error.statusCode }
-      );
-    }
-    console.error("GET /api/super-admin/overview failed:", error);
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Terjadi gangguan sementara, silakan coba beberapa saat lagi.",
-        error: "INTERNAL_ERROR",
-      },
-      { status: 500 }
-    );
+    return errorResponse(error, "GET /api/super-admin/overview failed:");
   }
 }

@@ -10,6 +10,7 @@ import LandingNavbar from "@/components/landing/landing-navbar";
 import PricingSection from "@/components/landing/pricing-section";
 import { APP_NAME, TRIAL_LABEL } from "@/components/landing/landing-data";
 import { extractSubdomainSlug } from "@/lib/tenant-url";
+import { getPublicPlans } from "@/services/saas/plan-catalog.service";
 
 // ============================================================
 // "/" — TWO different pages, chosen by the request HOST.
@@ -48,6 +49,11 @@ export default async function HomePage() {
     redirect("/menu");
   }
 
+  // Prices come from the DB catalog managed in /super-admin/pricing/plans;
+  // `getPublicPlans` falls back to the static defaults if the DB is
+  // unreachable, so this page never renders without a price list.
+  const plans = await getPublicPlans();
+
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <LandingNavbar />
@@ -55,7 +61,7 @@ export default async function HomePage() {
         <HeroSection />
         <FeatureSection />
         <HowItWorksSection />
-        <PricingSection />
+        <PricingSection plans={plans} />
         <FaqSection />
       </main>
       <LandingFooter />

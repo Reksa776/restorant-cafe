@@ -7,11 +7,11 @@ import {
   PLAN_CATALOG,
   PLAN_ORDER,
   addonBranchPrice,
-  planPrice,
   type BillingCycleCode,
   type PlanCode,
 } from "@/lib/subscription";
-import { formatRupiah, formatRupiahShort } from "./landing-data";
+import type { PublicPlan } from "@/services/saas/plan-catalog.service";
+import { formatRupiah } from "./landing-data";
 
 // ============================================================
 // PRICING — interactive monthly/yearly toggle.
@@ -26,9 +26,36 @@ import { formatRupiah, formatRupiahShort } from "./landing-data";
 
 const ADDON_PLANS: PlanCode[] = ["BASIC", "PRO", "ENTERPRISE"];
 
-export default function PricingSection() {
+/** Static catalog shape used when the page renders without DB data. */
+function fallbackPlans(): PublicPlan[] {
+  return PLAN_ORDER.map((code, index) => {
+    const plan = PLAN_CATALOG[code];
+    return {
+      code,
+      name: plan.name,
+      tagline: plan.tagline,
+      monthlyPrice: plan.monthlyPrice,
+      yearlyPrice: plan.yearlyPrice,
+      maxOutlets: 1,
+      maxStaff: plan.maxStaff,
+      maxTransactionsPerMonth: plan.maxTransactionsPerMonth,
+      highlights: plan.highlights,
+      isActive: true,
+      sortOrder: index * 10,
+    };
+  });
+}
+
+/**
+ * `plans` comes from the DB catalog (managed in /super-admin/pricing/plans), so
+ * a price edited by the platform owner is what visitors and merchants see.
+ */
+export default function PricingSection({ plans }: { plans?: PublicPlan[] }) {
   const [cycle, setCycle] = useState<BillingCycleCode>("MONTHLY");
   const isYearly = cycle === "YEARLY";
+  const displayPlans = plans && plans.length > 0 ? plans : fallbackPlans();
+  const planByCode = (code: string) =>
+    displayPlans.find((plan) => plan.code === code);
 
   return (
     <section id="harga" className="scroll-mt-20 bg-white py-16 sm:py-20">
@@ -83,9 +110,10 @@ export default function PricingSection() {
         </div>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PLAN_ORDER.map((code) => {
-            const plan = PLAN_CATALOG[code];
-            const price = planPrice(code, cycle);
+          {displayPlans.map((plan) => {
+            const code = plan.code;
+            const price =
+              cycle === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice;
             const isPro = code === "PRO";
             const isFree = price === 0;
             const monthlyEquivalent =
@@ -165,10 +193,20 @@ export default function PricingSection() {
                       {plan.maxStaff === null ? "Unlimited" : `${plan.maxStaff} akun`}
                     </dd>
                   </div>
+                  {plan.maxOutlets !== null ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <dt>Batas cabang</dt>
+                      <dd className="font-semibold text-slate-900">
+                        {plan.maxOutlets === 1
+                          ? "1 cabang utama"
+                          : `${plan.maxOutlets} cabang`}
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
 
                 <ul className="mt-4 flex-1 space-y-2">
-                  {plan.highlights.map((item) => (
+                  {plan.highlights.map((item: string) => (
                     <li
                       key={item}
                       className="flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-600"
@@ -212,7 +250,7 @@ export default function PricingSection() {
 
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
             {ADDON_PLANS.map((code) => {
-              const plan = PLAN_CATALOG[code];
+              const plan = planByCode(code) ?? PLAN_CATALOG[code];
               const addon = addonBranchPrice(code, cycle);
               return (
                 <div
@@ -234,11 +272,16 @@ export default function PricingSection() {
           </div>
 
           <p className="mt-4 text-[11px] text-slate-500">
-            Paket {PLAN_CATALOG.STARTER.name} hanya mendukung 1 cabang utama —
-            upgrade dulu untuk membeli add-on. Contoh: {PLAN_CATALOG.PRO.name}{" "}
-            +1 cabang = {formatRupiahShort(PLAN_CATALOG.PRO.monthlyPrice)} +{" "}
-            {formatRupiahShort(PLAN_CATALOG.PRO.addonBranchMonthly)} /
-            bulan.
+            Paket {planByCode("STARTER")?.name ?? PLAN_CATALOG.STARTER.name} hanya
+            mendukung 1 cabang utama — upgrade dulu untuk membeli add-on.
+            Contoh: {planByCode("PRO")?.name ?? PLAN_CATALOG.PRO.name} +1 cabang ={" "}
+            {formatRupiah(
+              cycle === "YEARLY"
+                ? (planByCode("PRO")?.yearlyPrice ?? PLAN_CATALOG.PRO.yearlyPrice)
+                : (planByCode("PRO")?.monthlyPrice ?? PLAN_CATALOG.PRO.monthlyPrice)
+            )}{" "}
+            + {formatRupiah(addonBranchPrice("PRO", cycle))} /{" "}
+            {isYearly ? "tahun" : "bulan"}.
           </p>
         </div>
 

@@ -345,8 +345,17 @@ export async function getPlatformSettings() {
 
 export interface UpdatePlatformSettingsInput {
   appName?: string;
+  tagline?: string | null;
   supportContact?: string | null;
+  supportWhatsapp?: string | null;
+  supportEmail?: string | null;
   registrationOpen?: boolean;
+  defaultTrialDays?: number;
+  maintenanceMode?: boolean;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountHolder?: string | null;
+  paymentInstructions?: string | null;
 }
 
 export async function updatePlatformSettings(
@@ -357,16 +366,48 @@ export async function updatePlatformSettings(
     create: {
       id: "platform",
       appName: input.appName ?? "RestoPOS Cloud",
+      tagline: input.tagline ?? null,
       supportContact: input.supportContact ?? null,
+      supportWhatsapp: input.supportWhatsapp ?? null,
+      supportEmail: input.supportEmail ?? null,
       registrationOpen: input.registrationOpen ?? true,
+      defaultTrialDays: input.defaultTrialDays ?? 14,
+      maintenanceMode: input.maintenanceMode ?? false,
+      bankName: input.bankName ?? null,
+      bankAccountNumber: input.bankAccountNumber ?? null,
+      bankAccountHolder: input.bankAccountHolder ?? null,
+      paymentInstructions: input.paymentInstructions ?? null,
     },
     update: {
       ...(input.appName !== undefined ? { appName: input.appName } : {}),
+      ...(input.tagline !== undefined ? { tagline: input.tagline } : {}),
       ...(input.supportContact !== undefined
         ? { supportContact: input.supportContact }
         : {}),
+      ...(input.supportWhatsapp !== undefined
+        ? { supportWhatsapp: input.supportWhatsapp }
+        : {}),
+      ...(input.supportEmail !== undefined
+        ? { supportEmail: input.supportEmail }
+        : {}),
       ...(input.registrationOpen !== undefined
         ? { registrationOpen: input.registrationOpen }
+        : {}),
+      ...(input.defaultTrialDays !== undefined
+        ? { defaultTrialDays: input.defaultTrialDays }
+        : {}),
+      ...(input.maintenanceMode !== undefined
+        ? { maintenanceMode: input.maintenanceMode }
+        : {}),
+      ...(input.bankName !== undefined ? { bankName: input.bankName } : {}),
+      ...(input.bankAccountNumber !== undefined
+        ? { bankAccountNumber: input.bankAccountNumber }
+        : {}),
+      ...(input.bankAccountHolder !== undefined
+        ? { bankAccountHolder: input.bankAccountHolder }
+        : {}),
+      ...(input.paymentInstructions !== undefined
+        ? { paymentInstructions: input.paymentInstructions }
         : {}),
     },
   });

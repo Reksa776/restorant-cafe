@@ -4,13 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  BarChart3,
+  Boxes,
+  CreditCard,
   LayoutDashboard,
   Loader2,
   LogOut,
   Menu,
+  Receipt,
   Settings,
   ShieldCheck,
   Store,
+  Tags,
+  Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,22 +36,67 @@ import { APP_NAME } from "@/components/landing/landing-data";
 
 const NAVIGATION = [
   {
-    name: "Ringkasan Aplikasi",
-    href: "/super-admin",
-    icon: LayoutDashboard,
-    exact: true,
+    section: "Pantau & Kelola",
+    items: [
+      {
+        name: "Ringkasan & Analitik",
+        href: "/super-admin",
+        icon: LayoutDashboard,
+        exact: true,
+      },
+      {
+        name: "Langganan Pemilik",
+        href: "/super-admin/subscriptions",
+        icon: CreditCard,
+        exact: false,
+      },
+      {
+        name: "Transaksi Langganan",
+        href: "/super-admin/transactions",
+        icon: Receipt,
+        exact: false,
+      },
+      {
+        name: "Pemilik Usaha & Toko",
+        href: "/super-admin/tenants",
+        icon: Users,
+        exact: false,
+      },
+    ],
   },
   {
-    name: "Pemilik Usaha & Toko",
-    href: "/super-admin/tenants",
-    icon: Store,
-    exact: false,
+    section: "Harga & Promo",
+    items: [
+      {
+        name: "Daftar Harga Paket",
+        href: "/super-admin/pricing/plans",
+        icon: Tags,
+        exact: false,
+      },
+      {
+        name: "Harga Layanan Tambahan",
+        href: "/super-admin/pricing/services",
+        icon: Boxes,
+        exact: false,
+      },
+      {
+        name: "Promo & Harga Marketing",
+        href: "/super-admin/marketing",
+        icon: BarChart3,
+        exact: false,
+      },
+    ],
   },
   {
-    name: "Pengaturan Aplikasi",
-    href: "/super-admin/settings",
-    icon: Settings,
-    exact: false,
+    section: "Aplikasi",
+    items: [
+      {
+        name: "Pengaturan Aplikasi",
+        href: "/super-admin/settings",
+        icon: Settings,
+        exact: false,
+      },
+    ],
   },
 ] as const;
 
@@ -73,28 +124,36 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-        {NAVIGATION.map((item) => {
-          const active = item.exact
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                active
-                  ? "bg-indigo-500 text-white"
-                  : "text-slate-300 hover:bg-white/5 hover:text-white"
-              )}
-            >
-              <item.icon className="h-4.5 w-4.5 shrink-0" />
-              {item.name}
-            </Link>
-          );
-        })}
+      <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {NAVIGATION.map((group) => (
+          <div key={group.section} className="space-y-1">
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              {group.section}
+            </p>
+            {group.items.map((item) => {
+              const active = item.exact
+                ? pathname === item.href
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={`${group.section}-${item.href}`}
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-indigo-500 text-white"
+                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                  )}
+                >
+                  <item.icon className="h-4.5 w-4.5 shrink-0" />
+                  {item.name}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-white/10 p-3">

@@ -6,9 +6,9 @@ import {
   branchQuota,
   getPlan,
   minimumPlanForFeature,
-  planHasFeature,
   type PlanFeatureKey,
 } from "@/lib/subscription";
+import { resolvePlanCatalog } from "@/services/saas/plan-catalog.service";
 
 // ============================================================
 // PLAN / QUOTA GUARDS (server-side enforcement)
@@ -135,12 +135,16 @@ export async function assertCanCreateBranch(
   }
 }
 
-/** Staff quota (2 on STARTER, 5 on BASIC, unlimited on PRO/ENTERPRISE). */
+/**
+ * Staff quota. Limits are read from the DB catalog (managed in
+ * /super-admin/pricing/plans), falling back to the static defaults.
+ */
 export async function assertCanCreateStaff(
   restaurantId: string
 ): Promise<void> {
   const sub = await getOrCreateSubscription(restaurantId);
-  const plan = getPlan(sub.planCode);
+  const catalog = await resolvePlanCatalog();
+  const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
   if (plan.maxStaff === null) return;
 
   const used = await prisma.user.count({ where: { restaurantId } });
@@ -164,7 +168,8 @@ export async function assertCanCreateOrder(
   const sub = await getOrCreateSubscription(restaurantId);
   await assertSubscriptionUsable(sub);
 
-  const plan = getPlan(sub.planCode);
+  const catalog = await resolvePlanCatalog();
+  const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
   if (plan.maxTransactionsPerMonth === null) return;
 
   const monthStart = new Date();
@@ -203,7 +208,9 @@ export async function isPlanFeatureActive(
     const sub = await getOrCreateSubscription(restaurantId);
     if (sub.status === "EXPIRED" || sub.status === "CANCELLED") return false;
     if (sub.currentPeriodEnd.getTime() <= Date.now()) return false;
-    return planHasFeature(sub.planCode, feature);
+    const catalog = await resolvePlanCatalog();
+    const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
+    return plan.features[feature] === true;
   } catch (error) {
     console.error(
       `[PlanGuard] Feature check failed for "${feature}" (restaurant ${restaurantId}); treating it as unavailable:`,
@@ -224,10 +231,11 @@ export async function requirePlanFeature(
   const sub = await getOrCreateSubscription(restaurantId);
   await assertSubscriptionUsable(sub);
 
-  if (planHasFeature(sub.planCode, feature)) return;
+  const catalog = await resolvePlanCatalog();
+  const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
+  if (plan.features[feature] === true) return;
 
   const minimum = minimumPlanForFeature(feature);
-  const plan = getPlan(sub.planCode);
   throw new PlanLimitError(
     "UPGRADE_REQUIRED",
     minimum
