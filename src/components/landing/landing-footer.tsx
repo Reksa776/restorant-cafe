@@ -1,10 +1,16 @@
 import Link from "next/link";
-import { Mail, MessageCircle, UtensilsCrossed } from "lucide-react";
+import { Mail, MapPin, MessageCircle, UtensilsCrossed } from "lucide-react";
 import {
   buildSupportEmailUrl,
   buildWhatsappUrl,
   type PublicPlatformSettings,
 } from "@/lib/platform-settings.shared";
+import {
+  BUSINESS_ADDRESS,
+  BUSINESS_LEGAL_NAME,
+  BUSINESS_PHONE,
+  LEGAL_LINKS,
+} from "@/lib/legal";
 import { DEMO_STORE_PATH, EXAMPLE_STOREFRONT, ROOT_DOMAIN } from "./landing-data";
 
 const PRODUCT_LINKS = [
@@ -24,7 +30,9 @@ const ACCOUNT_LINKS = [
  * Marketing footer with the required quick links.
  *
  * Brand, tagline and the help channels are read from PlatformSetting, so the
- * footer always matches `/super-admin/settings`.
+ * footer always matches `/super-admin/settings`. The legal links and business
+ * identity come from `src/lib/legal.ts` and are shown prominently — payment
+ * gateway KYC reviews look for them at the bottom of the landing page.
  */
 export default function LandingFooter({
   settings,
@@ -37,7 +45,6 @@ export default function LandingFooter({
     `Halo Admin ${settings.appName}, saya butuh bantuan.`
   );
   const emailUrl = buildSupportEmailUrl(settings.supportEmail);
-  const hasContact = Boolean(whatsappUrl || emailUrl);
 
   return (
     <footer className="relative overflow-hidden bg-[#1F1B18] text-[#B3A79A]">
@@ -46,7 +53,7 @@ export default function LandingFooter({
         className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C5A46D]/60 to-transparent"
       />
       <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-full border border-[#C5A46D]/40 bg-[#231E1A] text-[#C5A46D]">
@@ -69,30 +76,28 @@ export default function LandingFooter({
               </span>
             </p>
 
-            {hasContact ? (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {whatsappUrl ? (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A46D]/30 bg-[#C5A46D]/10 px-3.5 py-1.5 text-xs font-medium text-[#E0C9A4] transition-colors hover:bg-[#C5A46D]/20"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp Bantuan
-                  </a>
-                ) : null}
-                {emailUrl ? (
-                  <a
-                    href={emailUrl}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#FAF7F2]/15 bg-[#FAF7F2]/5 px-3.5 py-1.5 text-xs font-medium text-[#E8E0D5] transition-colors hover:bg-[#FAF7F2]/10"
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    {settings.supportEmail}
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
+            <div className="mt-5 flex flex-wrap gap-2">
+              {whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A46D]/30 bg-[#C5A46D]/10 px-3.5 py-1.5 text-xs font-medium text-[#E0C9A4] transition-colors hover:bg-[#C5A46D]/20"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp Bantuan
+                </a>
+              ) : null}
+              {emailUrl ? (
+                <a
+                  href={emailUrl}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#FAF7F2]/15 bg-[#FAF7F2]/5 px-3.5 py-1.5 text-xs font-medium text-[#E8E0D5] transition-colors hover:bg-[#FAF7F2]/10"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  {settings.supportEmail}
+                </a>
+              ) : null}
+            </div>
           </div>
 
           <div>
@@ -130,14 +135,106 @@ export default function LandingFooter({
               ))}
             </ul>
           </div>
+
+          <div>
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A46D]">
+              Legal
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="transition-colors hover:text-[#FAF7F2]"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-2 border-t border-[#FAF7F2]/10 pt-6 text-[11px] sm:flex-row sm:items-center sm:justify-between">
+        {/* ============ Kantor & kontak resmi (KYC) ============ */}
+        <div className="mt-12 grid gap-6 border-t border-[#FAF7F2]/10 pt-7 sm:grid-cols-3">
+          <div>
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A46D]">
+              Alamat Usaha
+            </h3>
+            <p className="mt-2 flex items-start gap-2 text-xs leading-relaxed">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C5A46D]" />
+              <span>
+                <span className="text-[#E8E0D5]">{BUSINESS_LEGAL_NAME}</span>
+                <br />
+                {BUSINESS_ADDRESS}
+              </span>
+            </p>
+          </div>
+
+          <div>
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A46D]">
+              Email Bantuan
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed">
+              {emailUrl ? (
+                <a
+                  href={emailUrl}
+                  className="inline-flex items-center gap-2 text-[#E8E0D5] transition-colors hover:text-[#C5A46D]"
+                >
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-[#C5A46D]" />
+                  {settings.supportEmail}
+                </a>
+              ) : (
+                <span>Belum tersedia</span>
+              )}
+              <span className="mt-1 block text-[#8B8175]">
+                Dibalas pada hari kerja 09.00–17.00 WIB.
+              </span>
+            </p>
+          </div>
+
+          <div>
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#C5A46D]">
+              WhatsApp Resmi
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed">
+              {whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-[#E8E0D5] transition-colors hover:text-[#C5A46D]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#C5A46D]" />
+                  {settings.supportWhatsapp}
+                </a>
+              ) : (
+                <span className="text-[#E8E0D5]">{BUSINESS_PHONE}</span>
+              )}
+              <span className="mt-1 block text-[#8B8175]">
+                Layanan pelanggan &amp; verifikasi pembayaran.
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-4 border-t border-[#FAF7F2]/10 pt-6 text-[11px] sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {settings.appName}. Semua hak
+            © {new Date().getFullYear()} {BUSINESS_LEGAL_NAME}. Seluruh hak
             dilindungi.
           </p>
-          <p>
+          <nav aria-label="Dokumen legal" className="flex flex-wrap gap-x-4 gap-y-2">
+            {LEGAL_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="transition-colors hover:text-[#FAF7F2]"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <p className="hidden lg:block">
             Subdomain merchant:{" "}
             <span className="font-mono text-[#8B8175]">
               &lt;namakafe&gt;.{ROOT_DOMAIN}

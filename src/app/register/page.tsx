@@ -123,6 +123,26 @@ function SectionHeading({
   );
 }
 
+/** Public legal document link — new tab so the form input is not lost. */
+function LegalLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 transition-colors hover:text-slate-800 hover:decoration-slate-500"
+    >
+      {children}
+    </a>
+  );
+}
+
 export default function RegisterPage() {
   const [form, setForm] = useState({
     restaurantName: "",
@@ -674,6 +694,19 @@ export default function RegisterPage() {
               >
                 Kembali ke beranda
               </Link>
+            </p>
+
+            {/* Consent + legal links — required for payment-gateway KYC and
+                UU PDP transparency. Opens the public documents in a new tab so
+                the half-filled registration form is not lost. */}
+            <p className="text-center text-[11px] leading-[1.8] text-slate-400">
+              Dengan mendaftar, Anda menyetujui{" "}
+              <LegalLink href="/terms">Syarat &amp; Ketentuan</LegalLink>,{" "}
+              <LegalLink href="/privacy">Kebijakan Privasi</LegalLink>, dan{" "}
+              <LegalLink href="/refund-policy">
+                Kebijakan Pengembalian Dana
+              </LegalLink>{" "}
+              kami.
             </p>
           </div>
         </form>
