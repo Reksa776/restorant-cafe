@@ -49,6 +49,7 @@ import {
   buildWhatsappUrl,
 } from "@/lib/platform-settings.shared";
 import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
+import { useHostScope } from "@/hooks/use-host-scope";
 import { Button } from "@/components/ui/button";
 import { performLogout } from "@/lib/logout-client";
 import { useUserRole, type StaffRole } from "@/hooks/use-user-role";
@@ -203,6 +204,87 @@ function AdminBrandLogo({ url, alt }: { url?: string | null; alt: string }) {
 }
 
 /**
+ * Route → page label, taken from the sidebar itself so a <title> can never
+ * disagree with the menu. The longest matching prefix wins, which also covers
+ * detail pages such as `/admin/orders/<nomor>`.
+ */
+const ADMIN_PAGE_TITLES: Record<string, string> = (() => {
+  const titles: Record<string, string> = {};
+  for (const entry of navigation) {
+    if (isNavGroup(entry)) {
+      for (const child of entry.children) titles[child.href] = child.name;
+    } else {
+      titles[entry.href] = entry.name;
+    }
+  }
+  for (const items of Object.values(staffNavigation)) {
+    for (const item of items) titles[item.href] = item.name;
+  }
+  return titles;
+})();
+
+function adminPageLabel(pathname: string): string | null {
+  let label: string | null = null;
+  let matchedHref = "";
+  for (const [href, name] of Object.entries(ADMIN_PAGE_TITLES)) {
+    if (pathname !== href && !pathname.startsWith(`${href}/`)) continue;
+    if (href.length < matchedHref.length) continue;
+    label = name;
+    matchedHref = href;
+  }
+  return label;
+}
+
+/**
+ * WHICH brand belongs in the admin shell chrome?
+ *
+ *   ROOT_DOMAIN (`.../admin/**`)     → PlatformSetting.appName + tagline, set
+ *                                      by the Super Admin in /super-admin/settings.
+ *   `<slug>.ROOT_DOMAIN` (store)     → the OWNER's Restaurant name. The platform
+ *                                      brand never appears on a store host.
+ *
+ * `unknown` (first paint / prerender) resolves to the store identity, so the
+ * platform brand can never flash onto a tenant subdomain.
+ */
+function useAdminChromeBrand() {
+  const { kind } = useHostScope();
+  const { branding } = useBranding();
+  const platform = usePublicPlatformSettings();
+
+  const usePlatform = kind === "root";
+
+  return {
+    usePlatform,
+    name: usePlatform ? platform.appName : branding.siteName,
+    tagline: usePlatform
+      ? platform.tagline || "Dashboard Pemilik Usaha"
+      : "Ruang Kerja Toko",
+    logoUrl: usePlatform ? null : branding.logoUrl,
+    /** Active store, shown as workspace context on the platform host. */
+    storeName: branding.siteName,
+  };
+}
+
+/**
+ * Keeps `document.title` in sync with the current page + the brand of THIS
+ * host (`<Halaman> · <appName>` on the root domain, `<Halaman> · <toko>` on a
+ * store subdomain). `<title>` metadata covers the first paint; this covers
+ * client-side navigation and a live appName change with no reload.
+ */
+function AdminDocumentTitle() {
+  const pathname = usePathname();
+  const { name } = useAdminChromeBrand();
+
+  useEffect(() => {
+    if (!name) return;
+    const label = adminPageLabel(pathname);
+    document.title = label ? `${label} · ${name}` : name;
+  }, [pathname, name]);
+
+  return null;
+}
+
+/**
  * Sidebar body shared by the desktop sidebar and the mobile drawer.
  * In the mobile drawer, `onNavigate` closes the drawer after a nav item
  * is selected.
@@ -210,7 +292,7 @@ function AdminBrandLogo({ url, alt }: { url?: string | null; alt: string }) {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { role } = useUserRole();
-  const { branding } = useBranding();
+  const chrome = useAdminChromeBrand();
   const platform = usePublicPlatformSettings();
 
   const isStaff = role === "CASHIER" || role === "KITCHEN";
@@ -269,18 +351,16 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Logo + site name — from the SAME RestaurantSettings branding as
-          the customer app (fallback: 🍽️ + "Restoran"). */}
+      {/* Brand of THIS host: platform appName + tagline on the root domain,
+          the owner's store name on <slug>.ROOT_DOMAIN. */}
       <div className="flex min-h-16 items-center justify-start gap-2 border-b border-[#EFE8DC] px-4 py-3">
-        <AdminBrandLogo url={branding.logoUrl} alt={branding.siteName} />
+        <AdminBrandLogo url={chrome.logoUrl} alt={chrome.name} />
         <div className="min-w-0">
           <span className="block truncate font-serif text-2xl font-semibold tracking-[-0.01em] text-brand-primary">
-            {branding.siteName}
+            {chrome.name}
           </span>
-          {/* The store workspace always shows the OWNER's identity — never the
-              platform appName from /super-admin/settings. */}
           <span className="block truncate text-[10px] font-medium text-slate-400">
-            Ruang Kerja Toko
+            {chrome.tagline}
           </span>
         </div>
       </div>
@@ -477,16 +557,41 @@ function RealtimeStatusPill() {
   );
 }
 
-/** Mobile top bar brand: logo + site name from the shared branding. */
+/** Mobile top bar brand: same host-aware identity as the sidebar. */
 function MobileBrand() {
-  const { branding } = useBranding();
+  const chrome = useAdminChromeBrand();
   return (
-    <span className="flex items-center gap-2 min-w-0">
-      <AdminBrandLogo url={branding.logoUrl} alt={branding.siteName} />
-      <span className="truncate font-serif text-xl font-semibold text-brand-primary">
-        {branding.siteName}
+    <span className="flex min-w-0 items-center gap-2">
+      <AdminBrandLogo url={chrome.logoUrl} alt={chrome.name} />
+      <span className="min-w-0">
+        <span className="block truncate font-serif text-xl font-semibold text-brand-primary">
+          {chrome.name}
+        </span>
+        <span className="block truncate text-[10px] font-medium text-slate-400">
+          {chrome.tagline}
+        </span>
       </span>
     </span>
+  );
+}
+
+/**
+ * Workspace bar above the page content: "Ruang Kerja Toko · <toko>" on the
+ * platform root domain (store = context), plain on a store subdomain where the
+ * sidebar already carries the store name.
+ */
+function WorkspaceTopbar() {
+  const chrome = useAdminChromeBrand();
+  return (
+    <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2">
+      <p className="eyebrow text-[#B08D57]">
+        Ruang Kerja Toko
+        {chrome.usePlatform && chrome.storeName ? (
+          <span className="text-[#8A7A5E]"> · {chrome.storeName}</span>
+        ) : null}
+      </p>
+      <BranchSelector />
+    </div>
   );
 }
 
@@ -519,6 +624,7 @@ export default function AdminLayout({
   return (
     <AdminBrandingProvider>
     <AdminRealtimeProvider>
+      <AdminDocumentTitle />
       <div className="flex min-h-screen bg-[#FAF7F2]">
       {/* Desktop sidebar — sama bahasanya dengan kartu di halaman isi. */}
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] lg:block">
@@ -570,10 +676,7 @@ export default function AdminLayout({
       {/* Main content */}
       <main className="flex-1 lg:ml-64">
         <div className="mx-auto w-full max-w-[1440px] p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-6">
-          <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2">
-            <p className="eyebrow text-[#B08D57]">Ruang Kerja Toko</p>
-            <BranchSelector />
-          </div>
+          <WorkspaceTopbar />
           {children}
         </div>
       </main>
