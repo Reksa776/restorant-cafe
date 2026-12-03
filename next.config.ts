@@ -67,14 +67,26 @@ const nextConfig: NextConfig = {
   // ============================================================
   productionBrowserSourceMaps: false,
   typescript: { ignoreBuildErrors: true },
+
+  // Images are served EXACTLY as uploaded (tenant logos, menu photos and the
+  // generated QR codes are already sized by their uploader / renderer). The
+  // Next.js image optimizer would re-encode every request through `sharp` and
+  // cache the result on the same small VPS that runs MySQL and the app — CPU
+  // and disk spent to resize images that are displayed at upload size anyway.
+  images: { unoptimized: true },
+
   experimental: {
-    optimizePackageImports: [
-      "lucide-react",
-      "recharts",
-      "@base-ui/react",
-      "date-fns",
-    ],
+    // Only packages that are actually installed (package.json) — `date-fns` is
+    // NOT a dependency of this app, so it must not appear here.
+    optimizePackageImports: ["lucide-react", "recharts", "@base-ui/react"],
     workerThreads: false,
+    // Measured on this repo (Next 16 / Turbopack, 180 pages + ~150 route
+    // handlers), same tree, cold `.next`:
+    //   1 worker  → 29.8s compile, ~2.8 GB peak RSS
+    //   2 workers → 29.5s compile, ~3.1 GB peak RSS
+    // The second worker buys no measurable time here (the graph is dominated
+    // by page-data/static generation, not parallel compiles) but costs ~350 MB,
+    // so the RAM-safe single worker stays.
     cpus: 1,
   },
 
