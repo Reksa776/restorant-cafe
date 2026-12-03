@@ -31,6 +31,16 @@ const geistMono = Geist_Mono({
 });
 
 /**
+ * Every route in this app is tenant/host aware: the root metadata below reads
+ * the `Host` header and queries `PlatformSetting` / `Restaurant` for the brand.
+ * Declaring the whole tree dynamic here stops `next build` from attempting a
+ * static prerender pass over the ~180 app pages (which, on a build machine with
+ * no database, only produced `TableDoesNotExist` / `DriverAdapterError` noise
+ * and a request-bound `headers()` fallback for every page).
+ */
+export const dynamic = "force-dynamic";
+
+/**
  * Root <title>/description are HOST-AWARE:
  *   - root domain   → PlatformSetting.appName + tagline (Super Admin setting);
  *   - store subdomain → the owner's Restaurant.name, never the platform brand.

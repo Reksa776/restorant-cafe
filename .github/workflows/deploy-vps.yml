@@ -1,0 +1,145 @@
+name: Build on runner & deploy to VPS
+
+# The VPS (`~/restorant-cafe`, small CPU) never runs `next build` again: the
+# Turbopack compile happens on the GitHub runner (~27s there) and only the
+# finished `.next` output is shipped over rsync.
+on:
+  push:
+    branches:
+      - main
+      - master
+
+# Never let two releases race on the same host.
+concurrency:
+  group: deploy-vps-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build → rsync → restart
+    runs-on: ubuntu-latest
+
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      APP_DIR: /home/${{ secrets.VPS_USER }}/restorant-cafe
+      # `src/lib/prisma.ts` throws at module load when DATABASE_URL is missing,
+      # so a build machine needs a value even though every route is dynamic and
+      # the build never opens a connection. Deliberately a dead loopback URL:
+      # if a prerender ever does query, it fails fast instead of touching prod.
+      DATABASE_URL: mysql://build:build@127.0.0.1:3306/build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Turbopack's incremental cache: a repeat build of an unchanged dependency
+      # graph reuses compiled modules instead of recompiling all ~4800 files.
+      - name: Restore .next/cache
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
+            next-cache-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      # `.next` is replaced wholesale (stale chunks/hashes must go), but the
+      # cache directory stays on the runner. `--delete` is NOT used for `public`:
+      # that folder holds runtime uploads on the VPS.
+      - name: Upload .next
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          rsync -az --delete --exclude '.next/cache' \
+            -e "ssh -i ~/.ssh/id_deploy -p $VPS_PORT" \
+            .next/ "$VPS_USER@$VPS_HOST:$APP_DIR/.next/"
+
+      - name: Upload prisma, package manifests and public assets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          rsync -az \
+            -e "ssh -i ~/.ssh/id_deploy -p $VPS_PORT" \
+            prisma package.json package-lock.json public \
+            "$VPS_USER@$VPS_HOST:$APP_DIR/"
+
+      # The VPS only pulls source, regenerates the client against its own schema,
+      # applies migrations and reloads PM2 — no compiler, no `next build`.
+      #
+      # Dependency sync: `node_modules` is not shipped by rsync, so it is only
+      # refreshed when the incoming commits actually touch the lockfile. The
+      # comparison uses rev-parse before/after the pull instead of `HEAD@{1}`:
+      # the reflog entry is absent on a fresh clone and does not move when the
+      # pull has nothing to fast-forward, which would silently skip the install.
+      #
+      # `npm ci` runs WITHOUT `--omit=dev`: `prisma` and `tsx` are devDependencies
+      # in this repo, and the package's `postinstall` hook is `prisma generate`,
+      # so `--omit=dev` fails the install outright.
+      - name: Activate release on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "
+            set -euo pipefail
+            export NVM_DIR=\"\$HOME/.nvm\"
+            [ -s \"\$NVM_DIR/nvm.sh\" ] && . \"\$NVM_DIR/nvm.sh\" >/dev/null 2>&1 || true
+            cd '$APP_DIR'
+
+            BEFORE=\$(git rev-parse HEAD)
+            git pull --ff-only
+
+            CHANGED=\$(git diff --name-only \"\$BEFORE\" HEAD || true)
+            case \"\$CHANGED\" in
+              *package-lock.json*)
+                echo 'package-lock.json changed -> npm ci'
+                npm ci
+                ;;
+              *)
+                echo 'package-lock.json unchanged -> keeping node_modules'
+                ;;
+            esac
+
+            npx prisma generate
+            npm run db:deploy
+            pm2 restart 2 --update-env
+          "
+
+      - name: Clean up deploy key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy

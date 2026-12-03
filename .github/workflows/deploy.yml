@@ -1,9 +1,11 @@
 name: Deploy to VPS
 
+# Superseded by `deploy-vps.yml` (build on the runner, rsync `.next` to the
+# VPS). This workflow still runs `deploy.sh` on the VPS, which would re-run
+# `next build` there and race with the new pipeline, so it no longer triggers on
+# push — it is kept only for manual, break-glass deploys from the Actions tab.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 jobs:
   deploy:
