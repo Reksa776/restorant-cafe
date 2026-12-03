@@ -24,7 +24,15 @@ export async function GET() {
   try {
     const ctx = await requireRoles(["ADMIN", "CASHIER", "KITCHEN"]);
     const profile = await profileService.getOwnProfile(ctx);
-    return successResponse(profile);
+    const response = successResponse(profile);
+    // Lapisan kedua setelah `fetch(..., { cache: "no-store" })` di klien:
+    // proxy/CDN di depan VPS pun tidak boleh menyimpan badan profil, karena
+    // nama & foto berubah tepat setelah PATCH/upload.
+    response.headers.set(
+      "Cache-Control",
+      "no-store, max-age=0, must-revalidate"
+    );
+    return response;
   } catch (error) {
     if (error instanceof AppError) {
       return errorResponse(error.message, error.code, error.statusCode);

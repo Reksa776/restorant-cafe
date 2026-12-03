@@ -78,6 +78,30 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
+      # Stop the OLD process before the new build lands. If PM2 kept serving the
+      # previous `.next` while rsync replaced it file by file, requests could hit
+      # HTML referencing chunks/CSS hashes that no longer existed (the build-id
+      # mismatch). Stopping first also frees port 3000 so a stuck listener can
+      # never collide with the fresh start below. Both commands are best-effort:
+      # a first deploy has no PM2 process `2` yet and nothing on the port.
+      - name: Stop app before upload (PM2 + port 3000)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "
+            set -euo pipefail
+
+            export NVM_DIR=\"\$HOME/.nvm\"
+            if [ -s \"\$NVM_DIR/nvm.sh\" ]; then . \"\$NVM_DIR/nvm.sh\"; fi
+            nvm use 24 >/dev/null 2>&1 || true
+
+            pm2 stop 2 || true
+            fuser -k 3000/tcp 2>/dev/null || true
+          "
+
       # `.next` is replaced wholesale (stale chunks/hashes must go), but the
       # cache directory stays on the runner. `--delete` is NOT used for `public`:
       # that folder holds runtime uploads on the VPS.
@@ -153,7 +177,9 @@ jobs:
 
             npx prisma generate
             npm run db:deploy
-            pm2 restart 2 --update-env
+            # `start` (not `restart`): the process was stopped before the upload,
+            # and this also boots it if PM2 dropped the entry entirely.
+            pm2 start 2 --update-env
             pm2 save
           "
 

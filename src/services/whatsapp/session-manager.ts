@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/prisma";
 
+/** Prisma unique-constraint violation (`P2002`) — a duplicate row, not a fault. */
+function isUniqueViolation(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === "P2002";
+}
+
 // ============================================================
 // Types
 // ============================================================
@@ -681,6 +686,14 @@ class WhatsAppSessionManager {
 
   /**
    * Handle incoming WhatsApp message — store in database.
+   *
+   * `whatsappmessage.messageId` is UNIQUE. When Baileys restores a stored
+   * session, WhatsApp re-delivers messages it already handed us; the old
+   * `create()` threw `P2002` (`Unique constraint failed on
+   * whatsappmessage_messageId_key`) on every replay and filled the PM2 log.
+   * An upsert makes a replay a silent no-op: the first delivery already wrote
+   * the row, so `update: {}` deliberately leaves it untouched (no duplicate
+   * side effects, original `createdAt` preserved).
    */
   private async handleIncomingMessage(
     restaurantId: string,
@@ -693,23 +706,38 @@ class WhatsAppSessionManager {
       timestamp: number;
     }
   ): Promise<void> {
+    const messageId = message.id?.trim();
+    const data = {
+      restaurantId,
+      direction: "INCOMING",
+      from: message.from,
+      to: message.to,
+      content: message.content,
+      type: message.type,
+      status: "received",
+      metadata: {
+        timestamp: message.timestamp,
+      },
+    };
+
     try {
-      await prisma.whatsAppMessage.create({
-        data: {
-          restaurantId,
-          direction: "INCOMING",
-          from: message.from,
-          to: message.to,
-          messageId: message.id || undefined,
-          content: message.content,
-          type: message.type,
-          status: "received",
-          metadata: {
-            timestamp: message.timestamp,
-          },
-        },
+      // Without an id there is no unique key to match on — `messageId` is
+      // nullable, so a plain insert is the only option (and never collides).
+      if (!messageId) {
+        await prisma.whatsAppMessage.create({ data });
+        return;
+      }
+
+      await prisma.whatsAppMessage.upsert({
+        where: { messageId },
+        create: { ...data, messageId },
+        update: {},
       });
     } catch (error) {
+      // Two sockets restoring at once can still race between the upsert's
+      // lookup and its insert. The row exists either way, so swallow it.
+      if (isUniqueViolation(error)) return;
+
       console.error(
         `[SessionManager] Restaurant ${restaurantId}: Failed to store incoming message:`,
         error instanceof Error ? error.message : error

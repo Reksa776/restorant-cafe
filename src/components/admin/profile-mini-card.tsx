@@ -2,24 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { userInitials } from "@/lib/profile";
 import type { StaffRole } from "@/hooks/use-user-role";
 
 /**
- * Kartu profil mini di kaki sidebar — tepat di atas tombol "Keluar".
+ * Kartu/chip profil — pintu masuk /admin/profile.
  *
- * Menampilkan avatar/inisial, nama pengguna, dan label peran:
- *   ADMIN          → "Pemilik Usaha"
- *   CASHIER        → "Kasir · Cabang Pusat"
- *   KITCHEN        → "Staf Dapur · Cabang Pusat"
+ * Dua varian dari satu komponen supaya avatar, inisial, dan label peran tidak
+ * pernah berbeda antar-tempat:
  *
- * Satu klik membuka /admin/profile. Datanya diteruskan dari sidebar (yang
- * sudah memanggil /api/auth/session), jadi tidak ada request tambahan; saat
- * halaman profil menyimpan perubahan, hook sesi memuat ulang dan nama/foto di
- * sini ikut berubah tanpa reload.
+ *   "card"  → kaki sidebar, tepat di atas tombol "Keluar". Foto/inisial, nama
+ *             dan peran ("Kasir · Cabang Pusat"). Wrapper-nya `shrink-0` di
+ *             layout, jadi tidak ikut tergulung bersama daftar menu.
+ *   "chip"  → topbar desktop (samping BranchSelector) dan header mobile.
+ *             Ringkas: avatar/inisial + nama, tanpa baris peran.
+ *
+ * Datanya diteruskan dari layout (satu fetch /api/auth/session), jadi tidak ada
+ * request tambahan; saat halaman profil menyimpan perubahan, hook sesi memuat
+ * ulang dan nama/foto di sini ikut berubah tanpa reload.
  */
 export function ProfileMiniCard({
   role,
@@ -28,6 +31,7 @@ export function ProfileMiniCard({
   branchName,
   isLoading,
   onNavigate,
+  variant = "card",
 }: {
   role: StaffRole | null;
   name?: string | null;
@@ -35,15 +39,18 @@ export function ProfileMiniCard({
   branchName?: string | null;
   isLoading?: boolean;
   onNavigate?: () => void;
+  /** "card" = kaki sidebar, "chip" = topbar desktop / header mobile. */
+  variant?: "card" | "chip";
 }) {
   const pathname = usePathname();
-  const [imageBroken, setImageBroken] = useState(false);
-
-  useEffect(() => {
-    setImageBroken(false);
-  }, [avatarUrl]);
+  // Which URL failed to load — NOT a boolean. Storing the URL means a newly
+  // uploaded avatar (different URL) is retried automatically, without a
+  // setState-in-effect reset that would cause a cascading render.
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const showImage = Boolean(avatarUrl) && brokenUrl !== avatarUrl;
 
   const isActive = pathname === "/admin/profile";
+  const isChip = variant === "chip";
 
   const roleLabel =
     role === "ADMIN"
@@ -66,37 +73,57 @@ export function ProfileMiniCard({
       href="/admin/profile"
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
+      title={`Buka profil ${displayName}`}
       className={cn(
-        "group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]/30",
+        "group flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B08D57]/40",
+        isChip
+          ? "max-w-[10rem] gap-2 rounded-full border bg-stone-100/80 px-1.5 py-1 sm:max-w-[12rem] sm:px-2"
+          : "gap-3 rounded-xl border px-3 py-2.5",
         isActive
-          ? "border-[#C5A46D]/45 bg-[#F4EFE6]"
-          : "border-[#E6DFD3] bg-[#FFFDF9] hover:border-[#C5A46D]/40 hover:bg-[#FBF9F5]"
+          ? "border-[#B08D57] bg-stone-200/70"
+          : "border-stone-200 bg-stone-100/80 hover:border-[#B08D57] hover:bg-stone-100"
       )}
     >
-      {avatarUrl && !imageBroken ? (
+      {showImage && avatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={avatarUrl}
           alt={`Foto profil ${displayName}`}
-          className="h-9 w-9 shrink-0 rounded-full border border-[#E6DFD3] object-cover"
-          onError={() => setImageBroken(true)}
+          className={cn(
+            "shrink-0 rounded-full border border-stone-200 object-cover",
+            isChip ? "h-6 w-6" : "h-9 w-9"
+          )}
+          onError={() => setBrokenUrl(avatarUrl)}
         />
       ) : (
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] font-serif text-[13px] font-semibold text-[#E6D3B3] ring-1 ring-[#C5A46D]/30">
+        <span
+          className={cn(
+            "grid shrink-0 place-items-center rounded-full bg-[#231E1A] font-serif font-semibold text-[#E6D3B3] ring-1 ring-[#C5A46D]/30",
+            isChip ? "h-6 w-6 text-[10px]" : "h-9 w-9 text-[13px]"
+          )}
+        >
           {userInitials(name)}
         </span>
       )}
 
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-[#1F1B18]">
+      {isChip ? (
+        <span className="min-w-0 truncate text-[12px] font-semibold text-[#1F1B18]">
           {displayName}
         </span>
-        <span className="block truncate text-[11px] text-[#8B8175]">
-          {roleText}
+      ) : (
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold text-[#1F1B18]">
+            {displayName}
+          </span>
+          <span className="block truncate text-[11px] text-[#8B8175]">
+            {roleText}
+          </span>
         </span>
-      </span>
+      )}
 
-      <ChevronRight className="h-4 w-4 shrink-0 text-[#B08A52] opacity-50 transition-opacity group-hover:opacity-100" />
+      {isChip ? null : (
+        <ChevronRight className="h-4 w-4 shrink-0 text-[#B08A52] opacity-50 transition-opacity group-hover:opacity-100" />
+      )}
     </Link>
   );
 }

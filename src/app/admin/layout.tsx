@@ -43,6 +43,7 @@ import {
   Mail,
   MessageCircle,
   GitBranch,
+  UserCircle,
 } from "lucide-react";
 import {
   buildSupportEmailUrl,
@@ -62,6 +63,13 @@ import {
   useAdminRealtime,
   type RealtimeStatus,
 } from "@/components/admin/realtime-provider";
+
+/**
+ * Identity of the signed-in user, fetched ONCE per shell and handed to the
+ * desktop sidebar, the mobile drawer and the topbar chip — three instances of
+ * the same data must not each call /api/auth/session.
+ */
+type SessionState = ReturnType<typeof useUserRole>;
 
 /** A single leaf navigation link. */
 interface NavItem {
@@ -156,6 +164,7 @@ const navigation: NavEntry[] = [
     children: [
       { name: "Profil Toko", href: "/admin/settings", icon: Store, roles: ["ADMIN"], exact: true },
       { name: "Karyawan & Akses", href: "/admin/users", icon: Users, roles: ["ADMIN"] },
+      { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["ADMIN"] },
       { name: "Notifikasi WhatsApp", href: "/admin/whatsapp", icon: MessageSquare, roles: ["ADMIN"] },
     ],
   },
@@ -201,11 +210,13 @@ const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
         { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["CASHIER"], exact: true },
         { name: "Absensi", href: "/admin/attendance", icon: Users, roles: ["CASHIER"], exact: true },
         { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["CASHIER"], exact: true },
+        { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["CASHIER"], exact: true },
       ],
     },
   ],
   KITCHEN: [
     { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["KITCHEN"] },
+    { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["KITCHEN"] },
     { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["KITCHEN"] },
   ],
 };
@@ -250,8 +261,8 @@ const ADMIN_PAGE_TITLES: Record<string, string> = (() => {
       }
     }
   }
-  // Profil akun bukan item menu, tetapi tetap punya judul dokumen sendiri.
-  titles["/admin/profile"] = "Profil Saya";
+  // `Profil Saya` kini item menu di setiap peran, jadi judulnya ikut terbentuk
+  // dari sidebar di atas — tidak ada lagi entri manual yang bisa menyimpang.
   return titles;
 })();
 
@@ -321,9 +332,15 @@ function AdminDocumentTitle() {
  * In the mobile drawer, `onNavigate` closes the drawer after a nav item
  * is selected.
  */
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({
+  user,
+  onNavigate,
+}: {
+  user: SessionState;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const { role, session, isLoading: sessionLoading } = useUserRole();
+  const { role, session, isLoading: sessionLoading } = user;
   const chrome = useAdminChromeBrand();
   const platform = usePublicPlatformSettings();
 
@@ -529,9 +546,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       ) : null}
 
-      {/* Kartu profil mini (bottom, above logout) — klik → /admin/profile.
-          Kasir & Pemilik Usaha sama-sama mendapatkannya. */}
-      <div className="px-4 pb-2">
+      {/* Footer sidebar `shrink-0`: kartu profil mini TIDAK ikut tergulung
+          bersama daftar menu, jadi selalu terlihat tepat di atas tombol
+          "Keluar" — apa pun panjang menu dan posisi scroll-nya. Klik kartu →
+          /admin/profile (semua peran: ADMIN, CASHIER, KITCHEN). */}
+      <div className="shrink-0 px-4 pb-2">
         <ProfileMiniCard
           role={role}
           name={session?.name ?? null}
@@ -595,7 +614,7 @@ function RealtimeStatusPill() {
 function MobileBrand() {
   const chrome = useAdminChromeBrand();
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 flex-1 items-center gap-2">
       <AdminBrandLogo url={chrome.logoUrl} alt={chrome.name} />
       <span className="min-w-0">
         <span className="block truncate font-serif text-xl font-semibold text-brand-primary">
@@ -614,8 +633,9 @@ function MobileBrand() {
  * platform root domain (store = context), plain on a store subdomain where the
  * sidebar already carries the store name.
  */
-function WorkspaceTopbar() {
+function WorkspaceTopbar({ user }: { user: SessionState }) {
   const chrome = useAdminChromeBrand();
+  const { role, session, isLoading } = user;
   return (
     <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-2">
       <p className="eyebrow text-[#B08D57]">
@@ -624,7 +644,22 @@ function WorkspaceTopbar() {
           <span className="text-[#8A7A5E]"> · {chrome.storeName}</span>
         ) : null}
       </p>
-      <BranchSelector />
+      <div className="flex items-center gap-2">
+        <BranchSelector />
+        {/* Chip profil desktop, di samping BranchSelector: /admin/profile
+            terjangkau dari halaman mana pun tanpa menggulung sidebar.
+            Di mobile chip yang sama tampil di header (kanan atas). */}
+        <div className="hidden lg:block">
+          <ProfileMiniCard
+            variant="chip"
+            role={role}
+            name={session?.name ?? null}
+            avatarUrl={session?.avatarUrl ?? null}
+            branchName={session?.branchName ?? null}
+            isLoading={isLoading}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -635,6 +670,9 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // ONE session fetch for the whole shell — shared by the desktop sidebar, the
+  // mobile drawer and the topbar chip, and refreshed on `profile:updated`.
+  const user = useUserRole();
 
   // Close on Escape.
   useEffect(() => {
@@ -662,7 +700,7 @@ export default function AdminLayout({
       <div className="flex min-h-screen bg-[#FAF7F2]">
       {/* Desktop sidebar — sama bahasanya dengan kartu di halaman isi. */}
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] lg:block">
-        <SidebarContent />
+        <SidebarContent user={user} />
       </aside>
 
       {/* Mobile top bar (< lg) */}
@@ -676,6 +714,18 @@ export default function AdminLayout({
           <Menu className="h-5 w-5" />
         </Button>
         <MobileBrand />
+        {/* Chip profil mobile (pojok kanan header) — akses langsung ke
+            /admin/profile tanpa membuka drawer. */}
+        <div className="ml-auto shrink-0">
+          <ProfileMiniCard
+            variant="chip"
+            role={user.role}
+            name={user.session?.name ?? null}
+            avatarUrl={user.session?.avatarUrl ?? null}
+            branchName={user.session?.branchName ?? null}
+            isLoading={user.isLoading}
+          />
+        </div>
       </header>
 
       {/* Mobile drawer overlay (< lg) */}
@@ -704,13 +754,13 @@ export default function AdminLayout({
         >
           <X className="h-5 w-5" />
         </Button>
-        <SidebarContent onNavigate={() => setSidebarOpen(false)} />
+        <SidebarContent user={user} onNavigate={() => setSidebarOpen(false)} />
       </aside>
 
       {/* Main content */}
       <main className="flex-1 lg:ml-64">
         <div className="mx-auto w-full max-w-[1440px] p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-6">
-          <WorkspaceTopbar />
+          <WorkspaceTopbar user={user} />
           {children}
         </div>
       </main>

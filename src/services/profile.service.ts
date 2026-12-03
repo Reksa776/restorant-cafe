@@ -66,8 +66,25 @@ export interface UpdateProfileInput {
 
 export const profileService = {
   async getMine(): Promise<MyProfile> {
-    const response = await api.get("/profile");
-    return response.data.data;
+    // Sengaja memakai `fetch` (bukan instance axios): hanya fetch yang
+    // menerima opsi `cache: "no-store"`, sehingga respons GET profil tidak
+    // pernah dilayani dari cache browser. Setelah nama/foto disimpan, halaman
+    // harus menampilkan data terbaru — bukan 200 lama berisi foto sebelumnya.
+    const response = await fetch("/api/profile", {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+
+    const payload = (await response.json().catch(() => null)) as
+      | { success?: boolean; message?: string; data?: MyProfile }
+      | null;
+
+    if (!response.ok || !payload?.data) {
+      throw new Error(payload?.message || "Gagal memuat profil");
+    }
+
+    return payload.data;
   },
 
   async update(input: UpdateProfileInput) {
