@@ -19,7 +19,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { performLogout } from "@/lib/logout-client";
 import { applyPublicPlatformSettings } from "@/hooks/use-public-platform-settings";
-import { DEFAULT_PLATFORM_TAGLINE } from "@/lib/platform-settings.shared";
 
 interface SettingsPayload {
   settings: {
@@ -170,8 +169,8 @@ export default function SuperAdminSettingsPage() {
         // server-side cache in `invalidatePublicPlatformSettings()`.
         applyPublicPlatformSettings({
           appName: payload.data.settings.appName,
-          tagline:
-            payload.data.settings.tagline?.trim() || DEFAULT_PLATFORM_TAGLINE,
+          // Keep an intentionally cleared slogan empty so consumers hide it.
+          tagline: payload.data.settings.tagline?.trim() ?? "",
           supportWhatsapp: payload.data.settings.supportWhatsapp,
           supportEmail: payload.data.settings.supportEmail,
           registrationOpen: payload.data.settings.registrationOpen,

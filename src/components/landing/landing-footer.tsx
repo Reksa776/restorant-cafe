@@ -63,12 +63,14 @@ export default function LandingFooter({
                 {settings.appName}
               </span>
             </div>
-            <p className="mt-4 max-w-sm text-sm leading-[1.85]">
-              {settings.tagline}
-              {trialDays > 0
-                ? ` Gratis coba ${trialDays} hari untuk setiap akun baru.`
-                : ""}
-            </p>
+            {settings.tagline || trialDays > 0 ? (
+              <p className="mt-4 max-w-sm whitespace-normal break-words text-sm leading-[1.85]">
+                {settings.tagline}
+                {trialDays > 0
+                  ? `${settings.tagline ? " " : ""}Gratis coba ${trialDays} hari untuk setiap akun baru.`
+                  : ""}
+              </p>
+            ) : null}
             <p className="mt-4 text-xs">
               Toko online resto Anda:{" "}
               <span className="font-mono text-[#C5A46D]">

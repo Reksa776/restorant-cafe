@@ -42,7 +42,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: brand.name,
-    description: `${brand.name} — ${brand.tagline}`,
+    description: brand.tagline
+      ? `${brand.name} — ${brand.tagline}`
+      : brand.name,
   };
 }
 

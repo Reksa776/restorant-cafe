@@ -52,7 +52,7 @@ export default function HeroSection({
         <div className="grid items-center gap-14 lg:grid-cols-12 lg:gap-12">
           <div className="lg:col-span-6">
             {/* Brand identity — comes from /super-admin/settings. */}
-            <div className="flex items-center gap-3">
+            {/* <div className="flex items-center gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#F4EFE6] ring-1 ring-[#C5A46D]/50 ring-offset-2 ring-offset-[#FAF7F2]">
                 <UtensilsCrossed className="h-4.5 w-4.5" />
               </span>
@@ -64,7 +64,7 @@ export default function HeroSection({
                   {settings.tagline}
                 </p>
               </div>
-            </div>
+            </div> */}
 
             <p className="eyebrow mt-10 flex items-center gap-3 text-[#B08D57]">
               <span className="h-px w-8 bg-[#C5A46D]/70" />
@@ -80,14 +80,27 @@ export default function HeroSection({
               </em>
               .
             </h1>
+            {/* Slogan Aplikasi dari /super-admin/settings — dibiarkan utuh
+                (tanpa truncate/line-clamp) dan disembunyikan bila kosong. */}
+            {settings.tagline ? (
+              <p className="mt-6 whitespace-normal break-words text-[11px] uppercase leading-relaxed tracking-[0.16em] text-[#8B8175]">
+                {settings.tagline}
+              </p>
+            ) : null}
 
             <p className="mt-6 max-w-xl text-[15px] leading-[1.85] text-[#6E655D] sm:text-base">
-              Daftar sekali, toko online resto Anda langsung aktif di{" "}
+              {/* Daftar sekali, toko online resto Anda langsung aktif di{" "}
               <span className="font-mono text-[13px] font-medium text-[#231E1A] underline decoration-[#C5A46D]/60 decoration-1 underline-offset-4">
                 {EXAMPLE_STOREFRONT}
               </span>
               . Pembayaran QRIS &amp; Virtual Account terkonfirmasi otomatis,
-              stok bahan baku terpotong sendiri — tanpa install aplikasi.
+              stok bahan baku terpotong sendiri — tanpa install aplikasi. */}
+              Satu platform untuk mengelola {" "}
+              <span className="font-mono text-[13px] font-medium text-[#231E1A] underline decoration-[#C5A46D]/60 decoration-1 underline-offset-4">
+                kasir, QR order, pembayaran digital, dan stok bahan baku.
+              </span>
+
+              Pesanan tercatat otomatis, pembayaran terkonfirmasi, dan stok terbarui setiap transaksi. Semua dalam satu sistem yang praktis.
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -131,7 +144,7 @@ export default function HeroSection({
 
             <p className="mt-4 text-xs tracking-wide text-[#8B8175]">
               {settings.registrationOpen
-                ? "Registrasi ±1 menit · Subdomain otomatis · Tanpa kartu kredit"
+                ? "Tanpa Setup · Tanpa Ribet · Langsung Jalan"
                 : "Pendaftaran dibuka kembali setelah pengumuman dari admin."}
             </p>
 

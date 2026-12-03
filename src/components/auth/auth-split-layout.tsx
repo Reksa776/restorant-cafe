@@ -111,7 +111,7 @@ export default function AuthSplitLayout({
   switchCta,
   switchHref,
 }: AuthSplitLayoutProps) {
-  const { appName } = usePublicPlatformSettings();
+  const { appName, tagline } = usePublicPlatformSettings();
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] lg:grid lg:grid-cols-[1.05fr_1fr]">
@@ -124,12 +124,20 @@ export default function AuthSplitLayout({
         </div>
 
         <div className="relative flex flex-1 flex-col">
-          <Link href="/" className="flex w-fit items-center gap-3">
+          <Link href="/" className="flex w-fit max-w-full items-start gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#C5A46D]/50 bg-[#231E1A] text-[#C5A46D]">
               <UtensilsCrossed className="h-4 w-4" />
             </span>
-            <span className="font-serif text-xl font-semibold tracking-[-0.01em] text-[#FAF7F2]">
-              {appName}
+            <span className="min-w-0">
+              <span className="block font-serif text-xl font-semibold tracking-[-0.01em] text-[#FAF7F2]">
+                {appName}
+              </span>
+              {/* Slogan from /super-admin/settings — full text, no clamp. */}
+              {tagline ? (
+                <span className="mt-0.5 block whitespace-normal break-words text-[11px] leading-snug text-[#B3A79A]">
+                  {tagline}
+                </span>
+              ) : null}
             </span>
           </Link>
 
@@ -267,6 +275,23 @@ export default function AuthSplitLayout({
 
       {/* ============ Right: form column ============ */}
       <main className="flex min-h-screen flex-col bg-[#FAF7F2] px-5 py-6 sm:px-8 lg:min-h-0 lg:px-10 xl:px-14">
+        {/* Brand lockup on small screens (the dark aside is hidden < lg). */}
+        <div className="mb-5 flex items-center gap-2.5 lg:hidden">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#DDD5C7] bg-[#231E1A] text-[#C5A46D]">
+            <UtensilsCrossed className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-serif text-lg font-semibold tracking-[-0.01em] text-[#1F1B18]">
+              {appName}
+            </p>
+            {tagline ? (
+              <p className="whitespace-normal break-words text-[11px] leading-snug text-[#6E655D]">
+                {tagline}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
         <div className="flex items-center justify-between gap-3">
           <Link
             href="/"

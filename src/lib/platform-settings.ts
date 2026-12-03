@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import {
-  DEFAULT_PLATFORM_TAGLINE,
   DEFAULT_PUBLIC_PLATFORM_SETTINGS,
   DEFAULT_TRIAL_DAYS,
   buildSupportEmailUrl,
@@ -67,7 +66,10 @@ function toPublicSettings(row: PlatformRow | null): PublicPlatformSettings {
 
   return {
     appName: appName ?? DEFAULT_PUBLIC_PLATFORM_SETTINGS.appName,
-    tagline: tagline ?? DEFAULT_PLATFORM_TAGLINE,
+    // A saved row with an empty tagline means "hide the slogan" (Super Admin
+    // cleared it); only a missing row — fresh install / failed read — falls
+    // back to the default sentence.
+    tagline: row ? (tagline ?? "") : DEFAULT_PUBLIC_PLATFORM_SETTINGS.tagline,
     supportWhatsapp: cleanText(row?.supportWhatsapp),
     supportEmail: cleanText(row?.supportEmail),
     registrationOpen:

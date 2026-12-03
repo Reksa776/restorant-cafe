@@ -15,7 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
     title: brand.isRootDomain
       ? `Masuk · ${brand.name}`
       : `Masuk Staf · ${brand.name}`,
-    description: `${brand.name} — ${brand.tagline}`,
+    description: brand.tagline
+      ? `${brand.name} — ${brand.tagline}`
+      : brand.name,
   };
 }
 

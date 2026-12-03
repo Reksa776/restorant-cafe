@@ -540,9 +540,11 @@ function OwnerPortal({
               <p className="truncate text-base font-bold tracking-tight text-white">
                 {platform.appName}
               </p>
-              <p className="line-clamp-2 max-w-[15rem] text-[10px] font-medium leading-snug text-[#C5A46D]">
-                {platform.tagline}
-              </p>
+              {platform.tagline ? (
+                <p className="max-w-[15rem] whitespace-normal break-words text-[10px] font-medium leading-snug text-[#C5A46D]">
+                  {platform.tagline}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -602,9 +604,11 @@ function OwnerPortal({
             <p className="truncate text-sm font-bold tracking-tight text-slate-900">
               {platform.appName}
             </p>
-            <p className="truncate text-[11px] text-slate-500">
-              {platform.tagline}
-            </p>
+            {platform.tagline ? (
+              <p className="whitespace-normal break-words text-[11px] leading-snug text-slate-500">
+                {platform.tagline}
+              </p>
+            ) : null}
           </div>
         </div>
 

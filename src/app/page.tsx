@@ -38,9 +38,18 @@ export async function generateMetadata(): Promise<Metadata> {
       ? ` Gratis coba ${settings.defaultTrialDays} hari untuk akun baru.`
       : "";
 
+  // The slogan is optional (Super Admin may clear it), so never leave a
+  // dangling space in the description.
+  const description = [
+    settings.tagline,
+    "POS restoran multi-cabang dengan subdomain otomatis, pembayaran QRIS, QR self-order meja, resep & HPP, serta laporan laba rugi.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return {
     title: `${settings.appName} — Kasir, QR Order Meja & Stok Bahan Baku Resto`,
-    description: `${settings.tagline} POS restoran multi-cabang dengan subdomain otomatis, pembayaran QRIS, QR self-order meja, resep & HPP, serta laporan laba rugi.${trial}`,
+    description: `${description}${trial}`,
   };
 }
 
