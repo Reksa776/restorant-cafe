@@ -119,6 +119,9 @@ export default function RefundsPage() {
   const [selected, setSelected] = useState<Order | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  // CASH = uang diambil dari laci (mengurangi kas shift); TRANSFER = dikirim
+  // lewat bank dan tidak menyentuh laci sama sekali.
+  const [method, setMethod] = useState<"CASH" | "TRANSFER">("CASH");
   const [submitting, setSubmitting] = useState(false);
   const [myPendingRefunds, setMyPendingRefunds] = useState<RefundRequest[]>([]);
 
@@ -181,6 +184,7 @@ export default function RefundsPage() {
     setSelected(order);
     setAmount(String(Math.floor(Number(order.grandTotal))));
     setReason("");
+    setMethod("CASH");
   };
 
   const submitRequest = async (event: FormEvent) => {
@@ -197,8 +201,17 @@ export default function RefundsPage() {
     }
     setSubmitting(true);
     try {
-      await shiftService.requestRefund(selected.id, value, reason.trim());
-      toast.success("Pengajuan dikirim ke pemilik untuk disetujui");
+      await shiftService.requestRefund(
+        selected.id,
+        value,
+        reason.trim(),
+        method
+      );
+      toast.success(
+        method === "CASH"
+          ? "Pengajuan tunai dikirim — uang keluar dari laci setelah disetujui"
+          : "Pengajuan transfer dikirim ke pemilik untuk disetujui"
+      );
       setSelected(null);
       await loadOrders(true);
     } catch (error) {
@@ -381,6 +394,48 @@ export default function RefundsPage() {
                     Maksimal {rupiah(selected.grandTotal)} sesuai total tagihan.
                   </p>
                 )}
+              </div>
+              <div className="space-y-2">
+                <Label>Cara mengembalikan dana</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      {
+                        key: "CASH" as const,
+                        label: "Tunai (dari laci)",
+                        hint: "Mengurangi kas shift",
+                      },
+                      {
+                        key: "TRANSFER" as const,
+                        label: "Transfer",
+                        hint: "Tidak menyentuh laci",
+                      },
+                    ]
+                  ).map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      onClick={() => setMethod(option.key)}
+                      aria-pressed={method === option.key}
+                      className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                        method === option.key
+                          ? "border-[#1F1B18] bg-[#1F1B18] text-[#FFFDF9]"
+                          : "border-[#E6DFD3] text-[#574F48] hover:bg-[#F4EFE6]"
+                      }`}
+                    >
+                      <span className="block font-medium">{option.label}</span>
+                      <span
+                        className={`block text-[11px] ${
+                          method === option.key
+                            ? "text-[#C9BFB4]"
+                            : "text-[#8B8175]"
+                        }`}
+                      >
+                        {option.hint}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="refund-reason">Alasan pengembalian</Label>

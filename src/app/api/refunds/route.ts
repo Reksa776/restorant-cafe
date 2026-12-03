@@ -52,6 +52,18 @@ export async function POST(request: NextRequest) {
       throw new ValidationError("Alasan refund wajib diisi");
     }
 
+    // CASHIER WORKSPACE — cara dana dikembalikan. Hanya dua nilai yang sah;
+    // kosong = server menyimpulkan dari metode pembayaran asli.
+    let method: "CASH" | "TRANSFER" | undefined;
+    if (body.method !== undefined && body.method !== null) {
+      if (body.method !== "CASH" && body.method !== "TRANSFER") {
+        throw new ValidationError(
+          "Metode pengembalian harus Tunai atau Transfer"
+        );
+      }
+      method = body.method;
+    }
+
     // H3.2 — optional quantity-based allocation. The client supplies only
     // orderItemId + quantity; every price/HPP is resolved server-side.
     let items: Array<{ orderItemId: string; quantity: number }> | undefined;
@@ -81,6 +93,7 @@ export async function POST(request: NextRequest) {
       orderId: body.orderId,
       amount,
       reason: body.reason,
+      method,
       items,
       branchFilters: authorizedBranches(ctx),
     });

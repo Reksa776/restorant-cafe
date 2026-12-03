@@ -49,6 +49,17 @@ export async function PUT(request: NextRequest, { params }: Params) {
         ? await requireRoles(["ADMIN"], branchId)
         : await requireRoles(["ADMIN", "CASHIER"], branchId);
 
+    // Harga jual tetap wewenang PEMILIK. Kasir mengatur stok harian dan
+    // ketersediaan (Tersedia/Habis) saja — never the selling price, including
+    // a per-branch priceOverride. Rejected here, before the service runs.
+    if (ctx.role !== "ADMIN" && body.priceOverride !== undefined) {
+      return errorResponse(
+        "Mengubah harga jual hanya dapat dilakukan pemilik toko.",
+        "FORBIDDEN",
+        403
+      );
+    }
+
     const bp = await branchService.updateBranchProduct(
       ctx.restaurantId,
       id,

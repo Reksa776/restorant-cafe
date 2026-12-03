@@ -166,8 +166,19 @@ export const shiftService = {
     return response.data.data;
   },
 
-  async requestRefund(orderId: string, amount: number, reason: string) {
-    const response = await api.post("/refunds", { orderId, amount, reason });
+  async requestRefund(
+    orderId: string,
+    amount: number,
+    reason: string,
+    /** CASH = uang keluar dari laci (mengurangi kas shift); TRANSFER = tidak. */
+    method?: "CASH" | "TRANSFER"
+  ) {
+    const response = await api.post("/refunds", {
+      orderId,
+      amount,
+      reason,
+      method,
+    });
     return response.data.data;
   },
 

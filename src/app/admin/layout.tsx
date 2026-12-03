@@ -171,14 +171,37 @@ const navigation: NavEntry[] = [
 ];
 
 /**
- * Staff navigation — deliberately tiny. A cashier or kitchen worker only needs
- * the screens they work in all day plus "Keluar"; every owner menu is hidden.
+ * Staff navigation — the CASHIER workspace, grouped the way a cashier thinks
+ * about the day (what happens now vs. what affects stock & money).
+ *
+ * Every entry is an operational screen the CASHIER role is allowed to open by
+ * the middleware AND by the API guards (branch-scoped to their own outlet).
+ * Owner menus (profile, staff, payroll, P&L, payouts, billing) are deliberately
+ * absent: they are neither shown here nor reachable server-side.
  */
-const staffNavigation: Record<"CASHIER" | "KITCHEN", NavItem[]> = {
+const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
   CASHIER: [
-    { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["CASHIER"], exact: true },
-    { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["CASHIER"] },
-    { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["CASHIER"] },
+    {
+      name: "Operasional Kasir",
+      icon: ClipboardList,
+      children: [
+        { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["CASHIER"], exact: true },
+        { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["CASHIER"], exact: true },
+        { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["CASHIER"], exact: true },
+        { name: "Denah Meja", href: "/admin/tables", icon: TableProperties, roles: ["CASHIER"], exact: true },
+        { name: "Kelola Reservasi", href: "/admin/reservations", icon: CalendarDays, roles: ["CASHIER"], exact: true },
+      ],
+    },
+    {
+      name: "Stok & Keuangan Kasir",
+      icon: Wallet,
+      children: [
+        { name: "Stok & Menu", href: "/admin/cashier/menu", icon: UtensilsCrossed, roles: ["CASHIER"], exact: true },
+        { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["CASHIER"], exact: true },
+        { name: "Absensi", href: "/admin/attendance", icon: Users, roles: ["CASHIER"], exact: true },
+        { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["CASHIER"], exact: true },
+      ],
+    },
   ],
   KITCHEN: [
     { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["KITCHEN"] },
@@ -217,8 +240,14 @@ const ADMIN_PAGE_TITLES: Record<string, string> = (() => {
       titles[entry.href] = entry.name;
     }
   }
-  for (const items of Object.values(staffNavigation)) {
-    for (const item of items) titles[item.href] = item.name;
+  for (const entries of Object.values(staffNavigation)) {
+    for (const entry of entries) {
+      if (isNavGroup(entry)) {
+        for (const child of entry.children) titles[child.href] = child.name;
+      } else {
+        titles[entry.href] = entry.name;
+      }
+    }
   }
   return titles;
 })();
@@ -395,7 +424,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           }
 
           const hasActiveChild = entry.children.some((c) => isActive(c));
-          const isOpen = openGroups[entry.name] ?? hasActiveChild;
+          // Staff menus are short (2 groups) and daily-use: keep them open so
+          // every operational screen stays one tap away. Owners keep the
+          // collapsible behaviour.
+          const isOpen = openGroups[entry.name] ?? (isStaff || hasActiveChild);
 
           return (
             <div key={entry.name} className="pt-2">

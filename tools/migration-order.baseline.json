@@ -49,7 +49,8 @@
     "20261204000000_add_saas_management",
     "20261205000000_add_tenant_marketing_profile",
     "20261206000000_add_supplier_ingredient",
-    "20261207000000_add_ingredient_edit_fields"
+    "20261207000000_add_ingredient_edit_fields",
+    "20261208000000_add_cashier_attendance"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -88,6 +89,7 @@
     "20261204000000_add_saas_management": "dc877b71584e037d024212426550afc35a87eff48c7dbc580c8ec83b0a49ca53",
     "20261205000000_add_tenant_marketing_profile": "8559cd325ac770cd553351b125a96689d7759d7c4f099e210dd3e89b3e1c75e6",
     "20261206000000_add_supplier_ingredient": "bef48d68ce4d64c0e2b2727f1814f525e982adbe85c22b02bdba03b730f2aa26",
-    "20261207000000_add_ingredient_edit_fields": "74e65350ab5644de561347ddbad97c746dac2115d5c2fcf7fa5b14edeccfe5dd"
+    "20261207000000_add_ingredient_edit_fields": "74e65350ab5644de561347ddbad97c746dac2115d5c2fcf7fa5b14edeccfe5dd",
+    "20261208000000_add_cashier_attendance": "120415036b63093c5fc72e0cf51bd6d00183483aa280bdf13d20adca2760b063"
   }
 }

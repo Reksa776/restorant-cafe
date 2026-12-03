@@ -117,6 +117,9 @@ export class ApprovalService {
     orderId: string;
     amount: number;
     reason: string;
+    // Cara dana dikembalikan. Opsional: bila kosong, metode disimpulkan dari
+    // pembayaran asli (KASIR → tunai, selain itu → transfer).
+    method?: "CASH" | "TRANSFER" | null;
     // H3.2 — optional quantity-based allocation. When present, the refund
     // amount is derived SERVER-SIDE from the order items (the client may only
     // ask for quantities); every allocation is validated against the item.
@@ -213,13 +216,22 @@ export class ApprovalService {
       refundAmount = round2(input.amount);
     }
 
-    // The refund is drawer-linked to the shift that COLLECTED the cash
+    // CASHIER WORKSPACE — metode pengembalian.
+    //
+    // Uang hanya keluar dari LACI bila pengembaliannya tunai. Refund transfer
+    // tidak pernah menyentuh laci, jadi ia sengaja TIDAK ditautkan ke shift:
+    // laporan kas shift hanya memuat refund yang benar-benar mengurangi uang
+    // fisik. Tanpa metode (data lama) perilakunya sama seperti sebelumnya.
+    const refundMethod: "CASH" | "TRANSFER" =
+      input.method ?? (cashPayment ? "CASH" : "TRANSFER");
+
+    // The cash refund is drawer-linked to the shift that COLLECTED the cash
     // payment (payment.shiftId) so the drawer math reconciles correctly at
     // shift close. Falls back to the requester's open shift when the
     // collected payment has no shift recorded yet (legacy admin entries).
     let refundShiftId: string | null = null;
-    if (cashPayment) {
-      refundShiftId = cashPayment.shiftId ?? null;
+    if (refundMethod === "CASH") {
+      refundShiftId = cashPayment?.shiftId ?? null;
       if (!refundShiftId) {
         const openShift = await openShiftOf(input.restaurantId, input.userId);
         refundShiftId = openShift?.id ?? null;
@@ -251,6 +263,7 @@ export class ApprovalService {
           shiftId: refundShiftId,
           amount: refundAmount,
           reason: input.reason,
+          refundMethod,
           status: "PENDING",
           requestedByCashierId: input.userId,
           ...(allocations
@@ -298,6 +311,7 @@ export class ApprovalService {
         orderNumber: order.orderNumber,
         amount: refundAmount,
         reason: input.reason,
+        refundMethod,
         shiftId: refund.shiftId,
         itemAllocations: allocations?.items.length ?? 0,
       },

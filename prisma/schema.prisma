@@ -29,6 +29,34 @@ enum ShiftStatus {
   CLOSED
 }
 
+// ============================================================
+// CASHIER WORKSPACE — employee attendance (clock in / clock out).
+//
+// PRESENT  — normal attendance
+// LATE     — arrived after the shift start agreed with the owner
+// ABSENT   — recorded by the owner when the employee never came
+// ON_LEAVE — permitted absence (leave / sick)
+// ============================================================
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  ON_LEAVE
+}
+
+// ============================================================
+// CASHIER WORKSPACE — how a refund is handed back to the guest.
+//
+// CASH     — paid out of the cash drawer; linked to the shift that
+//            collected the money so the drawer reconciles at close.
+// TRANSFER — returned by bank transfer; NEVER touches the drawer,
+//            so it is stored without a shift link.
+// ============================================================
+enum RefundMethod {
+  CASH
+  TRANSFER
+}
+
 enum RequestStatus {
   PENDING
   APPROVED
@@ -222,6 +250,7 @@ model User {
   stockMovements           StockMovement[]
   ingredientStockMovements IngredientStockMovement[]
   expensesCreated          Expense[]                 @relation("ExpenseCreator")
+  attendances              Attendance[]
 
   @@map("user")
 }
@@ -434,6 +463,7 @@ model Restaurant {
   wallet                   RestaurantWallet?
   walletLedger             WalletLedger[]
   withdrawals              WithdrawalRequest[]
+  attendances              Attendance[]
 
   @@index([isActive])
   @@map("restaurant")
@@ -474,6 +504,7 @@ model Branch {
   ingredientStockMovements IngredientStockMovement[]
   orderItemCostSnapshots   OrderItemCostSnapshot[]
   expenses                 Expense[]
+  attendances              Attendance[]
 
   @@unique([restaurantId, code])
   @@index([restaurantId])
@@ -668,6 +699,44 @@ model CashierShift {
   @@map("cashiershift")
 }
 
+/// ============================================================
+/// ABSENSI KARYAWAN — one row per employee per WORKING DAY.
+///
+/// `workDate` is a DATE (no time component) and carries a unique key together
+/// with `userId`, so a double tap on "Absen Masuk" can never create a second
+/// record for the same day: the API answers with the existing row instead.
+///
+/// `branchId` is nullable for exactly the same reason CashierShift.branchId
+/// is: an account that resolves no branch context (legacy / owner-wide) must
+/// still be able to record attendance rather than losing the day.
+///
+/// Location/photo are deliberately absent: the model only stores what this
+/// application can actually verify (server time + optional note).
+/// ============================================================
+model Attendance {
+  id           String           @id @default(cuid())
+  restaurantId String
+  branchId     String?
+  userId       String
+  /// Calendar day of the shift (time is always 00:00:00).
+  workDate     DateTime         @db.Date
+  clockInAt    DateTime         @default(now())
+  clockOutAt   DateTime?
+  status       AttendanceStatus @default(PRESENT)
+  notes        String?          @db.Text
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  branch     Branch?    @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workDate])
+  @@index([restaurantId, workDate])
+  @@index([branchId, workDate])
+  @@map("attendance")
+}
+
 model ShiftOverride {
   id                   String        @id @default(cuid())
   restaurantId         String
@@ -707,6 +776,9 @@ model Refund {
   shiftId              String?
   amount               Decimal       @db.Decimal(12, 2)
   reason               String        @db.Text
+  /// Cara dana dikembalikan. NULL = data lama (perilaku sebelumnya:
+  /// tunai bila ada pembayaran KASIR, selain itu tanpa laci).
+  refundMethod         RefundMethod?
   status               RequestStatus @default(PENDING)
   requestedByCashierId String
   approvedByAdminId    String?
