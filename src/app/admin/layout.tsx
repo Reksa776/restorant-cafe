@@ -56,6 +56,7 @@ import { useUserRole, type StaffRole } from "@/hooks/use-user-role";
 import { AdminBrandingProvider } from "@/hooks/use-admin-branding";
 import { useBranding } from "@/hooks/use-branding";
 import { BranchSelector } from "@/components/admin/branch-selector";
+import { ProfileMiniCard } from "@/components/admin/profile-mini-card";
 import {
   AdminRealtimeProvider,
   useAdminRealtime,
@@ -249,6 +250,8 @@ const ADMIN_PAGE_TITLES: Record<string, string> = (() => {
       }
     }
   }
+  // Profil akun bukan item menu, tetapi tetap punya judul dokumen sendiri.
+  titles["/admin/profile"] = "Profil Saya";
   return titles;
 })();
 
@@ -320,7 +323,7 @@ function AdminDocumentTitle() {
  */
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { role } = useUserRole();
+  const { role, session, isLoading: sessionLoading } = useUserRole();
   const chrome = useAdminChromeBrand();
   const platform = usePublicPlatformSettings();
 
@@ -526,18 +529,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       ) : null}
 
-      {/* Role chip (bottom, above logout) */}
+      {/* Kartu profil mini (bottom, above logout) — klik → /admin/profile.
+          Kasir & Pemilik Usaha sama-sama mendapatkannya. */}
       <div className="px-4 pb-2">
-        {role && (
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-            <Wallet className="h-3 w-3 mr-1" />
-            {role === "ADMIN"
-              ? "Pemilik Usaha"
-              : role === "KITCHEN"
-                ? "Staf Dapur"
-                : "Kasir"}
-          </span>
-        )}
+        <ProfileMiniCard
+          role={role}
+          name={session?.name ?? null}
+          avatarUrl={session?.avatarUrl ?? null}
+          branchName={session?.branchName ?? null}
+          isLoading={sessionLoading}
+          onNavigate={onNavigate}
+        />
       </div>
 
       {/* Logout */}

@@ -223,6 +223,11 @@ model User {
   password       String
   role           Role     @default(ADMIN)
   isActive       Boolean  @default(true)
+  /// Nomor WhatsApp/HP profil. Disimpan ternormalisasi (62…); null = belum diisi.
+  phone          String?
+  /// Foto profil: /uploads/avatars/<userId>/<uuid>.<png|jpg|webp>.
+  /// NULL = tampilkan inisial nama. Hanya URL upload milik user ini yang sah.
+  avatarUrl      String?
   // Server-side session revocation (M3). Bumped on logout, password change
   // and deactivation; JWTs carry the version from sign-in time and are
   // rejected by `requireRestaurantContext` when it no longer matches, so a
