@@ -69,7 +69,14 @@ export async function GET(request: NextRequest) {
         id: true,
         code: true,
         name: true,
+        // Full outlet identity for the customer branch picker and the
+        // delivery "dikirim dari" card: address, phone and courier pickup
+        // coordinates. Never staff/config data.
         address: true,
+        phone: true,
+        postalCode: true,
+        latitude: true,
+        longitude: true,
         isActive: true,
       },
       orderBy: { name: "asc" },

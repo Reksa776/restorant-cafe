@@ -273,6 +273,34 @@ export function OrderDetail({
             </div>
           </div>
 
+          {/* Delivery destination — origin outlet is the order's branch */}
+          {order.orderType === "DELIVERY" && order.deliveryAddress && (
+            <div className="rounded-lg border border-purple-200 bg-purple-50 p-3 space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-medium text-purple-800">
+                <Truck className="h-4 w-4" />
+                Alamat Pengantaran
+              </div>
+              <p className="text-sm leading-relaxed text-purple-900">
+                {order.deliveryAddress}
+              </p>
+              {order.deliveryNotes && (
+                <p className="text-xs italic text-purple-700">
+                  Patokan: {order.deliveryNotes}
+                </p>
+              )}
+              {Number(order.deliveryFee ?? 0) > 0 && (
+                <p className="text-xs text-purple-700">
+                  Ongkir: Rp{Number(order.deliveryFee).toLocaleString("id-ID")}
+                </p>
+              )}
+              {order.branch?.name && (
+                <p className="text-xs text-purple-700">
+                  Dikirim dari: {order.branch.name}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Order Items */}
           <div className="space-y-2">
             <h3 className="text-sm font-medium text-muted-foreground">

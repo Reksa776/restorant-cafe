@@ -15,13 +15,26 @@ import {
   BadgePercent,
   MapPin,
   Navigation,
+  ShoppingBag,
+  Store,
   Truck,
+  UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/axios";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { useBranchStock } from "@/hooks/use-branch-stock";
 import { getErrorMessage } from "@/lib/api-error-handler";
+import {
+  BranchChangeDialog,
+  BranchSheet,
+  CustomerBranchBar,
+} from "@/components/customer/branch-picker";
+import {
+  useCustomerBranches,
+  type PublicBranch,
+} from "@/hooks/use-customer-branches";
+import { reconcileCartWithBranch } from "@/lib/customer-branch";
 
 // ============================================================
 // Types
@@ -124,6 +137,8 @@ export default function CheckoutPage() {
     tableContext,
     clearTableContext,
     customerBranch,
+    setCustomerBranch,
+    replaceCartItems,
   } = useCart();
 
   const { customer, isHydrated } = useCustomerAuth();
@@ -135,6 +150,23 @@ export default function CheckoutPage() {
     restaurantId,
     checkoutBranchCode
   );
+
+  // ---- Outlet (branch) for a tableless checkout ----
+  // Delivery needs a pickup origin (name + address + coordinates) and every
+  // price/stock is branch-scoped, so the customer must always know — and be
+  // able to change — the outlet their order comes from.
+  const {
+    branches,
+    state: branchesState,
+    isLoading: branchesLoading,
+    errorMessage: branchesError,
+    reload: reloadBranches,
+  } = useCustomerBranches(restaurantId, !tableContext);
+  const [branchSheetOpen, setBranchSheetOpen] = useState(false);
+  const [pendingBranch, setPendingBranch] = useState<PublicBranch | null>(null);
+  const branchPromptRef = useRef(false);
+  const activeBranch =
+    branches.find((branch) => branch.code === checkoutBranchCode) ?? null;
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -150,7 +182,7 @@ export default function CheckoutPage() {
   const [voucherPreview, setVoucherPreview] = useState<VoucherPreview | null>(null);
   const [confirmedVoucher, setConfirmedVoucher] = useState<ConfirmedVoucher | null>(null);
   const [orderType, setOrderType] = useState<"DINE_IN" | "TAKEAWAY" | "DELIVERY">(
-    tableContext ? "DINE_IN" : "DINE_IN"
+    "DINE_IN"
   );
   const [tableId, setTableId] = useState(tableContext?.tableId || "");
   const [notes, setNotes] = useState("");
@@ -183,9 +215,108 @@ export default function CheckoutPage() {
   // Prefill customer data from the logged-in account (F3).
   useEffect(() => {
     if (!isHydrated || !customer) return;
-    setCustomerName((prev) => prev || customer.name || "");
-    setCustomerPhone((prev) => prev || customer.phone || "");
+    // Deferred so the prefill is not a synchronous setState inside the
+    // effect body (same pattern as the rest of the customer flow).
+    const timer = setTimeout(() => {
+      setCustomerName((prev) => prev || customer.name || "");
+      setCustomerPhone((prev) => prev || customer.phone || "");
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isHydrated, customer]);
+
+  // A single active outlet is always the branch of a tableless order — no
+  // prompt, no extra tap (multi-outlet stores pick explicitly below).
+  useEffect(() => {
+    if (tableContext || customerBranch) return;
+    if (branchesState !== "success" || branches.length !== 1) return;
+    const only = branches[0];
+    const rid = restaurantId ?? null;
+    if (!rid) return;
+    const timer = setTimeout(() => {
+      setCustomerBranch({
+        restaurantId: rid,
+        branchId: only.id,
+        branchCode: only.code,
+        branchName: only.name,
+      });
+      // Any courier quote belonged to the previous origin.
+      setDeliveryRates([]);
+      setSelectedDeliveryKey(null);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    tableContext,
+    customerBranch,
+    branches,
+    branchesState,
+    restaurantId,
+    setCustomerBranch,
+  ]);
+
+  // Multi-outlet store with no branch yet (deep link to /checkout): ask once
+  // at the start, exactly like the storefront does.
+  useEffect(() => {
+    if (tableContext || customerBranch) return;
+    if (branchesState !== "success" || branches.length < 2) return;
+    if (branchPromptRef.current) return;
+    branchPromptRef.current = true;
+    const timer = setTimeout(() => setBranchSheetOpen(true), 0);
+    return () => clearTimeout(timer);
+  }, [tableContext, customerBranch, branches, branchesState]);
+
+  /**
+   * Move this checkout to another outlet. A filled cart is repriced against
+   * the new branch's menu (lines the outlet cannot sell are dropped, the
+   * customer already confirmed). Delivery quotes are cleared because the
+   * pickup origin changes.
+   */
+  const commitBranch = async (branch: PublicBranch) => {
+    const rid = restaurantId ?? null;
+    if (!rid) {
+      toast.error("Cabang belum bisa dipilih. Muat ulang halaman ini.");
+      return;
+    }
+
+    if (items.length > 0) {
+      try {
+        const res = await api.get("/public/menu", {
+          params: { restaurantId: rid, branchCode: branch.code },
+        });
+        const result = reconcileCartWithBranch(
+          items,
+          res.data?.data?.products ?? []
+        );
+        replaceCartItems(result.items);
+        if (result.removed.length > 0) {
+          toast.warning(
+            `Keranjang disesuaikan: ${result.removed.join(", ")} tidak tersedia di ${branch.name}.`
+          );
+        }
+      } catch {
+        // Advisory only — the server re-validates price and stock.
+      }
+    }
+
+    setCustomerBranch({
+      restaurantId: rid,
+      branchId: branch.id,
+      branchCode: branch.code,
+      branchName: branch.name,
+    });
+    setDeliveryRates([]);
+    setSelectedDeliveryKey(null);
+    toast.success(`Memesan dari ${branch.name}.`);
+  };
+
+  const handleSelectBranch = (branch: PublicBranch) => {
+    setBranchSheetOpen(false);
+    if (branch.code === checkoutBranchCode) return;
+    if (items.length > 0) {
+      setPendingBranch(branch);
+      return;
+    }
+    void commitBranch(branch);
+  };
 
   // Load the customer's CLAIMED vouchers for "Voucher Saya" (F2). The
   // /public/promos endpoint marks claimed state server-side from the
@@ -447,16 +578,23 @@ export default function CheckoutPage() {
 
     // tableContext hydrates asynchronously from localStorage (refreshing the
     // checkout page), so it may not be available at first render — trust it
-    // over the tableId state initialized on mount.
+    // over the tableId state initialized on mount. A table is OPTIONAL for
+    // dine-in (walk-in customers may not know their table yet).
     const effectiveTableId = tableContext?.tableId || tableId;
-    if (orderType === "DINE_IN" && !effectiveTableId) {
-      toast.error("Pilih meja untuk dine-in");
-      return;
-    }
 
     if (orderType === "DELIVERY") {
       if (deliveryAddress.trim().length < 5) {
-        toast.error("Alamat pengiriman wajib diisi");
+        toast.error("Alamat pengantaran wajib diisi (minimal 5 karakter)");
+        return;
+      }
+      if (customerPhone.replace(/\D/g, "").length < 9) {
+        toast.error(
+          "Nomor WhatsApp penerima wajib diisi untuk pesanan antar (minimal 9 digit)"
+        );
+        return;
+      }
+      if (!checkoutBranchCode) {
+        toast.error("Pilih cabang pengiriman terlebih dahulu");
         return;
       }
       const lat = Number(deliveryLatitude);
@@ -470,10 +608,6 @@ export default function CheckoutPage() {
         toast.error(
           "Koordinat alamat wajib diisi. Gunakan tombol \"Gunakan Lokasi Saya\"."
         );
-        return;
-      }
-      if (!checkoutBranchCode) {
-        toast.error("Pilih cabang pengiriman terlebih dahulu");
         return;
       }
       if (!selectedDeliveryRate) {
@@ -541,7 +675,11 @@ export default function CheckoutPage() {
         // Branch scope: QR table wins; otherwise the branch the customer
         // picked (or explicitly left unset for legacy no-branch flows).
         branchCode: checkoutBranchCode,
-        tableId: tableContext?.tableId || (orderType === "DINE_IN" ? tableId : undefined),
+        tableId:
+          tableContext?.tableId ||
+          (orderType === "DINE_IN" && effectiveTableId
+            ? effectiveTableId
+            : undefined),
         visitorCount: tableContext?.visitorCount || undefined,
         notes: notes.trim() || undefined,
         items: orderItems,
@@ -730,8 +868,14 @@ export default function CheckoutPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              Nomor WhatsApp{" "}
-              <span className="text-slate-400 font-normal">(opsional)</span>
+              {orderType === "DELIVERY"
+                ? "Nomor WhatsApp Penerima"
+                : "Nomor WhatsApp"}{" "}
+              {orderType === "DELIVERY" ? (
+                <span className="text-rose-500">*</span>
+              ) : (
+                <span className="text-slate-400 font-normal">(opsional)</span>
+              )}
             </label>
             <div className="relative">
               <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -744,53 +888,115 @@ export default function CheckoutPage() {
               />
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Untuk notifikasi WhatsApp jika pesanan sudah selesai
+              {orderType === "DELIVERY"
+                ? "Kurir akan menghubungi nomor ini saat mengantar pesanan."
+                : "Untuk notifikasi WhatsApp jika pesanan sudah selesai"}
             </p>
           </div>
         </div>
 
+        {/* Outlet — the order's origin (locked when a QR table pins it) */}
+        {!tableContext && (
+          <div className="space-y-2">
+            <CustomerBranchBar
+              branch={activeBranch}
+              fallbackName={customerBranch?.branchName ?? null}
+              onOpen={() => setBranchSheetOpen(true)}
+            />
+            {!activeBranch && !branchesLoading && (
+              <p className="px-1 text-xs text-[#8B8175]">
+                Pilih cabang dulu supaya harga, stok, dan alamat pengantaran
+                tepat.
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Order Type — only show if not from QR */}
         {!tableContext && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
-            <h2 className="font-medium">Tipe Pesanan</h2>
-
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                { value: "DINE_IN", label: "Dine In", icon: "🪑" },
-                { value: "TAKEAWAY", label: "Takeaway", icon: "📦" },
-                { value: "DELIVERY", label: "Delivery", icon: "🚗" },
-              ].map((type) => (
-                <button
-                  key={type.value}
-                  type="button"
-                  onClick={() =>
-                    setOrderType(type.value as typeof orderType)
-                  }
-                  className={`p-3 rounded-lg border-2 text-center transition-colors ${
-                    orderType === type.value
-                      ? "border-brand-primary bg-brand-secondary"
-                      : "border-slate-200 hover:border-brand-accent"
-                  }`}
-                >
-                  <span className="text-2xl block mb-1">{type.icon}</span>
-                  <span className="text-sm font-medium">{type.label}</span>
-                </button>
-              ))}
+          <div className="space-y-4 rounded-2xl border border-[#E6DFD3] bg-white p-4 shadow-sm">
+            <div>
+              <h2 className="font-serif text-lg font-semibold text-[#1F1B18]">
+                Mau pesan bagaimana?
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#7A7066]">
+                Pilih cara Anda menikmati pesanan. Anda masih bisa mengubahnya
+                sebelum membayar.
+              </p>
             </div>
 
-            {/* Table Selection for DINE_IN without QR */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {[
+                {
+                  value: "DINE_IN" as const,
+                  label: "Makan di Tempat",
+                  desc: "Nikmati langsung di outlet",
+                  Icon: UtensilsCrossed,
+                },
+                {
+                  value: "TAKEAWAY" as const,
+                  label: "Bawa Pulang",
+                  desc: "Ambil sendiri di outlet",
+                  Icon: ShoppingBag,
+                },
+                {
+                  value: "DELIVERY" as const,
+                  label: "Antar ke Alamat",
+                  desc: "Dikirim kurir ke lokasi Anda",
+                  Icon: Truck,
+                },
+              ].map((type) => {
+                const Icon = type.Icon;
+                const selected = orderType === type.value;
+                return (
+                  <button
+                    key={type.value}
+                    type="button"
+                    onClick={() => setOrderType(type.value)}
+                    aria-pressed={selected}
+                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
+                      selected
+                        ? "border-[#B08D57] bg-[#F7F0E4]"
+                        : "border-[#E6DFD3] bg-white hover:border-[#C5A46D]"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        selected
+                          ? "bg-[#B08D57] text-white"
+                          : "bg-[#F3EBDD] text-[#8A6A3B]"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-[#1F1B18]">
+                        {type.label}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-[#7A7066]">
+                        {type.desc}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Table Selection for DINE_IN without QR — optional */}
             {orderType === "DINE_IN" && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Pilih Meja <span className="text-rose-500">*</span>
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-700">
+                  Nomor Meja{" "}
+                  <span className="text-slate-400 font-normal">(opsional)</span>
                 </label>
                 <select
                   value={tableId}
                   onChange={(e) => setTableId(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent"
-                  required
+                  className="w-full rounded-lg border border-[#E6DFD3] bg-white px-3 py-2 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#B08D57]/30"
                 >
-                  <option value="">Pilih meja...</option>
+                  <option value="">
+                    Belum tahu nomor meja — pesan untuk makan di tempat
+                  </option>
                   {tables.map((table) => (
                     <option key={table.id} value={table.id}>
                       {table.name} (Kapasitas: {table.capacity})
@@ -798,6 +1004,10 @@ export default function CheckoutPage() {
                     </option>
                   ))}
                 </select>
+                <p className="text-[11px] text-[#8B8175]">
+                  Pilih meja bila Anda sudah duduk, agar pesanan langsung
+                  diantar ke meja Anda.
+                </p>
               </div>
             )}
           </div>
@@ -808,17 +1018,53 @@ export default function CheckoutPage() {
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-4">
             <div className="flex items-center gap-2">
               <Truck className="h-4 w-4 text-slate-500" />
-              <h2 className="font-medium">Alamat Pengiriman</h2>
+              <h2 className="font-medium">Alamat Pengantaran</h2>
+            </div>
+
+            {/* Pickup origin — the customer must know which outlet ships it */}
+            <div className="rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] p-3.5">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C7A]">
+                <Store className="h-3 w-3" />
+                Dikirim dari
+              </p>
+              <p className="mt-1 font-serif text-[15px] font-semibold text-[#1F1B18]">
+                {activeBranch?.name ?? "Cabang belum dipilih"}
+              </p>
+              {activeBranch?.address ? (
+                <p className="mt-1 flex items-start gap-1.5 text-xs leading-relaxed text-[#5C5348]">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span className="min-w-0">{activeBranch.address}</span>
+                </p>
+              ) : (
+                <p className="mt-1 text-xs text-[#8B8175]">
+                  Alamat outlet belum tersedia. Ongkir tetap dihitung dari
+                  lokasi cabang.
+                </p>
+              )}
+              {activeBranch &&
+                activeBranch.latitude !== null &&
+                activeBranch.longitude !== null && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${activeBranch.latitude},${activeBranch.longitude}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#8A6A3B] underline-offset-2 hover:underline"
+                  >
+                    <Navigation className="h-3 w-3" />
+                    Lihat titik jemput kurir
+                  </a>
+                )}
             </div>
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Alamat Lengkap <span className="text-rose-500">*</span>
+                Alamat Lengkap Pengantaran{" "}
+                <span className="text-rose-500">*</span>
               </label>
               <textarea
                 value={deliveryAddress}
                 onChange={(e) => setDeliveryAddress(e.target.value)}
-                placeholder="Nama gedung/jalan, nomor rumah, RT/RW, kelurahan, kecamatan, patokan"
+                placeholder="Nama gedung/jalan, nomor rumah, RT/RW, kelurahan, kecamatan"
                 rows={3}
                 maxLength={500}
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent resize-none"
@@ -881,7 +1127,7 @@ export default function CheckoutPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">
-                Catatan untuk Kurir{" "}
+                Patokan / Catatan untuk Kurir{" "}
                 <span className="text-slate-400 font-normal">(opsional)</span>
               </label>
               <input
@@ -1218,7 +1464,7 @@ export default function CheckoutPage() {
                 </span>
               </div>
             )}
-            {orderType === "DELIVERY" && deliveryFee > 0 && (
+            {orderType === "DELIVERY" && (
               <div className="flex justify-between">
                 <span className="text-slate-500">
                   Ongkir
@@ -1227,7 +1473,11 @@ export default function CheckoutPage() {
                     : ""}
                 </span>
                 <span className="tabular-nums">
-                  Rp{deliveryFee.toLocaleString("id-ID")}
+                  {deliveryLocationValid
+                    ? deliveryFee > 0
+                      ? `Rp${deliveryFee.toLocaleString("id-ID")}`
+                      : "Gratis"
+                    : "Menunggu alamat"}
                 </span>
               </div>
             )}
@@ -1336,6 +1586,37 @@ export default function CheckoutPage() {
         )}
       </button>
       </form>
+
+      {/* Outlet picker — tableless checkouts only */}
+      {!tableContext && (
+        <BranchSheet
+          open={branchSheetOpen}
+          onOpenChange={setBranchSheetOpen}
+          branches={branches}
+          isLoading={branchesLoading}
+          errorMessage={branchesError}
+          onRetry={reloadBranches}
+          selectedBranchCode={checkoutBranchCode ?? null}
+          onSelect={handleSelectBranch}
+          required={!customerBranch && branches.length > 0}
+          title="Pilih cabang pengiriman"
+          description="Pesanan disiapkan dan dikirim dari cabang yang Anda pilih. Ongkir dan stok mengikuti cabang tersebut."
+        />
+      )}
+
+      <BranchChangeDialog
+        open={pendingBranch !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingBranch(null);
+        }}
+        branchName={pendingBranch?.name ?? ""}
+        itemCount={items.length}
+        onConfirm={() => {
+          const branch = pendingBranch;
+          setPendingBranch(null);
+          if (branch) void commitBranch(branch);
+        }}
+      />
     </div>
   );
 }

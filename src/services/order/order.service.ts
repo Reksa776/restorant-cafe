@@ -957,6 +957,14 @@ export class OrderService {
           "Koordinat alamat pengiriman wajib diisi (gunakan \"Gunakan Lokasi Saya\")."
         );
       }
+      // The courier calls the recipient; a delivery order without a phone is
+      // not a valid order. Stored on the related Customer row, so it shows up
+      // in the admin order list, detail and kitchen ticket immediately.
+      if (!normalizedPhone || normalizedPhone.replace(/\D/g, "").length < 9) {
+        throw new ValidationError(
+          "Nomor WhatsApp penerima wajib diisi untuk pesanan antar."
+        );
+      }
 
       const { deliveryService } = await import(
         "@/services/delivery/delivery.service"

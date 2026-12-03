@@ -116,6 +116,7 @@ export default function TableLanding({
       visitorCount: count,
       branchId: tableInfo.branch?.id ?? null,
       branchCode: tableInfo.branch?.code ?? null,
+      branchName: tableInfo.branch?.name ?? null,
     });
   };
 

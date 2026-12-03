@@ -269,6 +269,24 @@ export function OrderCard({
           </div>
         </div>
 
+        {/* Delivery destination (DELIVERY only) — the courier needs it and
+            the cashier must not have to open the detail sheet to see it. */}
+        {order.orderType === "DELIVERY" && order.deliveryAddress && (
+          <div className="rounded-md border border-purple-200 bg-purple-50 px-3 py-2">
+            <p className="mb-0.5 text-xs font-medium text-purple-700">
+              🛵 Alamat Pengantaran
+            </p>
+            <p className="line-clamp-3 text-sm text-purple-900">
+              {order.deliveryAddress}
+            </p>
+            {order.deliveryNotes && (
+              <p className="mt-1 line-clamp-2 text-xs italic text-purple-700">
+                Patokan: {order.deliveryNotes}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Customer Note (Order.notes) — skipped when blank */}
         {typeof order.notes === "string" && order.notes.trim() !== "" && (
           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">

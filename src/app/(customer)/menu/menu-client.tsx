@@ -11,6 +11,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBranding } from "@/hooks/use-branding";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { PromoSection } from "@/components/customer/promo-section";
+import {
+  BranchChangeDialog,
+  BranchSheet,
+  CustomerBranchBar,
+} from "@/components/customer/branch-picker";
+import {
+  useCustomerBranches,
+  type PublicBranch,
+} from "@/hooks/use-customer-branches";
+import { reconcileCartWithBranch } from "@/lib/customer-branch";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -212,28 +222,41 @@ function CustomizationModal({
   initialQuantity?: number;
   initialNotes?: string;
 }) {
-  const [state, setState] = useState<CustomizationState>({
-    selections: initialSelections
-      ? Object.fromEntries(
-          Object.entries(initialSelections).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v])
-        )
-      : {},
-    addons: initialAddons || {},
-    quantity: initialQuantity || 1,
-    notes: initialNotes || "",
-  });
+  const [state, setState] = useState<CustomizationState>(() => {
+    if (initialSelections) {
+      return {
+        selections: Object.fromEntries(
+          Object.entries(initialSelections).map(([k, v]) => [
+            k,
+            Array.isArray(v) ? [...v] : v,
+          ])
+        ),
+        addons: initialAddons || {},
+        quantity: initialQuantity || 1,
+        notes: initialNotes || "",
+      };
+    }
 
-  // Auto-select first option in required single-select groups (only if no initial state)
-  useEffect(() => {
-    if (initialSelections) return;
-    const initial: Record<string, string> = {};
+    // Auto-select the first option in required single-select groups. Done in
+    // the initializer (not an effect) so the default is visible on the very
+    // first paint and no cascading render is triggered.
+    const selections: Record<string, string> = {};
     for (const group of product.optionGroups) {
-      if (group.isRequired && group.type === "SINGLE" && group.options.length > 0) {
-        initial[group.id] = group.options[0].id;
+      if (
+        group.isRequired &&
+        group.type === "SINGLE" &&
+        group.options.length > 0
+      ) {
+        selections[group.id] = group.options[0].id;
       }
     }
-    setState((prev) => ({ ...prev, selections: initial }));
-  }, [product, initialSelections]);
+    return {
+      selections,
+      addons: initialAddons || {},
+      quantity: initialQuantity || 1,
+      notes: initialNotes || "",
+    };
+  });
 
   const handleGroupSelect = useCallback(
     (groupId: string, optionId: string, isMulti: boolean, maxSelect: number) => {
@@ -872,11 +895,14 @@ function MenuContent() {
     updateQuantity,
     removeItem,
     setRestaurantId,
+    restaurantId,
     tableContext,
     clearTableContext,
     customerBranch,
+    setCustomerBranch,
     clearCustomerBranch,
     clearCart,
+    replaceCartItems,
   } = useCart();
   const { applyBranding } = useBranding();
   const { customer, isHydrated: authHydrated } = useCustomerAuth();
@@ -920,6 +946,27 @@ function MenuContent() {
   // Filter sheet open state (mobile bottom sheet / desktop compact card).
   // Selections are NOT staged — chips call the existing setters directly.
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+
+  // ---- Customer branch (multi-outlet) ----
+  // Table QR context is authoritative and never switchable here; without a
+  // table the customer picks an outlet (auto-picked when only one is active).
+  const {
+    branches,
+    state: branchesState,
+    isLoading: branchesLoading,
+    errorMessage: branchesError,
+    reload: reloadBranches,
+  } = useCustomerBranches(
+    restaurant?.id ?? restaurantId ?? customerBranch?.restaurantId ?? null,
+    !tableContext
+  );
+  const [branchSheetOpen, setBranchSheetOpen] = useState(false);
+  const [pendingBranch, setPendingBranch] = useState<PublicBranch | null>(null);
+  const branchPromptHandledRef = useRef(false);
+
+  const activeBranch =
+    branches.find((branch) => branch.code === customerBranch?.branchCode) ??
+    null;
 
   const searchParams = useSearchParams();
 
@@ -1132,14 +1179,111 @@ function MenuContent() {
     clearCustomerBranch,
   ]);
 
-  // "Ganti Cabang" — only reachable when NOT ordering from a QR table
-  // (table context must stay the priority). Clears the customer branch
-  // selection and re-opens the selector; picking a new branch reloads the
-  // menu with that branch's stock/price/availability.
-  const handleChangeBranch = useCallback(() => {
-    clearCustomerBranch();
-    router.push("/pilih-cabang");
-  }, [clearCustomerBranch, router]);
+  /**
+   * Move the cart to another outlet. Prices/stock are per branch, so a
+   * non-empty cart is repriced against the NEW branch's menu here; lines the
+   * new outlet cannot sell are dropped (the customer confirmed first).
+   */
+  const commitBranch = useCallback(
+    async (branch: PublicBranch) => {
+      const rid =
+        restaurant?.id ??
+        restaurantId ??
+        customerBranch?.restaurantId ??
+        null;
+      if (!rid) {
+        toast.error("Cabang belum bisa dipilih. Muat ulang halaman ini.");
+        return;
+      }
+
+      if (items.length > 0) {
+        try {
+          const res = await api.get("/public/menu", {
+            params: { restaurantId: rid, branchCode: branch.code },
+          });
+          const result = reconcileCartWithBranch(
+            items,
+            res.data?.data?.products ?? []
+          );
+          replaceCartItems(result.items);
+          if (result.removed.length > 0) {
+            toast.warning(
+              `Keranjang disesuaikan: ${result.removed.join(", ")} tidak tersedia di ${branch.name}.`
+            );
+          }
+        } catch {
+          // Advisory only — checkout re-validates price and stock server-side.
+        }
+      }
+
+      setCustomerBranch({
+        restaurantId: rid,
+        branchId: branch.id,
+        branchCode: branch.code,
+        branchName: branch.name,
+      });
+      setBranchSheetOpen(false);
+      toast.success(`Memesan dari ${branch.name}.`);
+    },
+    [
+      restaurant?.id,
+      restaurantId,
+      customerBranch?.restaurantId,
+      items,
+      replaceCartItems,
+      setCustomerBranch,
+    ]
+  );
+
+  const handleSelectBranch = useCallback(
+    (branch: PublicBranch) => {
+      if (branch.code === customerBranch?.branchCode) {
+        setBranchSheetOpen(false);
+        return;
+      }
+      if (items.length > 0) {
+        setBranchSheetOpen(false);
+        setPendingBranch(branch);
+        return;
+      }
+      void commitBranch(branch);
+    },
+    [customerBranch?.branchCode, items.length, commitBranch]
+  );
+
+  // Auto branch selection for tableless visits: a single active outlet is
+  // chosen silently; multiple outlets open the picker once, at the start of
+  // the storefront (never for a QR-table visit — the table pins the branch).
+  useEffect(() => {
+    if (tableContext || customerBranch) return;
+    if (branchesState !== "success" || branches.length === 0) return;
+    if (branchPromptHandledRef.current) return;
+    branchPromptHandledRef.current = true;
+
+    const only = branches.length === 1 ? branches[0] : null;
+    const rid = restaurant?.id ?? restaurantId ?? null;
+    const timer = setTimeout(() => {
+      if (only && rid) {
+        setCustomerBranch({
+          restaurantId: rid,
+          branchId: only.id,
+          branchCode: only.code,
+          branchName: only.name,
+        });
+        return;
+      }
+      setBranchSheetOpen(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [
+    tableContext,
+    customerBranch,
+    branches,
+    branchesState,
+    restaurant?.id,
+    restaurantId,
+    setCustomerBranch,
+  ]);
 
   // Re-personalize recommendations after LOGIN/LOGOUT (cookie is sent
   // automatically; the server re-validates the session + restaurant scope).
@@ -1624,6 +1768,23 @@ function MenuContent() {
 
   return (
     <div>
+      {/* Branch strip — "pesan dari mana", locked when a QR table pins it */}
+      {!isLoading &&
+        (tableContext ? (
+          <CustomerBranchBar
+            className="mb-4"
+            tableNumber={tableContext.tableNumber}
+            tableBranchName={tableContext.branchName ?? null}
+          />
+        ) : (
+          <CustomerBranchBar
+            className="mb-4"
+            branch={activeBranch}
+            fallbackName={customerBranch?.branchName ?? null}
+            onOpen={() => setBranchSheetOpen(true)}
+          />
+        ))}
+
       {/* Restaurant Header — website branding (logo + site name) */}
       {restaurant && (
         <div className="text-center pt-2 pb-3 sm:pb-4">
@@ -1649,21 +1810,6 @@ function MenuContent() {
           <p className="mt-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8B8175]">
             Pesan langsung dari website
           </p>
-          {customerBranch && !tableContext && (
-            <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-brand-secondary px-3 py-1">
-              <span className="text-[11px] font-semibold text-brand-secondary-foreground">
-                {customerBranch.branchName}
-              </span>
-              <span className="text-brand-secondary-foreground/40">•</span>
-              <button
-                type="button"
-                onClick={handleChangeBranch}
-                className="text-[11px] font-bold text-brand-secondary-foreground hover:underline"
-              >
-                Ganti Cabang
-              </button>
-            </div>
-          )}
 
           {/* Landing actions — ordering stays the primary flow; this only
               surfaces an entry point to the EXISTING /reservasi wizard, which
@@ -2018,6 +2164,36 @@ function MenuContent() {
           </div>
         </div>
       )}
+
+      {/* Branch picker (tableless storefront visits) */}
+      {!tableContext && (
+        <BranchSheet
+          open={branchSheetOpen}
+          onOpenChange={setBranchSheetOpen}
+          branches={branches}
+          isLoading={branchesLoading}
+          errorMessage={branchesError}
+          onRetry={reloadBranches}
+          selectedBranchCode={customerBranch?.branchCode ?? null}
+          onSelect={handleSelectBranch}
+          required={!customerBranch && branches.length > 0}
+        />
+      )}
+
+      {/* Cart follows the newly picked outlet — confirm before repricing it */}
+      <BranchChangeDialog
+        open={pendingBranch !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingBranch(null);
+        }}
+        branchName={pendingBranch?.name ?? ""}
+        itemCount={items.length}
+        onConfirm={() => {
+          const branch = pendingBranch;
+          setPendingBranch(null);
+          if (branch) void commitBranch(branch);
+        }}
+      />
 
       {/* Customization Modal */}
       {customizingProduct && (

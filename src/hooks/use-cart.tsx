@@ -53,6 +53,8 @@ export interface TableContext {
   branchId?: string | null;
   /** Branch code shown in the QR payload (/t/{branchCode}/{tableNumber}). */
   branchCode?: string | null;
+  /** Branch display name, so the storefront header can show it. */
+  branchName?: string | null;
 }
 
 /**
@@ -100,6 +102,8 @@ export interface CartContextType {
   removeItem: (index: number) => void;
   updateQuantity: (index: number, quantity: number) => void;
   updateCartItem: (index: number, item: Omit<CartItem, "displayPrice">) => void;
+  /** Replace every line at once (branch change reconciliation). */
+  replaceCartItems: (items: CartItem[]) => void;
   clearCart: () => void;
   subtotal: number;
   tax: number;
@@ -612,6 +616,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const replaceCartItems = useCallback((next: CartItem[]) => {
+    setItems(next);
+  }, []);
+
   const clearCart = useCallback(() => {
     setItems([]);
   }, []);
@@ -653,6 +661,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         updateQuantity,
         clearCart,
         updateCartItem,
+        replaceCartItems,
         subtotal,
         tax,
         serviceCharge,

@@ -93,6 +93,39 @@ export const CreateCustomerOrderSchema = z.object({
    * (never trusted from the client).
    */
   promoCode: z.string().trim().min(1).max(50).optional(),
+}).superRefine((value, ctx) => {
+  // DELIVERY needs a real destination, coordinates for the courier quote and
+  // a reachable recipient phone (the driver calls it). Enforced here so a
+  // malformed request never reaches the pricing/quote engine.
+  if (value.orderType !== "DELIVERY") return;
+
+  if (!value.deliveryAddress || value.deliveryAddress.trim().length < 5) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["deliveryAddress"],
+      message: "Alamat pengantaran wajib diisi untuk pesanan antar.",
+    });
+  }
+  if (
+    value.deliveryLatitude === undefined ||
+    value.deliveryLongitude === undefined
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["deliveryLatitude"],
+      message:
+        "Lokasi pengantaran wajib diisi (gunakan tombol \"Gunakan Lokasi Saya\").",
+    });
+  }
+  const phoneDigits = (value.customerPhone ?? "").replace(/\D/g, "");
+  if (phoneDigits.length < 9) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["customerPhone"],
+      message:
+        "Nomor WhatsApp penerima wajib diisi (minimal 9 digit) untuk pesanan antar.",
+    });
+  }
 });
 
 export const UpdateOrderStatusSchema = z.object({

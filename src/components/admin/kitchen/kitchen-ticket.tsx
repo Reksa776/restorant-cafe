@@ -185,6 +185,23 @@ export function KitchenTicket({
           )}
         </div>
 
+        {/* Row 3: Delivery destination — the kitchen packs per this address */}
+        {order.orderType === "DELIVERY" && order.deliveryAddress && (
+          <div className="rounded-md border border-purple-200 bg-purple-50 px-2.5 py-1.5">
+            <p className="text-[11px] font-semibold text-purple-700">
+              🛵 Antar ke
+            </p>
+            <p className="line-clamp-3 text-xs leading-relaxed text-purple-900">
+              {order.deliveryAddress}
+            </p>
+            {order.deliveryNotes && (
+              <p className="mt-0.5 line-clamp-2 text-[11px] italic text-purple-700">
+                {order.deliveryNotes}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Row 3: Items */}
         <div className="space-y-1.5 min-h-0 flex-1">
           {order.items.map((item) => {
