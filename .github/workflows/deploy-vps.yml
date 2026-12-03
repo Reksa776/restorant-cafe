@@ -1,8 +1,13 @@
 name: Build on runner & deploy to VPS
 
-# The VPS (`~/restorant-cafe`, small CPU) never runs `next build` again: the
-# Turbopack compile happens on the GitHub runner (~27s there) and only the
-# finished `.next` output is shipped over rsync.
+# The VPS (`~/restorant-cafe`, small CPU) never runs `next build`: the
+# Turbopack compile happens on the GitHub runner and only the finished `.next`
+# output is shipped over rsync.
+#
+# RUNTIME PIN — Node 24 on both sides. The runner builds `.next` and generates
+# the Prisma client with Node 24 so the artifact matches the VPS runtime
+# (`nvm use 24`, the same version the PM2 process is running under). A mismatch
+# here surfaces as strange runtime errors from a build that "worked".
 on:
   push:
     branches:
@@ -32,22 +37,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "24"
           cache: npm
 
       # Turbopack's incremental cache: a repeat build of an unchanged dependency
       # graph reuses compiled modules instead of recompiling all ~4800 files.
+      # The cache key carries the Node major (`node24`) because Turbopack's cache
+      # is not portable across Node versions — a cache produced by Node 20 must
+      # never be restored into a Node 24 build.
       - name: Restore .next/cache
         uses: actions/cache@v4
         with:
           path: .next/cache
-          key: next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          key: next-cache-node24-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
           restore-keys: |
-            next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
-            next-cache-${{ runner.os }}-
+            next-cache-node24-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
+            next-cache-node24-${{ runner.os }}-
 
       - name: Install dependencies
         run: npm ci
@@ -96,8 +104,10 @@ jobs:
             prisma package.json package-lock.json public \
             "$VPS_USER@$VPS_HOST:$APP_DIR/"
 
-      # The VPS only pulls source, regenerates the client against its own schema,
-      # applies migrations and reloads PM2 — no compiler, no `next build`.
+      # A non-interactive SSH session does not read ~/.bashrc, so `nvm`, `node`,
+      # `npm` and `pm2` are not on PATH unless nvm.sh is sourced first. Every
+      # command below therefore runs after `nvm use 24`, and `node -v` is echoed
+      # so a version drift is visible in the deploy log.
       #
       # Dependency sync: `node_modules` is not shipped by rsync, so it is only
       # refreshed when the incoming commits actually touch the lockfile. The
@@ -105,9 +115,11 @@ jobs:
       # the reflog entry is absent on a fresh clone and does not move when the
       # pull has nothing to fast-forward, which would silently skip the install.
       #
-      # `npm ci` runs WITHOUT `--omit=dev`: `prisma` and `tsx` are devDependencies
-      # in this repo, and the package's `postinstall` hook is `prisma generate`,
-      # so `--omit=dev` fails the install outright.
+      # It runs full `npm ci` (no `--omit=dev`): `prisma` and `tsx` are
+      # devDependencies here and `package.json` has `"postinstall": "prisma
+      # generate"`, so a production-only install fails immediately — there would
+      # be no `prisma` binary for the postinstall hook or the `npx prisma
+      # generate` / `db:deploy` steps below.
       - name: Activate release on VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -117,8 +129,12 @@ jobs:
           set -euo pipefail
           ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "
             set -euo pipefail
+
             export NVM_DIR=\"\$HOME/.nvm\"
-            [ -s \"\$NVM_DIR/nvm.sh\" ] && . \"\$NVM_DIR/nvm.sh\" >/dev/null 2>&1 || true
+            if [ -s \"\$NVM_DIR/nvm.sh\" ]; then \. \"\$NVM_DIR/nvm.sh\"; fi
+            nvm use 24
+            node -v
+
             cd '$APP_DIR'
 
             BEFORE=\$(git rev-parse HEAD)
@@ -138,6 +154,7 @@ jobs:
             npx prisma generate
             npm run db:deploy
             pm2 restart 2 --update-env
+            pm2 save
           "
 
       - name: Clean up deploy key
