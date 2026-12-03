@@ -20,10 +20,17 @@ export type ConnectionStatus =
 export interface WhatsAppStatus {
   restaurantId: string;
   status: ConnectionStatus;
+  /** Connected number, e.g. "628123456789". */
+  phoneNumber: string | null;
+  /** Alias of `phoneNumber` for older widgets. */
   phone: string | null;
+  /** PNG data URL ready for `<img src={qrCode} />`, or null. */
   qrCode: string | null;
-  lastActiveAt: string;
   lastError: string | null;
+  /** ISO timestamp of the last state change. */
+  updatedAt: string;
+  /** Alias of `updatedAt` for older widgets. */
+  lastActiveAt: string;
   queue?: {
     waiting: number;
     active: number;
@@ -53,10 +60,13 @@ export const whatsappService = {
 
   /**
    * Initiate WhatsApp connection.
-   * After calling this, poll /qr for QR code.
+   * `resetSession` discards the store's stored credentials first, forcing a
+   * brand new QR (used by "Buat QR Baru").
    */
-  async connect(): Promise<WhatsAppStatus> {
-    const response = await api.post("/admin/whatsapp/connect");
+  async connect(resetSession = false): Promise<WhatsAppStatus> {
+    const response = await api.post("/admin/whatsapp/connect", {
+      resetSession,
+    });
     return response.data.data;
   },
 

@@ -15,10 +15,23 @@ export type ConnectionStatus =
 export interface SessionInfo {
   restaurantId: string;
   status: ConnectionStatus;
+  phoneNumber: string | null;
+  /** Alias of `phoneNumber`, kept for existing dashboard widgets. */
   phone: string | null;
   qrCode: string | null;
-  lastActiveAt: Date;
   lastError: string | null;
+  updatedAt: Date;
+  /** Alias of `updatedAt`, kept for existing dashboard widgets. */
+  lastActiveAt: Date;
+}
+
+export interface ConnectOptions {
+  /**
+   * Delete this restaurant's stored credentials before pairing so Baileys is
+   * guaranteed to emit a brand new `qr` instead of hanging on a stale session.
+   * Requested by the "Hubungkan WhatsApp" / "Buat QR Baru" actions.
+   */
+  resetSession?: boolean;
 }
 
 /**
@@ -31,13 +44,14 @@ interface ProviderInstance {
   getQrCode(): string | null;
   getLastActiveAt(): Date;
   isHealthy(): boolean;
-  connect(): Promise<void>;
+  connect(options?: { resetSession?: boolean }): Promise<void>;
   disconnect(): Promise<void>;
   forceReconnect(): Promise<void>;
   refreshQr(): Promise<void>;
   sendMessage(to: string, message: string): Promise<void>;
   hasExistingSession(): boolean;
   cleanupSessionFiles(): void;
+  getLastError(): string | null;
   onStatusChange(callback: (status: ConnectionStatus) => void): void;
   onQrCode(callback: (qr: string) => void): void;
   onLoggedOut(callback: () => void): void;
@@ -85,6 +99,13 @@ class WhatsAppSessionManager {
   private restorePromise: Promise<void> | null = null;
 
   /**
+   * One in-flight initialization per restaurantId. A second click (or a second
+   * admin tab) waits for the running promise instead of opening a rival
+   * WASocket on the same `creds.json`.
+   */
+  private connectingLocks: Map<string, Promise<void>> = new Map();
+
+  /**
    * Get or create a provider for a specific restaurant.
    * Each restaurant gets its own isolated Baileys connection.
    */
@@ -114,7 +135,12 @@ class WhatsAppSessionManager {
     this.callbackRegistered.add(restaurantId);
 
     provider.onStatusChange(async (status) => {
-      await this.updateSessionStatus(restaurantId, status, provider);
+      await this.updateSessionStatus(
+        restaurantId,
+        status,
+        provider,
+        provider.getLastError() || undefined
+      );
     });
 
     provider.onLoggedOut(async () => {
@@ -123,18 +149,24 @@ class WhatsAppSessionManager {
       );
       // Clean up invalid session files
       provider.cleanupSessionFiles();
-      await this.updateSessionStatus(restaurantId, "DISCONNECTED", provider);
+      await this.updateSessionStatus(
+        restaurantId,
+        "DISCONNECTED",
+        provider,
+        provider.getLastError() || undefined
+      );
     });
 
     provider.onMaxRetriesExceeded(async () => {
       console.log(
         `[SessionManager] Restaurant ${restaurantId}: Max reconnect retries exceeded`
       );
+      // Stop cleanly instead of looping: the owner can start a new attempt.
       await this.updateSessionStatus(
         restaurantId,
-        "ERROR",
+        "DISCONNECTED",
         provider,
-        "Connection failed after maximum retry attempts"
+        "Koneksi WhatsApp terputus dan gagal disambungkan ulang. Periksa internet server, lalu klik Hubungkan."
       );
     });
 
@@ -145,40 +177,72 @@ class WhatsAppSessionManager {
 
   /**
    * Connect a restaurant's WhatsApp session.
-   * Prevents duplicate connections and properly handles all states.
+   *
+   * Concurrent calls for the same tenant are serialized through
+   * `connectingLocks`, so a double click (or two admin tabs) can never create a
+   * second socket writing the same `creds.json`.
    */
-  async connect(restaurantId: string): Promise<SessionInfo> {
+  async connect(
+    restaurantId: string,
+    options: ConnectOptions = {}
+  ): Promise<SessionInfo> {
     const provider = await this.getOrCreateProvider(restaurantId);
-
-    // Prevent duplicate connection if already in-progress states
-    const currentStatus = provider.getConnectionStatus();
-    if (
-      currentStatus === "CONNECTED" ||
-      currentStatus === "CONNECTING" ||
-      currentStatus === "QR_REQUIRED" ||
-      currentStatus === "RECONNECTING"
-    ) {
-      return this.getSessionInfo(restaurantId, provider);
-    }
 
     // Register callbacks (once per restaurant)
     this.registerCallbacks(restaurantId, provider);
 
+    const inFlight = this.connectingLocks.get(restaurantId);
+    if (inFlight) {
+      // Wait for the running initialization instead of racing it.
+      await inFlight;
+      if (!options.resetSession) {
+        return this.getSessionInfo(restaurantId, provider);
+      }
+    }
+
+    const currentStatus = provider.getConnectionStatus();
+
+    if (currentStatus === "CONNECTED") {
+      return this.getSessionInfo(restaurantId, provider);
+    }
+
+    if (!options.resetSession) {
+      // A pairing/connection already in progress: reuse its socket + QR.
+      if (
+        currentStatus === "CONNECTING" ||
+        currentStatus === "RECONNECTING" ||
+        (currentStatus === "QR_REQUIRED" && provider.getQrCode())
+      ) {
+        return this.getSessionInfo(restaurantId, provider);
+      }
+    }
+
+    const task = (async () => {
+      try {
+        await provider.connect(options);
+      } catch (error) {
+        console.error(
+          `[SessionManager] Restaurant ${restaurantId}: Connection failed:`,
+          error
+        );
+        await this.updateSessionStatus(
+          restaurantId,
+          "ERROR",
+          provider,
+          error instanceof Error
+            ? this.sanitizeError(error.message)
+            : "Unknown connection error"
+        );
+      }
+    })();
+
+    this.connectingLocks.set(restaurantId, task);
     try {
-      await provider.connect();
-    } catch (error) {
-      console.error(
-        `[SessionManager] Restaurant ${restaurantId}: Connection failed:`,
-        error
-      );
-      await this.updateSessionStatus(
-        restaurantId,
-        "ERROR",
-        provider,
-        error instanceof Error
-          ? this.sanitizeError(error.message)
-          : "Unknown connection error"
-      );
+      await task;
+    } finally {
+      if (this.connectingLocks.get(restaurantId) === task) {
+        this.connectingLocks.delete(restaurantId);
+      }
     }
 
     await this.syncDbSession(restaurantId, provider);
@@ -200,15 +264,21 @@ class WhatsAppSessionManager {
       this.callbackRegistered.delete(restaurantId);
     }
 
+    // Any in-flight init for this tenant is now irrelevant; drop the lock.
+    this.connectingLocks.delete(restaurantId);
+
     await this.updateDbStatus(restaurantId, "DISCONNECTED");
 
+    const now = new Date();
     return {
       restaurantId,
       status: "DISCONNECTED",
+      phoneNumber: null,
       phone: null,
       qrCode: null,
-      lastActiveAt: new Date(),
       lastError: null,
+      updatedAt: now,
+      lastActiveAt: now,
     };
   }
 
@@ -285,13 +355,18 @@ class WhatsAppSessionManager {
       where: { restaurantId },
     });
 
+    const updatedAt = dbSession?.lastActiveAt || new Date();
+    const phone = dbSession?.phone || null;
+
     return {
       restaurantId,
       status: (dbSession?.status as ConnectionStatus) || "DISCONNECTED",
-      phone: dbSession?.phone || null,
+      phoneNumber: phone,
+      phone,
       qrCode: null,
-      lastActiveAt: dbSession?.lastActiveAt || new Date(),
       lastError: dbSession?.lastError || null,
+      updatedAt,
+      lastActiveAt: updatedAt,
     };
   }
 
@@ -418,13 +493,18 @@ class WhatsAppSessionManager {
     restaurantId: string,
     provider: ProviderInstance
   ): SessionInfo {
+    const phone = provider.getConnectedPhone();
+    const updatedAt = provider.getLastActiveAt();
+
     return {
       restaurantId,
       status: provider.getConnectionStatus(),
-      phone: provider.getConnectedPhone(),
+      phoneNumber: phone,
+      phone,
       qrCode: provider.getQrCode(),
-      lastActiveAt: provider.getLastActiveAt(),
-      lastError: null,
+      lastError: provider.getLastError(),
+      updatedAt,
+      lastActiveAt: updatedAt,
     };
   }
 
@@ -465,7 +545,7 @@ class WhatsAppSessionManager {
         phone: phoneValue,
         lastActiveAt: new Date(),
         isActive: status === "CONNECTED",
-        lastError: null,
+        lastError: provider.getLastError(),
       };
 
       if (existing) {

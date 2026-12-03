@@ -8,13 +8,14 @@ export type ConnectionStatus =
 
 export interface WhatsAppProvider {
   sendMessage(to: string, message: string): Promise<void>;
-  connect(): Promise<void>;
+  connect(options?: { resetSession?: boolean }): Promise<void>;
   disconnect(): Promise<void>;
   forceReconnect(): Promise<void>;
   refreshQr(): Promise<void>;
   getConnectionStatus(): ConnectionStatus;
   getQrCode(): string | null;
   getConnectedPhone(): string | null;
+  getLastError(): string | null;
   getLastActiveAt(): Date;
   isHealthy(): boolean;
   hasExistingSession(): boolean;
