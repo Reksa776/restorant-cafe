@@ -19,7 +19,7 @@ import {
   formatDate,
 } from "../_components/ui";
 import { buildWhatsappUrl } from "@/lib/platform-settings.shared";
-import { APP_NAME } from "@/components/landing/landing-data";
+import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
 
 // ============================================================
 // /super-admin/marketing-database — Database Marketing (CRM)
@@ -70,14 +70,15 @@ interface Payload {
   items: ContactRow[];
 }
 
-function whatsappUrl(row: ContactRow): string | null {
+function whatsappUrl(row: ContactRow, appName: string): string | null {
   return buildWhatsappUrl(
     row.phone,
-    `Halo ${row.ownerName ?? "Bapak/Ibu"}, kami dari tim ${APP_NAME}. Terima kasih sudah mendaftar di ${row.name}. Ada yang bisa kami bantu soal setup menu, stok, atau upgrade paket?`
+    `Halo ${row.ownerName ?? "Bapak/Ibu"}, kami dari tim ${appName}. Terima kasih sudah mendaftar di ${row.name}. Ada yang bisa kami bantu soal setup menu, stok, atau upgrade paket?`
   );
 }
 
 export default function MarketingDatabasePage() {
+  const { appName } = usePublicPlatformSettings();
   const [rows, setRows] = useState<ContactRow[]>([]);
   const [segments, setSegments] = useState<Segment[]>([]);
   const [counts, setCounts] = useState<Record<SegmentKey, number>>({
@@ -267,7 +268,7 @@ export default function MarketingDatabasePage() {
                 </tr>
               ) : (
                 rows.map((row) => {
-                  const wa = whatsappUrl(row);
+                  const wa = whatsappUrl(row, appName);
                   return (
                     <tr key={row.id} className="align-top hover:bg-slate-50/60">
                       <td className="px-4 py-3">

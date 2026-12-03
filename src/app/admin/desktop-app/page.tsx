@@ -148,7 +148,7 @@ export default function DesktopAppPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-slate-600">
-              Installer berisi aplikasi kasir RestoPOS lengkap dengan dukungan
+              Installer berisi aplikasi kasir desktop lengkap dengan dukungan
               printer thermal. Ukuran unduhan ±80–120 MB, tidak perlu memasang
               Node.js atau komponen tambahan.
             </p>

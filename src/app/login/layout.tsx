@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
-import { getPublicPlatformSettings } from "@/lib/platform-settings";
+import { getHostBrand } from "@/lib/host-brand";
 
 // `/login` itself is a client page (host + role are only known in the browser),
-// so its <title> is produced here from PlatformSetting. Force-dynamic keeps the
-// title in sync with /super-admin/settings instead of baking it at build time.
+// so its <title> is produced here. Root domain → platform appName; store
+// subdomain → the owner's Restaurant.name (never the Super Admin brand).
+// Force-dynamic keeps the title in sync with /super-admin/settings instead of
+// baking it at build time.
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getPublicPlatformSettings();
+  const brand = await getHostBrand();
 
   return {
-    title: `Masuk · ${settings.appName}`,
-    description: `${settings.appName} — ${settings.tagline}`,
+    title: brand.isRootDomain
+      ? `Masuk · ${brand.name}`
+      : `Masuk Staf · ${brand.name}`,
+    description: `${brand.name} — ${brand.tagline}`,
   };
 }
 

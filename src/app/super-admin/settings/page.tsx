@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { performLogout } from "@/lib/logout-client";
+import { applyPublicPlatformSettings } from "@/hooks/use-public-platform-settings";
+import { DEFAULT_PLATFORM_TAGLINE } from "@/lib/platform-settings.shared";
 
 interface SettingsPayload {
   settings: {
@@ -160,7 +162,23 @@ export default function SuperAdminSettingsPage() {
       if (!response.ok || !payload?.success) {
         throw new Error(payload?.message ?? "Gagal menyimpan pengaturan.");
       }
-      if (payload.data) applyPayload(payload.data);
+      if (payload.data) {
+        applyPayload(payload.data);
+        // Push the saved identity into the client mirror so the Super Admin
+        // sidebar (and any other mounted consumer) shows the new appName
+        // immediately — no reload needed. The API already invalidated the
+        // server-side cache in `invalidatePublicPlatformSettings()`.
+        applyPublicPlatformSettings({
+          appName: payload.data.settings.appName,
+          tagline:
+            payload.data.settings.tagline?.trim() || DEFAULT_PLATFORM_TAGLINE,
+          supportWhatsapp: payload.data.settings.supportWhatsapp,
+          supportEmail: payload.data.settings.supportEmail,
+          registrationOpen: payload.data.settings.registrationOpen,
+          defaultTrialDays: payload.data.settings.defaultTrialDays,
+          maintenanceMode: payload.data.settings.maintenanceMode,
+        });
+      }
       toast.success("Pengaturan aplikasi berhasil disimpan");
     } catch (err) {
       toast.error(
@@ -256,7 +274,7 @@ export default function SuperAdminSettingsPage() {
                   id="app-name"
                   value={appName}
                   onChange={(event) => setAppName(event.target.value)}
-                  placeholder="RestoPOS Cloud"
+                  placeholder="Nama aplikasi Anda"
                   className="h-10"
                 />
               </div>

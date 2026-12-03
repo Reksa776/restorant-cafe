@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { APP_NAME, ROOT_DOMAIN } from "@/components/landing/landing-data";
+import { ROOT_DOMAIN } from "@/components/landing/landing-data";
 import {
   buildSupportEmailUrl,
   buildWhatsappUrl,
@@ -302,7 +302,6 @@ function BootScreen() {
         <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500/15 text-[#C5A46D]">
           <UtensilsCrossed className="h-5 w-5" />
         </span>
-        <p className="text-sm font-semibold text-white">{APP_NAME}</p>
         <p className="flex items-center gap-2 text-xs text-slate-400">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Memeriksa alamat toko…

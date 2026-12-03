@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
@@ -14,7 +16,8 @@ import {
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { APP_NAME, EXAMPLE_STOREFRONT, formatRupiah } from "@/components/landing/landing-data";
+import { EXAMPLE_STOREFRONT, formatRupiah } from "@/components/landing/landing-data";
+import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
 
 // ============================================================
 // SHARED AUTH SHELL — boutique hospitality, bukan template SaaS.
@@ -25,9 +28,9 @@ import { APP_NAME, EXAMPLE_STOREFRONT, formatRupiah } from "@/components/landing
 // Right      : kolom form bersih di atas permukaan krem hangat, dengan
 //              tautan kembali dan penukar cepat /login ↔ /register.
 //
-// Purely presentational: no data fetching, no auth logic. Brand name and root
-// domain come from the same env-driven constants as the marketing page
-// (`landing-data.ts`), so the auth screens cannot drift from the landing.
+// Purely presentational: no auth logic. The brand name comes from
+// PlatformSetting through `usePublicPlatformSettings`, so the auth screens
+// follow /super-admin/settings exactly like the landing page.
 //
 // The dashboard preview is an ILLUSTRATION (fixed sample numbers) and is
 // marked aria-hidden; there is no live data on a signed-out page.
@@ -108,6 +111,8 @@ export default function AuthSplitLayout({
   switchCta,
   switchHref,
 }: AuthSplitLayoutProps) {
+  const { appName } = usePublicPlatformSettings();
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* ============ Left: brand showcase ============ */}
@@ -124,7 +129,7 @@ export default function AuthSplitLayout({
               <UtensilsCrossed className="h-4 w-4" />
             </span>
             <span className="font-serif text-xl font-semibold tracking-[-0.01em] text-[#FAF7F2]">
-              {APP_NAME}
+              {appName}
             </span>
           </Link>
 

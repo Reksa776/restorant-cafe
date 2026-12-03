@@ -277,14 +277,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span className="block truncate font-serif text-2xl font-semibold tracking-[-0.01em] text-brand-primary">
             {branding.siteName}
           </span>
-          {isOwner ? (
-            <span
-              className="block truncate text-[10px] font-medium text-slate-400"
-              title={`${platform.appName} — ${platform.tagline}`}
-            >
-              {platform.appName} · {platform.tagline}
-            </span>
-          ) : null}
+          {/* The store workspace always shows the OWNER's identity — never the
+              platform appName from /super-admin/settings. */}
+          <span className="block truncate text-[10px] font-medium text-slate-400">
+            Ruang Kerja Toko
+          </span>
         </div>
       </div>
 
@@ -390,7 +387,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             Hubungi Bantuan
           </p>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-            Tim {platform.appName} siap membantu operasional toko Anda.
+            Tim bantuan kami siap membantu operasional toko Anda.
           </p>
           <div className="mt-2 space-y-1">
             {whatsappUrl ? (

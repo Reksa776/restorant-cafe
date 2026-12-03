@@ -26,10 +26,9 @@ import {
 // a plan change can never leave the marketing page out of sync.
 // ============================================================
 
-const rawAppName = (process.env.NEXT_PUBLIC_APP_NAME ?? "").trim();
-/** Marketing brand (env-configurable, sensible fallback). */
-export const APP_NAME = rawAppName || "RestoPOS Cloud";
-
+// Brand name is NEVER read from a constant here: it comes from
+// PlatformSetting (`appName`) in every server page and from
+// `usePublicPlatformSettings()` in client components.
 const rawRootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "")
   .trim()
   .replace(/^[a-z]+:\/\//i, "")

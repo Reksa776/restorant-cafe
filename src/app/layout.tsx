@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
-import { getPublicPlatformSettings } from "@/lib/platform-settings";
+import { getHostBrand } from "@/lib/host-brand";
 
 /**
  * Editorial typography pairing:
@@ -31,17 +31,18 @@ const geistMono = Geist_Mono({
 });
 
 /**
- * Root <title>/description follow PlatformSetting (`appName`, `tagline`), so a
- * rename in /super-admin/settings applies application-wide without a redeploy.
- * `getPublicPlatformSettings` never throws — it falls back to the default
- * brand if the row is missing or the DB is unreachable.
+ * Root <title>/description are HOST-AWARE:
+ *   - root domain   → PlatformSetting.appName + tagline (Super Admin setting);
+ *   - store subdomain → the owner's Restaurant.name, never the platform brand.
+ * Child layouts (login, admin dashboard, /super-admin) refine the title with
+ * the same host-aware helper.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getPublicPlatformSettings();
+  const brand = await getHostBrand();
 
   return {
-    title: settings.appName,
-    description: `${settings.appName} — ${settings.tagline}`,
+    title: brand.name,
+    description: `${brand.name} — ${brand.tagline}`,
   };
 }
 

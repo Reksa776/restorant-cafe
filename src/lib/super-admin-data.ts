@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_PUBLIC_PLATFORM_SETTINGS } from "@/lib/platform-settings.shared";
 
 // ============================================================
 // SUPER ADMIN DATA LAYER
@@ -742,7 +743,7 @@ export async function updatePlatformSettings(
     where: { id: "platform" },
     create: {
       id: "platform",
-      appName: input.appName ?? "RestoPOS Cloud",
+      appName: input.appName ?? DEFAULT_PUBLIC_PLATFORM_SETTINGS.appName,
       tagline: input.tagline ?? null,
       supportContact: input.supportContact ?? null,
       supportWhatsapp: input.supportWhatsapp ?? null,

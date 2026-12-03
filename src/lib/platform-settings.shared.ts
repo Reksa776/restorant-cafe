@@ -39,7 +39,7 @@ export const DEFAULT_TRIAL_DAYS = 14;
  * reached — the UI must never render a blank brand or an empty contact area.
  */
 export const DEFAULT_PUBLIC_PLATFORM_SETTINGS: PublicPlatformSettings = {
-  appName: ENV_APP_NAME || "RestoPOS Cloud",
+  appName: ENV_APP_NAME || "SAJI",
   tagline: DEFAULT_PLATFORM_TAGLINE,
   supportWhatsapp: null,
   supportEmail: null,

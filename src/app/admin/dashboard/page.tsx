@@ -9,7 +9,7 @@ import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import { useBranchContext } from "@/hooks/use-branch-context";
 import { useUserRole } from "@/hooks/use-user-role";
-import { usePublicPlatformSettings } from "@/hooks/use-public-platform-settings";
+import { useBranding } from "@/hooks/use-branding";
 import { OrderScanner } from "@/components/admin/order-scanner";
 import { DashboardAnalytics } from "@/components/admin/analytics/dashboard-analytics";
 import {
@@ -72,9 +72,9 @@ export default function DashboardPage() {
   const router = useRouter();
   const { isLoading: branchCtxLoading } = useBranchContext();
   const { role } = useUserRole();
-  // Nama aplikasi hanya untuk header pemilik; layar staf tetap memakai
-  // identitas toko dari sidebar.
-  const platform = usePublicPlatformSettings();
+  // The workspace header always uses the STORE identity (Restaurant.name via
+  // branding.siteName), never the platform appName from /super-admin/settings.
+  const { branding } = useBranding();
   const isOwner = role === "ADMIN";
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
@@ -161,7 +161,7 @@ export default function DashboardPage() {
   return (
     <PageStack>
       <PageHeader
-        eyebrow={isOwner ? `${platform.appName} · ${platform.tagline}` : undefined}
+        eyebrow={isOwner ? branding.siteName : undefined}
         title="Ringkasan Hari Ini"
         description="Penjualan, pesanan, dan stok bahan toko Anda hari ini — semuanya dalam satu layar."
         actions={
