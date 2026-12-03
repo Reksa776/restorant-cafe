@@ -1,18 +1,13 @@
-import { PLAN_CATALOG, STARTER_TRIAL_DAYS } from "@/lib/subscription";
-import { LANDING_FEATURES, featureBadge } from "./landing-data";
+import { LANDING_FEATURES } from "./landing-data";
 
 /**
  * Curated feature showcase — disusun seperti bab katalog pameran:
  * nomor bab editorial, garis pemisah tipis, kartu linen hangat.
  *
- * Every badge is derived from PLAN_CATALOG (via `featureBadge`), so this page
- * can never advertise a capability on a plan that does not include it.
+ * Fitur ditampilkan sebagai keunggulan produk yang utuh: tanpa lencana
+ * tingkatan paket, agar calon pembeli menilai nilai operasionalnya.
  */
-export default function FeatureSection({
-  trialDays = STARTER_TRIAL_DAYS,
-}: {
-  trialDays?: number;
-}) {
+export default function FeatureSection() {
   return (
     <section
       id="fitur"
@@ -26,29 +21,23 @@ export default function FeatureSection({
               Koleksi Fitur
             </p>
             <h2 className="mt-5 font-serif text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-[#1F1B18] sm:text-[2.85rem]">
-              Mulai dari yang dasar, buka fitur lanjutan saat bisnis{" "}
-              <em className="font-normal italic text-[#8A5A19]">tumbuh</em>
+              Dari kasir depan sampai laporan laba, semua dalam{" "}
+              <em className="font-normal italic text-[#8A5A19]">satu sistem</em>
             </h2>
           </div>
 
           <div className="lg:col-span-7 lg:pt-10">
             <p className="max-w-xl text-[15px] leading-[1.85] text-[#6E655D]">
-              Akun baru otomatis mendapat paket{" "}
-              <strong className="font-semibold text-[#1F1B18]">
-                {PLAN_CATALOG.STARTER.name}
-              </strong>{" "}
-              {trialDays > 0
-                ? `dengan gratis coba ${trialDays} hari.`
-                : "tanpa biaya."}{" "}
-              Fitur operasional yang lebih dalam terbuka setelah Anda
-              berlangganan — tanpa migrasi data, tanpa ganti aplikasi.
+              Semua kebutuhan operasional restoran dan kafe dalam satu sistem
+              terpadu—mulai dari kasir depan, pemesanan QR meja, hingga kontrol
+              stok bahan baku dan laporan laba bersih. Tanpa pindah aplikasi,
+              tanpa mengetik ulang data.
             </p>
           </div>
         </div>
 
         <div className="mt-14 grid gap-x-10 gap-y-0 sm:grid-cols-2">
           {LANDING_FEATURES.map((item, index) => {
-            const badge = featureBadge(item);
             const Icon = item.icon;
             return (
               <article
@@ -75,12 +64,6 @@ export default function FeatureSection({
                 <p className="mt-3 pl-13 text-[13px] leading-[1.8] text-[#6E655D]">
                   {item.description}
                 </p>
-
-                <span
-                  className={`mt-4 ml-13 inline-flex w-fit items-center rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ${badge.className}`}
-                >
-                  {badge.label}
-                </span>
               </article>
             );
           })}

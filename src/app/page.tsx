@@ -82,7 +82,7 @@ export default async function HomePage() {
       <LandingNavbar settings={settings} />
       <main className="flex-1">
         <HeroSection settings={settings} />
-        <FeatureSection trialDays={settings.defaultTrialDays} />
+        <FeatureSection />
         <HowItWorksSection />
         <PricingSection
           plans={plans}

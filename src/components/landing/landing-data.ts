@@ -9,21 +9,15 @@ import {
   Receipt,
   Store,
 } from "lucide-react";
-import {
-  PLAN_CATALOG,
-  STARTER_TRIAL_DAYS,
-  minimumPlanForFeature,
-  type PlanCode,
-  type PlanFeatureKey,
-} from "@/lib/subscription";
+import { STARTER_TRIAL_DAYS } from "@/lib/subscription";
 
 // ============================================================
 // SAAS LANDING — shared copy/derived data.
 //
 // Commercial numbers are NEVER duplicated here: prices, limits and add-on
 // prices are read from PLAN_CATALOG (src/lib/subscription.ts), the same module
-// /admin/billing uses. Feature badges are DERIVED from the plan catalog too, so
-// a plan change can never leave the marketing page out of sync.
+// /admin/billing uses. The feature showcase itself is plan-agnostic: it sells
+// the product's operational value, not plan tiers.
 // ============================================================
 
 // Brand name is NEVER read from a constant here: it comes from
@@ -66,111 +60,56 @@ export interface LandingFeature {
   title: string;
   description: string;
   icon: LucideIcon;
-  /** Plan-gated capability key; the badge is derived from PLAN_CATALOG. */
-  feature?: PlanFeatureKey;
-  /** Tier for a capability that has no single PLAN_FEATURES key. */
-  unlockAt?: PlanCode;
-  /** Multi-branch: sold as a branch add-on (and fully unlocked on Enterprise). */
-  addonBadge?: boolean;
 }
 
 export const LANDING_FEATURES: LandingFeature[] = [
   {
-    title: "POS Kasir Cepat & Manajemen Shift",
+    title: "Kasir Cepat & Manajemen Shift",
     description:
-      "Kasir sentuh untuk dine-in, take away, dan antar. Buka/tutup shift, hitung kas awal-akhir, dan cetak struk thermal langsung dari browser.",
+      "Layani makan di tempat, bawa pulang, dan pesanan antar dari satu layar sentuh. Buka-tutup shift, catat kas awal dan akhir, lalu cetak struk langsung dari browser.",
     icon: Receipt,
   },
   {
-    title: "QRIS & Virtual Account Otomatis (iPaymu)",
+    title: "Pembayaran QRIS & Transfer Bank Otomatis",
     description:
-      "Pelanggan membayar dengan QRIS atau VA. Status pembayaran masuk otomatis lewat webhook, tanpa perlu konfirmasi manual satu per satu.",
+      "Pelanggan membayar dengan QRIS atau nomor virtual account. Status pembayaran terkonfirmasi sendiri, jadi kasir tidak perlu mengecek mutasi satu per satu.",
     icon: CreditCard,
   },
   {
-    title: "Self-Order QR Meja & Denah Meja Interaktif",
+    title: "Pesan Sendiri dari Meja lewat QR",
     description:
-      "Tempel QR di meja, pelanggan memesan sendiri dari HP-nya. Pesanan langsung masuk dapur, lengkap dengan denah meja yang bisa diatur.",
+      "Tempel QR di tiap meja, pelanggan memesan langsung dari ponselnya. Pesanan masuk ke dapur seketika, dan denah meja bisa Anda atur sesuai layout resto.",
     icon: QrCode,
-    feature: "qrOrder",
   },
   {
-    title: "Website Toko Subdomain Sendiri",
+    title: "Website Pemesanan Toko",
     description:
-      "Toko online resto Anda langsung aktif di alamat sendiri, misalnya kopisenja.domainlo.com, siap dibagikan ke pelanggan tanpa biaya hosting tambahan.",
+      "Resto Anda punya alamat online sendiri, misalnya kopisenja.domainlo.com, siap dibagikan ke pelanggan tanpa biaya hosting tambahan.",
     icon: Store,
-    unlockAt: "PRO",
   },
   {
-    title: "Resep (BOM), Potong Bahan Baku & HPP Otomatis",
+    title: "Resep & Modal Bahan Otomatis",
     description:
-      "Setiap menu terhubung ke resepnya. Stok bahan baku terpotong otomatis saat terjual, dan HPP dihitung dengan metode rata-rata (WAC).",
+      "Hubungkan tiap menu dengan resepnya. Stok bahan baku berkurang sendiri setiap ada penjualan, dan modal per porsi dihitung otomatis dari harga rata-rata.",
     icon: Calculator,
-    feature: "recipeHpp",
   },
   {
-    title: "Laporan Laba Rugi (P&L) & Menu Engineering",
+    title: "Laporan Laba Rugi & Analisis Menu",
     description:
-      "Lihat margin per menu, biaya bahan, pengeluaran operasional, dan laba rugi per periode — bukan cuma angka penjualan.",
+      "Ketahui menu mana yang paling menguntungkan, berapa biaya bahan dan operasional, serta laba bersih tiap periode—bukan sekadar angka penjualan.",
     icon: BarChart3,
-    feature: "accountingPl",
   },
   {
-    title: "Reservasi Meja & Notifikasi WhatsApp Otomatis",
+    title: "Reservasi Meja & Konfirmasi WhatsApp",
     description:
-      "Terima reservasi meja dan kirim konfirmasi/pengingat ke pelanggan lewat WhatsApp otomatis, tanpa harus membalas chat satu per satu.",
+      "Terima reservasi meja dan kirim konfirmasi serta pengingat ke pelanggan lewat WhatsApp secara otomatis, tanpa membalas chat satu per satu.",
     icon: CalendarDays,
-    feature: "reservations",
   },
   {
-    title: "Multi-Cabang & Laporan Konsolidasi",
+    title: "Kelola Banyak Cabang",
     description:
-      "Tambah kuota cabang kapan saja, bandingkan performa antar-outlet, dan lihat laporan konsolidasi seluruh cabang dalam satu layar.",
+      "Tambahkan cabang kapan saja, bandingkan performa antar-outlet, dan pantau laporan gabungan semua cabang dalam satu layar.",
     icon: Building2,
-    feature: "multiOutletReport",
   },
 ];
-
-const BADGE_TONE = {
-  starter: "ring-emerald-200 bg-emerald-50 text-emerald-700",
-  pro: "ring-amber-200 bg-amber-50 text-amber-800",
-  enterprise: "ring-indigo-200 bg-indigo-50 text-indigo-700",
-} as const;
-
-/**
- * Tier badge for a feature card, derived from the plan catalog:
- *   not gated            → "Termasuk Starter"
- *   gated on PRO/BASIC   → "Buka di <plan>"
- *   gated on ENTERPRISE  → "Buka di Enterprise"
- */
-export function featureBadge(item: LandingFeature): {
-  label: string;
-  className: string;
-} {
-  if (item.addonBadge) {
-    return {
-      label: `Add-On Cabang / ${PLAN_CATALOG.ENTERPRISE.name}`,
-      className: `ring-1 ${BADGE_TONE.enterprise}`,
-    };
-  }
-
-  const code: PlanCode = item.feature
-    ? minimumPlanForFeature(item.feature) ?? "ENTERPRISE"
-    : item.unlockAt ?? "STARTER";
-
-  if (code === "STARTER") {
-    return {
-      label: `Termasuk ${PLAN_CATALOG.STARTER.name}`,
-      className: `ring-1 ${BADGE_TONE.starter}`,
-    };
-  }
-
-  return {
-    label: `Buka di ${PLAN_CATALOG[code].name}`,
-    className:
-      code === "ENTERPRISE"
-        ? `ring-1 ${BADGE_TONE.enterprise}`
-        : `ring-1 ${BADGE_TONE.pro}`,
-  };
-}
 
