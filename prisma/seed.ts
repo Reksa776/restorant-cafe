@@ -319,15 +319,13 @@ async function seedDemoTenant(): Promise<void> {
   });
   console.log(`✅ Cashier user created: ${cashier.email}`);
 
-  // Explicit branch assignments (multi-branch RBAC) — both demo staff users
-  // belong to the main branch.
-  await prisma.userBranch.createMany({
-    data: [
-      { userId: admin.id, branchId: mainBranch.id },
-      { userId: cashier.id, branchId: mainBranch.id },
-    ],
+  // Explicit branch assignments (multi-branch RBAC) apply to STAFF only.
+  // The ADMIN owner is deliberately left unassigned so the owner keeps access
+  // to every branch of the restaurant (including branches created later).
+  await prisma.userBranch.create({
+    data: { userId: cashier.id, branchId: mainBranch.id },
   });
-  console.log(`✅ UserBranch assignments created: 2`);
+  console.log(`✅ UserBranch assignment created for cashier`);
 
   // Create categories
   const categories = await Promise.all([

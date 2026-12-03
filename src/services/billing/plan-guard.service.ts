@@ -127,10 +127,10 @@ export async function assertCanCreateBranch(
     const plan = getPlan(sub.planCode);
     throw new PlanLimitError(
       "PLAN_LIMIT_REACHED",
-      `Kuota cabang tercapai (${used}/${limit}) untuk paket ${plan.name}. ` +
+      `Kuota cabang paket ${plan.name} sudah penuh (${used} dari ${limit} cabang). ` +
         (plan.canBuyBranchAddon
-          ? "Beli Add-On Cabang Baru di menu Paket & Billing untuk menambah cabang."
-          : "Upgrade ke paket BASIC atau lebih tinggi untuk menambah cabang.")
+          ? "Tambahkan Add-On Cabang di menu Paket & Tagihan untuk membuka cabang berikutnya."
+          : "Paket Anda hanya mencakup 1 cabang. Tingkatkan ke paket BASIC atau lebih tinggi di menu Paket & Tagihan untuk membuka cabang berikutnya.")
     );
   }
 }

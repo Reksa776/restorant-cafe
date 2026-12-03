@@ -176,9 +176,9 @@ async function createTenant(input: RegisterMerchantInput, trialDays: number) {
       select: { id: true },
     });
 
-    await tx.userBranch.create({
-      data: { userId: user.id, branchId: branch.id },
-    });
+    // The OWNER is deliberately NOT inserted into UserBranch: an explicit
+    // assignment would mark the owner as branch-scoped and hide every branch
+    // they add later. UserBranch is for staff-level restriction only.
 
     // Finance features are usable immediately.
     await tx.expenseCategory.createMany({

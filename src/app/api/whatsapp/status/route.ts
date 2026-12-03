@@ -12,24 +12,17 @@ import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 // BullMQ `whatsapp` worker was removed, so this route no longer reports
 // queue counters (they were always zero).
 //
-// Because the web process now has no boot hook, persisted sessions are
-// restored lazily on the first status poll after a restart — exactly once
-// per process, and the session manager itself skips tenants that already
-// have a provider in memory.
+// Persisted tenant sessions are restored once per process: at boot when the
+// instrumentation hook is active, or lazily on the first status poll after a
+// restart. The session manager skips tenants that already have a provider in
+// memory, and every status is read from THIS restaurant's own session.
 // ============================================================
-
-let restorePromise: Promise<void> | null = null;
-
-function restorePersistedSessionsOnce(): Promise<void> {
-  restorePromise ??= whatsappSessionManager.restoreSessions();
-  return restorePromise;
-}
 
 export async function GET() {
   try {
     const { restaurantId } = await requireAdmin();
 
-    await restorePersistedSessionsOnce();
+    await whatsappSessionManager.ensureSessionsRestored();
 
     const status = await whatsappSessionManager.getStatus(restaurantId);
 

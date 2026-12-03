@@ -14,6 +14,7 @@ import {
   SummaryStatGrid,
 } from "@/components/ui/saas-surface";
 import { Input } from "@/components/ui/input";
+import { PLAN_CATALOG } from "@/lib/subscription";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -159,9 +160,12 @@ export default function BranchSettingsPage() {
   const [saving, setSaving] = useState(false);
   // Phase 4 — branch quota from the tenant's subscription (display only; the
   // API enforces it with 403 PLAN_LIMIT_REACHED).
-  const [quota, setQuota] = useState<{ used: number; limit: number } | null>(
-    null
-  );
+  const [quota, setQuota] = useState<{
+    used: number;
+    limit: number;
+    planName: string;
+    canBuyAddon: boolean;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,9 +178,12 @@ export default function BranchSettingsPage() {
       ]);
       setBranches(items);
       if (overview) {
+        const plan = PLAN_CATALOG[overview.subscription.planCode];
         setQuota({
           used: overview.usage.branches.used,
           limit: overview.usage.branches.limit,
+          planName: overview.subscription.planName || plan?.name || "",
+          canBuyAddon: plan?.canBuyBranchAddon ?? false,
         });
       }
     } catch (err) {
@@ -348,7 +355,9 @@ export default function BranchSettingsPage() {
                 href="/admin/billing"
                 className="text-sm font-semibold text-brand-primary hover:underline"
               >
-                Beli Add-On Cabang Baru →
+                {quota.canBuyAddon
+                  ? "Beli Add-On Cabang Baru →"
+                  : "Tingkatkan Paket →"}
               </Link>
             )}
           </div>
@@ -367,8 +376,9 @@ export default function BranchSettingsPage() {
           </div>
           {quota.used >= quota.limit && (
             <p className="mt-2 text-xs text-amber-800">
-              Kuota cabang penuh. Tambah kuota lewat menu Paket &amp; Billing
-              sebelum membuat cabang baru.
+              {quota.canBuyAddon
+                ? `Kuota paket ${quota.planName} sudah penuh. Tambahkan Add-On Cabang di menu Paket & Tagihan sebelum membuat cabang baru.`
+                : `Paket ${quota.planName} hanya mencakup satu cabang. Tingkatkan paket di menu Paket & Tagihan untuk membuka cabang berikutnya.`}
             </p>
           )}
         </div>
@@ -458,9 +468,11 @@ export default function BranchSettingsPage() {
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               Kuota cabang penuh ({quota.used}/{quota.limit}).{" "}
               <Link href="/admin/billing" className="font-semibold underline">
-                Beli Add-On Cabang Baru
+                {quota.canBuyAddon ? "Beli Add-On Cabang Baru" : "Tingkatkan Paket"}
               </Link>{" "}
-              untuk menambah kuota sebelum membuat cabang baru.
+              {quota.canBuyAddon
+                ? "untuk menambah kuota sebelum membuat cabang baru."
+                : `— paket ${quota.planName} hanya mencakup satu cabang.`}
             </div>
           )}
           <div className="space-y-3">

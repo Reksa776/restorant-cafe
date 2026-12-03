@@ -79,8 +79,10 @@ async function loadProviderClass(): Promise<
 // ============================================================
 
 class WhatsAppSessionManager {
+  /** One isolated Baileys provider per restaurantId (multi-tenant registry). */
   private sessions: Map<string, ProviderInstance> = new Map();
   private callbackRegistered: Set<string> = new Set();
+  private restorePromise: Promise<void> | null = null;
 
   /**
    * Get or create a provider for a specific restaurant.
@@ -190,6 +192,10 @@ class WhatsAppSessionManager {
     const provider = this.sessions.get(restaurantId);
     if (provider) {
       await provider.disconnect();
+      // Tenant isolation: only THIS restaurant's credential folder is removed.
+      // Every other tenant keeps its own socket + folder untouched — one owner
+      // disconnecting can never log out somebody else's WhatsApp.
+      provider.cleanupSessionFiles();
       this.sessions.delete(restaurantId);
       this.callbackRegistered.delete(restaurantId);
     }
@@ -330,6 +336,17 @@ class WhatsAppSessionManager {
   isHealthy(restaurantId: string): boolean {
     const provider = this.sessions.get(restaurantId);
     return provider?.isHealthy() ?? false;
+  }
+
+  /**
+   * Restore persisted tenant sessions at most once per process.
+   * Called from boot (instrumentation) and lazily from the first status poll,
+   * so a PM2 restart reconnects every previously CONNECTED restaurant without
+   * waiting for someone to open the WhatsApp page.
+   */
+  ensureSessionsRestored(): Promise<void> {
+    this.restorePromise ??= this.restoreSessions();
+    return this.restorePromise;
   }
 
   /**
@@ -629,10 +646,15 @@ const globalForSessionManager = globalThis as unknown as {
   whatsappSessionManager: WhatsAppSessionManager | undefined;
 };
 
-export const whatsappSessionManager =
+// ONE registry per Node process — in every environment, not just dev.
+// Server route modules and the instrumentation hook can be bundled as separate
+// chunks, so a plain module-level singleton risks one `Map` per bundle (a QR
+// created by /connect would then be invisible to /status, and boot restore
+// could open a second socket). Pinning it on globalThis guarantees every
+// caller shares the same per-tenant session registry.
+const managerInstance =
   globalForSessionManager.whatsappSessionManager ??
   new WhatsAppSessionManager();
+globalForSessionManager.whatsappSessionManager = managerInstance;
 
-if (process.env.NODE_ENV !== "production") {
-  globalForSessionManager.whatsappSessionManager = whatsappSessionManager;
-}
+export const whatsappSessionManager = managerInstance;

@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import {
@@ -25,6 +27,7 @@ import {
   XCircle,
   AlertTriangle,
   Clock,
+  Send,
 } from "lucide-react";
 import {
   whatsappService,
@@ -94,6 +97,8 @@ export default function WhatsAppPage() {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [testPhone, setTestPhone] = useState("");
+  const [isSendingTest, setIsSendingTest] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ============================================================
@@ -243,6 +248,33 @@ export default function WhatsAppPage() {
   };
 
   // ============================================================
+  // Send Test Message
+  // ============================================================
+
+  const handleSendTest = async () => {
+    const target = testPhone.trim();
+    if (!target) {
+      toast.error("Isi nomor WhatsApp tujuan terlebih dahulu.");
+      return;
+    }
+    setIsSendingTest(true);
+    try {
+      await whatsappService.sendTest(target);
+      toast.success("Pesan uji coba terkirim. Silakan cek WhatsApp tujuan.");
+    } catch (error: unknown) {
+      const message =
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (error as any)?.response?.data?.message ||
+        (error instanceof Error
+          ? error.message
+          : "Gagal mengirim pesan uji coba");
+      toast.error(message);
+    } finally {
+      setIsSendingTest(false);
+    }
+  };
+
+  // ============================================================
   // Refresh Status
   // ============================================================
 
@@ -297,7 +329,8 @@ export default function WhatsAppPage() {
             WhatsApp
           </h1>
           <p className="text-slate-500">
-            Kelola koneksi WhatsApp restoran
+            Koneksi WhatsApp khusus untuk toko ini — nomor dan sesi Anda tidak
+            dipakai bersama toko lain.
           </p>
         </div>
         <Button
@@ -426,7 +459,7 @@ export default function WhatsAppPage() {
                   ) : (
                     <WifiOff className="h-4 w-4 mr-2" />
                   )}
-                  Putuskan
+                  Putuskan Koneksi
                 </Button>
               )}
             </div>
@@ -545,6 +578,57 @@ export default function WhatsAppPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Test Message */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Send className="h-5 w-5" />
+            Kirim Pesan Uji Coba
+          </CardTitle>
+          <CardDescription>
+            Pastikan notifikasi otomatis (struk, reservasi, status pesanan)
+            benar-benar sampai ke pelanggan. Pesan dikirim dari nomor WhatsApp
+            toko ini.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {status?.status === "CONNECTED" ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="whatsapp-test-phone">Nomor tujuan</Label>
+                <Input
+                  id="whatsapp-test-phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={testPhone}
+                  onChange={(e) => setTestPhone(e.target.value)}
+                  placeholder="081234567890"
+                />
+                <p className="text-xs text-slate-500">
+                  Boleh nomor Anda sendiri. Gunakan format 08… atau 62…
+                </p>
+              </div>
+              <Button
+                onClick={handleSendTest}
+                disabled={isSendingTest || !testPhone.trim()}
+              >
+                {isSendingTest ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4 mr-2" />
+                )}
+                Kirim Pesan Uji Coba
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">
+              Hubungkan WhatsApp toko ini terlebih dahulu, lalu tombol uji coba
+              akan aktif.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Queue Stats */}
       {status?.queue && (

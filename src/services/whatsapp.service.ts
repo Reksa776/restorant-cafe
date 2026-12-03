@@ -47,7 +47,7 @@ export const whatsappService = {
    * Get current WhatsApp connection status.
    */
   async getStatus(): Promise<WhatsAppStatus> {
-    const response = await api.get("/whatsapp/status");
+    const response = await api.get("/admin/whatsapp/status");
     return response.data.data;
   },
 
@@ -56,7 +56,7 @@ export const whatsappService = {
    * After calling this, poll /qr for QR code.
    */
   async connect(): Promise<WhatsAppStatus> {
-    const response = await api.post("/whatsapp/connect");
+    const response = await api.post("/admin/whatsapp/connect");
     return response.data.data;
   },
 
@@ -64,7 +64,7 @@ export const whatsappService = {
    * Disconnect WhatsApp.
    */
   async disconnect(): Promise<WhatsAppStatus> {
-    const response = await api.post("/whatsapp/disconnect");
+    const response = await api.post("/admin/whatsapp/disconnect");
     return response.data.data;
   },
 
@@ -74,7 +74,7 @@ export const whatsappService = {
    * Used when admin wants to retry after error.
    */
   async reconnect(): Promise<WhatsAppStatus> {
-    const response = await api.post("/whatsapp/reconnect");
+    const response = await api.post("/admin/whatsapp/reconnect");
     return response.data.data;
   },
 
@@ -83,7 +83,15 @@ export const whatsappService = {
    * Returns qrCode (base64 data URL or null), status, and message.
    */
   async getQrCode(): Promise<QrResponse> {
-    const response = await api.get("/whatsapp/qr");
+    const response = await api.get("/admin/whatsapp/qr");
     return response.data.data;
+  },
+
+  /**
+   * Send a test message from THIS store's connected WhatsApp number.
+   * Throws with the API's friendly message when the store is not connected.
+   */
+  async sendTest(to: string): Promise<void> {
+    await api.post("/admin/whatsapp/test-send", { to });
   },
 };

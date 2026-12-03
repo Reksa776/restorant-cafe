@@ -40,9 +40,14 @@ export class BranchService {
       where.id = { in: allowedBranchIds };
     }
 
+    // ALL branches of the restaurant, never a single-row lookup. Active
+    // outlets come first, then creation order — the first branch created at
+    // registration (kode PUSAT) is the main outlet and therefore leads the
+    // list. (`Branch` has no `isMain` column; creation order is the main
+    // signal, so no schema migration is needed to sort it.)
     const branches = await prisma.branch.findMany({
       where,
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
     });
     return { items: branches };
   }

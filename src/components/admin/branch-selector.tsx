@@ -35,13 +35,13 @@ export function BranchSelector({
     [session]
   );
 
-  // Hide entirely for single-branch restaurants (no switch to make).
-  const visibleBranches = useMemo(
-    () => (session?.branchScoped ? branches : branches),
-    [session, branches]
-  );
-  const showSelector =
-    !!session && visibleBranches.length > 1 && !isLoading;
+  // `branches` is the FULL, DB-backed list from /api/auth/session (resolved by
+  // branchService.listBranches for this restaurant) — never a single branch
+  // read from the cookie/JWT. Ordered by the server: active first, then
+  // creation order (main outlet first).
+  const visibleBranches = branches;
+  // Hidden only when there is genuinely nothing to switch between.
+  const showSelector = !!session && visibleBranches.length > 1 && !isLoading;
 
   if (!session || !showSelector) return null;
 

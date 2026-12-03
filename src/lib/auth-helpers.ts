@@ -42,8 +42,10 @@ export interface AuthenticatedContext {
    */
   branchIds: string[];
   /**
-   * True when the user has explicit branch assignments (user.scopedBranches).
-   * When false, the user may access every branch of the restaurant.
+   * True when the user has explicit branch assignments (UserBranch) AND is a
+   * staff member. An ADMIN (tenant owner) is NEVER branch-scoped: assignments
+   * only restrict CASHIER/KITCHEN accounts, so owners always see every branch
+   * of their restaurant — including branches created after sign-up.
    */
   branchScoped: boolean;
   /**
@@ -161,10 +163,19 @@ export async function requireRestaurantContext(
   }
 
   // Resolve the user's explicit branch assignments.
-  const assignments = await prisma.userBranch.findMany({
-    where: { userId: user.id },
-    select: { branchId: true },
-  });
+  //
+  // The tenant OWNER is tenant-wide by definition. Registration used to write
+  // a UserBranch row for the owner's main branch, which made `branchScoped`
+  // true — and every branch list (settings, BranchSelector, reports) filtered
+  // down to that single row. Branch assignments only restrict STAFF; an ADMIN
+  // keeps access to the whole restaurant, including branches added later.
+  const isOwner = user.role === "ADMIN";
+  const assignments: Array<{ branchId: string }> = isOwner
+    ? []
+    : await prisma.userBranch.findMany({
+        where: { userId: user.id },
+        select: { branchId: true },
+      });
   const branchIds = assignments.map((a) => a.branchId);
 
   // Validate the requested branch (if given) against the assignments.
