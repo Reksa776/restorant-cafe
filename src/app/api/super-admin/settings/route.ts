@@ -9,6 +9,11 @@ import {
 } from "@/lib/super-admin-data";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { invalidatePublicPlatformSettings } from "@/lib/platform-settings";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
+import {
+  buildBiteshipWebhookUrl,
+  maskBiteshipApiKey,
+} from "@/lib/shipping/biteship";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -56,6 +61,13 @@ const SettingsSchema = z.object({
   bankAccountNumber: z.string().trim().max(40).optional().nullable(),
   bankAccountHolder: z.string().trim().max(80).optional().nullable(),
   paymentInstructions: z.string().trim().max(1000).optional().nullable(),
+  // ---- Platform-owned instant delivery (Biteship) ----
+  biteshipEnabled: z.boolean().optional(),
+  /** Plaintext from the panel; an echoed "****1234" is ignored server-side. */
+  biteshipApiKey: z.string().trim().max(500).optional().nullable(),
+  clearBiteshipApiKey: z.boolean().optional(),
+  biteshipWebhookSecret: z.string().trim().max(500).optional().nullable(),
+  clearBiteshipWebhookSecret: z.boolean().optional(),
   currentPassword: z.string().min(1).max(72).optional(),
   newPassword: z
     .string()
@@ -64,7 +76,31 @@ const SettingsSchema = z.object({
     .optional(),
 });
 
-async function buildResponse(userId: string) {
+/** Public base URL for the webhook snippet (ROOT_DOMAIN wins). */
+function resolvePublicBaseUrl(request: NextRequest): string {
+  const rootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+  if (rootDomain) {
+    const scheme = /^(localhost|127\.0\.0\.1)(:|$)/i.test(rootDomain)
+      ? "http"
+      : "https";
+    return `${scheme}://${rootDomain}`;
+  }
+
+  const host =
+    (request.headers.get("x-forwarded-host") || "").trim() ||
+    (request.headers.get("host") || "").trim() ||
+    new URL(request.url).host;
+  const protocol =
+    (request.headers.get("x-forwarded-proto") || "").trim() ||
+    new URL(request.url).protocol.replace(":", "") ||
+    "https";
+  return `${protocol}://${host}`;
+}
+
+async function buildResponse(userId: string, request: NextRequest) {
   const [settings, user] = await Promise.all([
     getPlatformSettings(),
     prisma.user.findUnique({
@@ -86,18 +122,35 @@ async function buildResponse(userId: string) {
       bankAccountNumber: settings.bankAccountNumber,
       bankAccountHolder: settings.bankAccountHolder,
       paymentInstructions: settings.paymentInstructions,
+      // ---- Biteship (platform-owned instant delivery) ----
+      biteshipEnabled: settings.biteshipEnabled,
+      // Masked only — the decrypted secret never leaves the server.
+      biteshipApiKeyMasked: maskBiteshipApiKey(
+        decryptSecret(settings.biteshipApiKey)
+      ),
+      hasBiteshipApiKey: Boolean(decryptSecret(settings.biteshipApiKey)),
+      biteshipEnvKeyConfigured: Boolean(
+        (process.env.BITESHIP_API_KEY || "").trim()
+      ),
+      biteshipWebhookSecretConfigured: Boolean(
+        decryptSecret(settings.biteshipWebhookSecret) ||
+          (process.env.BITESHIP_WEBHOOK_SECRET || "").trim()
+      ),
+      biteshipWebhookUrl: buildBiteshipWebhookUrl(
+        resolvePublicBaseUrl(request)
+      ),
     },
     profile: user,
   };
 }
 
 /** GET /api/super-admin/settings — platform settings + own profile. */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const admin = await requireSuperAdmin();
     return NextResponse.json({
       success: true,
-      data: await buildResponse(admin.userId),
+      data: await buildResponse(admin.userId, request),
     });
   } catch (error) {
     if (error instanceof AppError) {
@@ -148,6 +201,11 @@ export async function PATCH(request: NextRequest) {
       bankAccountNumber,
       bankAccountHolder,
       paymentInstructions,
+      biteshipEnabled,
+      biteshipApiKey,
+      clearBiteshipApiKey,
+      biteshipWebhookSecret,
+      clearBiteshipWebhookSecret,
       currentPassword,
       newPassword,
     } = parsed.data;
@@ -192,6 +250,11 @@ export async function PATCH(request: NextRequest) {
 
     const hasSettingsChange =
       appName !== undefined ||
+      biteshipEnabled !== undefined ||
+      biteshipApiKey !== undefined ||
+      clearBiteshipApiKey !== undefined ||
+      biteshipWebhookSecret !== undefined ||
+      clearBiteshipWebhookSecret !== undefined ||
       tagline !== undefined ||
       supportContact !== undefined ||
       supportWhatsapp !== undefined ||
@@ -208,6 +271,50 @@ export async function PATCH(request: NextRequest) {
       // Normalise empty strings to null so the DB never stores "".
       const clean = (value: string | null | undefined) =>
         value === undefined ? undefined : value?.trim() ? value.trim() : null;
+
+      const current = await getPlatformSettings();
+
+      // ---- Biteship credentials: write-only, encrypted at rest ----
+      const submittedKey = (biteshipApiKey ?? "").trim();
+      const isMaskedKeyEcho = submittedKey.startsWith("****");
+      const encryptedKey: string | null | undefined = clearBiteshipApiKey
+        ? null
+        : submittedKey && !isMaskedKeyEcho
+          ? encryptSecret(submittedKey)
+          : undefined;
+
+      const submittedSecret = (biteshipWebhookSecret ?? "").trim();
+      const isMaskedSecretEcho = submittedSecret.startsWith("****");
+      const encryptedWebhookSecret: string | null | undefined =
+        clearBiteshipWebhookSecret
+          ? null
+          : submittedSecret && !isMaskedSecretEcho
+            ? encryptSecret(submittedSecret)
+            : undefined;
+
+      // Enabling a real courier without any usable key is a hard error; the
+      // platform key or the deployment-wide env fallback is enough.
+      const nextEnabled = biteshipEnabled ?? current.biteshipEnabled;
+      const existingUsableKey =
+        decryptSecret(current.biteshipApiKey)?.trim() || "";
+      const nextUsableKey =
+        encryptedKey === null
+          ? ""
+          : isMaskedKeyEcho
+            ? existingUsableKey
+            : submittedKey || existingUsableKey;
+      const hasEnvKey = Boolean((process.env.BITESHIP_API_KEY || "").trim());
+      if (nextEnabled && !nextUsableKey && !hasEnvKey) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Isi Biteship API Key (atau set BITESHIP_API_KEY di server) sebelum mengaktifkan layanan pengiriman instan.",
+            error: "VALIDATION_ERROR",
+          },
+          { status: 400 }
+        );
+      }
 
       await updatePlatformSettings({
         ...(appName !== undefined ? { appName } : {}),
@@ -234,6 +341,11 @@ export async function PATCH(request: NextRequest) {
         ...(paymentInstructions !== undefined
           ? { paymentInstructions: clean(paymentInstructions) }
           : {}),
+        ...(biteshipEnabled !== undefined ? { biteshipEnabled } : {}),
+        ...(encryptedKey !== undefined ? { biteshipApiKey: encryptedKey } : {}),
+        ...(encryptedWebhookSecret !== undefined
+          ? { biteshipWebhookSecret: encryptedWebhookSecret }
+          : {}),
       });
       // The public projection (landing/login/admin shell) is cached briefly;
       // drop it so the next render already shows the saved brand.
@@ -246,7 +358,7 @@ export async function PATCH(request: NextRequest) {
         ? "Pengaturan disimpan. Kata sandi diubah — silakan masuk kembali."
         : "Pengaturan aplikasi berhasil disimpan",
       data: {
-        ...(await buildResponse(admin.userId)),
+        ...(await buildResponse(admin.userId, request)),
         passwordChanged: Boolean(newPassword),
       },
     });

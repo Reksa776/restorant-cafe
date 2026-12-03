@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import {
   Building2,
   CheckCircle2,
+  Copy,
   KeyRound,
   Loader2,
   Save,
   Settings,
   ShieldCheck,
   Store,
+  Truck,
   Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +36,13 @@ interface SettingsPayload {
     bankAccountNumber: string | null;
     bankAccountHolder: string | null;
     paymentInstructions: string | null;
+    // Platform-owned instant delivery (Biteship).
+    biteshipEnabled: boolean;
+    biteshipApiKeyMasked: string | null;
+    hasBiteshipApiKey: boolean;
+    biteshipEnvKeyConfigured: boolean;
+    biteshipWebhookSecretConfigured: boolean;
+    biteshipWebhookUrl: string;
   };
   profile: { id: string; name: string; email: string } | null;
 }
@@ -79,6 +88,16 @@ export default function SuperAdminSettingsPage() {
   const [paymentInstructions, setPaymentInstructions] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
 
+  // ---- Integrasi pengiriman instan platform (Biteship) ----
+  const [biteshipEnabled, setBiteshipEnabled] = useState(false);
+  /** Write-only: an empty input keeps the stored (encrypted) key. */
+  const [biteshipApiKey, setBiteshipApiKey] = useState("");
+  const [clearBiteshipApiKey, setClearBiteshipApiKey] = useState(false);
+  const [biteshipWebhookSecret, setBiteshipWebhookSecret] = useState("");
+  const [clearBiteshipWebhookSecret, setClearBiteshipWebhookSecret] =
+    useState(false);
+  const [testingBiteship, setTestingBiteship] = useState(false);
+
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -99,6 +118,11 @@ export default function SuperAdminSettingsPage() {
     setBankAccountNumber(settings.bankAccountNumber ?? "");
     setBankAccountHolder(settings.bankAccountHolder ?? "");
     setPaymentInstructions(settings.paymentInstructions ?? "");
+    setBiteshipEnabled(settings.biteshipEnabled);
+    setBiteshipApiKey("");
+    setClearBiteshipApiKey(false);
+    setBiteshipWebhookSecret("");
+    setClearBiteshipWebhookSecret(false);
   };
 
   const load = async () => {
@@ -151,6 +175,18 @@ export default function SuperAdminSettingsPage() {
           bankAccountNumber: bankAccountNumber || null,
           bankAccountHolder: bankAccountHolder || null,
           paymentInstructions: paymentInstructions || null,
+          biteshipEnabled,
+          // Only send a key the admin typed; empty keeps the stored secret.
+          ...(biteshipApiKey.trim()
+            ? { biteshipApiKey: biteshipApiKey.trim() }
+            : {}),
+          ...(clearBiteshipApiKey ? { clearBiteshipApiKey: true } : {}),
+          ...(biteshipWebhookSecret.trim()
+            ? { biteshipWebhookSecret: biteshipWebhookSecret.trim() }
+            : {}),
+          ...(clearBiteshipWebhookSecret
+            ? { clearBiteshipWebhookSecret: true }
+            : {}),
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -185,6 +221,50 @@ export default function SuperAdminSettingsPage() {
       );
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const testBiteshipConnection = async () => {
+    if (testingBiteship) return;
+    setTestingBiteship(true);
+    try {
+      const response = await fetch(
+        "/api/super-admin/settings/biteship-test",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify(
+            biteshipApiKey.trim() ? { apiKey: biteshipApiKey.trim() } : {}
+          ),
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        data?: { courierCount?: number };
+      } | null;
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message ?? "Uji koneksi Biteship gagal.");
+      }
+      toast.success(payload.message ?? "Koneksi Biteship berhasil.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menguji koneksi Biteship."
+      );
+    } finally {
+      setTestingBiteship(false);
+    }
+  };
+
+  const copyBiteshipWebhookUrl = async () => {
+    const url = data?.settings.biteshipWebhookUrl;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("URL webhook Biteship disalin");
+    } catch {
+      toast.error("Gagal menyalin URL. Salin manual dari kolom di atas.");
     }
   };
 
@@ -463,6 +543,174 @@ export default function SuperAdminSettingsPage() {
                   <Save className="mr-1.5 h-4 w-4" />
                 )}
                 Simpan Pengaturan
+              </Button>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <SectionTitle
+              icon={Truck}
+              title="Integrasi Pengiriman Instan (Biteship — GoSend & GrabExpress)"
+              description="Satu akun Biteship untuk seluruh toko. Pemilik resto hanya menyalakan layanan."
+            />
+
+            <div className="mt-4 space-y-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <input
+                  type="checkbox"
+                  checked={biteshipEnabled}
+                  onChange={(event) => setBiteshipEnabled(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+                />
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                    <Truck className="h-3.5 w-3.5" />
+                    Aktifkan Layanan Pengiriman Biteship Platform
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">
+                    Saat aktif, pemilik toko dapat menyalakan pesan antar
+                    instan. Saat nonaktif, opsi GoSend/GrabExpress disembunyikan
+                    dari semua toko dan pemanggilan kurir ditolak.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="biteship-api-key" className="text-xs">
+                  Biteship API Key
+                </Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="biteship-api-key"
+                    type="password"
+                    autoComplete="off"
+                    value={biteshipApiKey}
+                    onChange={(event) => {
+                      setBiteshipApiKey(event.target.value);
+                      setClearBiteshipApiKey(false);
+                    }}
+                    placeholder={
+                      clearBiteshipApiKey
+                        ? "Kunci akan dihapus saat disimpan"
+                        : data?.settings.hasBiteshipApiKey
+                          ? `Tersimpan (${data.settings.biteshipApiKeyMasked}) — isi untuk mengganti`
+                          : data?.settings.biteshipEnvKeyConfigured
+                            ? "Memakai BITESHIP_API_KEY dari server"
+                            : "biteship_test_... / biteship_live_..."
+                    }
+                    className="h-10 font-mono"
+                  />
+                  <div className="flex shrink-0 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void testBiteshipConnection()}
+                      disabled={testingBiteship}
+                    >
+                      {testingBiteship ? (
+                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                      )}
+                      Uji Koneksi Biteship
+                    </Button>
+                    {data?.settings.hasBiteshipApiKey &&
+                    !clearBiteshipApiKey ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                        onClick={() => {
+                          setBiteshipApiKey("");
+                          setClearBiteshipApiKey(true);
+                        }}
+                      >
+                        Hapus
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Kunci disimpan terenkripsi dan hanya ditampilkan tersamar.
+                  Biarkan kosong untuk mempertahankan kunci yang tersimpan.
+                  Uji Koneksi memanggil <code>GET /v1/couriers</code> — tidak
+                  ada ongkir atau driver yang dipesan.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="biteship-webhook-secret" className="text-xs">
+                  Webhook Secret (opsional)
+                </Label>
+                <Input
+                  id="biteship-webhook-secret"
+                  type="password"
+                  autoComplete="off"
+                  value={biteshipWebhookSecret}
+                  onChange={(event) => {
+                    setBiteshipWebhookSecret(event.target.value);
+                    setClearBiteshipWebhookSecret(false);
+                  }}
+                  placeholder={
+                    clearBiteshipWebhookSecret
+                      ? "Secret akan dihapus saat disimpan"
+                      : data?.settings.biteshipWebhookSecretConfigured
+                        ? "Tersimpan — isi untuk mengganti"
+                        : "Header X-Biteship-Signature"
+                  }
+                  className="h-10 font-mono"
+                />
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Dipakai memverifikasi setiap callback status kurir. Bila
+                  kosong, server memakai env{" "}
+                  <code>BITESHIP_WEBHOOK_SECRET</code>.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="biteship-webhook-url" className="text-xs">
+                  URL Webhook (daftarkan di Dashboard Biteship)
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="biteship-webhook-url"
+                    readOnly
+                    value={data?.settings.biteshipWebhookUrl ?? ""}
+                    className="h-10 font-mono text-[11px]"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void copyBiteshipWebhookUrl()}
+                  >
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    Salin
+                  </Button>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Event <code>order.status</code>, header{" "}
+                  <code>X-Biteship-Signature</code>.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col items-start justify-between gap-3 border-t pt-3 sm:flex-row sm:items-center">
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                Kredensial ini dipakai bersama oleh semua toko, sehingga pemilik
+                resto tidak pernah mengisi API key sendiri.
+              </p>
+              <Button
+                onClick={() => void saveSettings()}
+                disabled={savingSettings}
+              >
+                {savingSettings ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="mr-1.5 h-4 w-4" />
+                )}
+                Simpan Integrasi
               </Button>
             </div>
           </section>

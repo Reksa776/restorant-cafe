@@ -61,11 +61,17 @@ interface RestaurantProfile {
 interface DeliverySettings {
   deliveryEnabled: boolean;
   deliveryProvider: "MOCK" | "BITESHIP" | "GRABEXPRESS";
-  deliveryApiKeyMasked: string | null;
-  hasApiKey: boolean;
-  /** BITESHIP_API_KEY is configured on the server (no key stored per tenant). */
-  hasEnvApiKey: boolean;
   deliveryAutoDispatchOn: "PAID" | "READY";
+  /** Super Admin sudah mengaktifkan integrasi Biteship + kunci tersedia. */
+  platformDeliveryAvailable: boolean;
+  /** Alasan layanan platform belum siap (null saat tersedia). */
+  platformDeliveryMessage: string | null;
+  /** Kesiapan titik jemput kurir per cabang aktif. */
+  branches: {
+    total: number;
+    ready: number;
+    needsAttention: { id: string; name: string; missing: string[] }[];
+  };
 }
 
 interface BrandingData {
@@ -287,13 +293,11 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState<RestaurantProfile | null>(null);
   const [isProfileSaving, setIsProfileSaving] = useState(false);
 
-  // Phase 3 — instant delivery (BYOK). The API key is write-only: GET returns
-  // a masked value ("****1234"), never the secret.
+  // Instant delivery — TOGGLE LEVEL TENANT. Biteship credentials belong to the
+  // platform (Super Admin), so this page never shows or accepts an API key;
+  // it only stores the on/off switch plus branch pickup readiness.
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null);
   const [isDeliverySaving, setIsDeliverySaving] = useState(false);
-  // Write-only API key input. Empty = keep the stored key untouched.
-  const [deliveryApiKey, setDeliveryApiKey] = useState("");
-  const [clearDeliveryApiKey, setClearDeliveryApiKey] = useState(false);
 
   // Same BrandingProvider context the admin shell renders from — a save
   // re-themes the whole admin UI instantly (no reload / no rebuild).
@@ -338,8 +342,6 @@ export default function SettingsPage() {
     try {
       const res = await api.get("/admin/settings/delivery");
       setDelivery((res.data?.data as DeliverySettings) ?? null);
-      setDeliveryApiKey("");
-      setClearDeliveryApiKey(false);
     } catch (error) {
       console.error("Failed to load delivery settings:", error);
       toast.error("Gagal memuat pengaturan pengiriman");
@@ -350,21 +352,15 @@ export default function SettingsPage() {
     if (!delivery) return;
     setIsDeliverySaving(true);
     try {
-      const payload: Record<string, unknown> = {
+      const res = await api.patch("/admin/settings/delivery", {
         deliveryEnabled: delivery.deliveryEnabled,
-        deliveryProvider: delivery.deliveryProvider,
-        deliveryAutoDispatchOn: delivery.deliveryAutoDispatchOn,
-      };
-      // Only send a key the admin actually typed; a masked echo is ignored by
-      // the API anyway. `clearApiKey` is an explicit remove action.
-      if (deliveryApiKey.trim()) payload.deliveryApiKey = deliveryApiKey.trim();
-      if (clearDeliveryApiKey) payload.clearApiKey = true;
-
-      const res = await api.patch("/admin/settings/delivery", payload);
+      });
       setDelivery((res.data?.data as DeliverySettings) ?? delivery);
-      setDeliveryApiKey("");
-      setClearDeliveryApiKey(false);
-      toast.success("Pengaturan pengiriman berhasil disimpan");
+      toast.success(
+        delivery.deliveryEnabled
+          ? "Pesan antar instan diaktifkan untuk toko ini"
+          : "Pesan antar instan dinonaktifkan"
+      );
     } catch (error) {
       const message =
         (error as { response?: { data?: { message?: string } } })?.response
@@ -718,11 +714,11 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* ===== Pengiriman Instan (GrabExpress / Biteship) ===== */}
+      {/* ===== Pesan Antar Instan (GoSend / GrabExpress) ===== */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Truck className="h-5 w-5" /> Pengiriman Instan (GoSend / GrabExpress)
+            <Truck className="h-5 w-5" /> Layanan Pesan Antar Instan (GoSend / GrabExpress)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -732,144 +728,84 @@ export default function SettingsPage() {
             </div>
           ) : (
             <>
-              {/* Enable toggle */}
-              <label className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 cursor-pointer">
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    Aktifkan Pengiriman Instan
+              {!delivery.platformDeliveryAvailable ? (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
+                  <p className="font-semibold">Layanan belum tersedia</p>
+                  <p className="mt-0.5">
+                    {delivery.platformDeliveryMessage ??
+                      "Pengelola platform belum mengaktifkan integrasi Biteship."}{" "}
+                    Anda tidak perlu mengisi kredensial API apa pun — hubungi
+                    pengelola platform bila ingin mengaktifkannya.
+                  </p>
+                </div>
+              ) : (
+                <label className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 p-3 cursor-pointer">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      Aktifkan Pesan Antar Instan
+                    </span>
+                    <span className="block text-xs text-slate-500 mt-0.5">
+                      Pelanggan dapat memesan tipe Delivery dan kurir GoSend /
+                      GrabExpress dipanggil otomatis oleh platform.
+                    </span>
                   </span>
-                  <span className="block text-xs text-slate-500 mt-0.5">
-                    Pelanggan dapat memesan tipe Delivery dan memanggil kurir
-                    otomatis. Setiap cabang wajib memiliki koordinat.
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={delivery.deliveryEnabled}
-                  onChange={(e) =>
-                    setDelivery({ ...delivery, deliveryEnabled: e.target.checked })
-                  }
-                  className="mt-1 h-4 w-4 shrink-0 accent-emerald-600"
-                />
-              </label>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="delivery-provider">Provider Kurir</Label>
-                  <select
-                    id="delivery-provider"
-                    value={delivery.deliveryProvider}
+                  <input
+                    type="checkbox"
+                    checked={delivery.deliveryEnabled}
                     onChange={(e) =>
-                      setDelivery({
-                        ...delivery,
-                        deliveryProvider: e.target.value as DeliverySettings["deliveryProvider"],
-                      })
+                      setDelivery({ ...delivery, deliveryEnabled: e.target.checked })
                     }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  >
-                    <option value="BITESHIP">
-                      Biteship — GoSend Instant / Same Day + GrabExpress
-                    </option>
-                    <option value="GRABEXPRESS">
-                      GrabExpress saja (via Biteship)
-                    </option>
-                    <option value="MOCK">
-                      Internal — simulasi ongkir &amp; driver (tanpa biaya)
-                    </option>
-                  </select>
-                  <p className="text-[11px] text-slate-500">
-                    Biteship menagih ongkir real-time ke akun kurir Anda.
-                    Pelanggan memilih GoSend Instant, GoSend Same Day, atau
-                    GrabExpress saat checkout.
-                  </p>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="delivery-dispatch">Pemicu Panggil Driver</Label>
-                  <select
-                    id="delivery-dispatch"
-                    value={delivery.deliveryAutoDispatchOn}
-                    onChange={(e) =>
-                      setDelivery({
-                        ...delivery,
-                        deliveryAutoDispatchOn: e.target.value as DeliverySettings["deliveryAutoDispatchOn"],
-                      })
-                    }
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  >
-                    <option value="PAID">Saat Lunas (webhook pembayaran)</option>
-                    <option value="READY">Saat Makanan Siap (status READY)</option>
-                  </select>
-                  <p className="text-[11px] text-slate-500">
-                    Jika pemanggilan gagal, status pengiriman menjadi Gagal dan
-                    kasir dapat menekan “Panggil Ulang Driver”.
-                  </p>
-                </div>
-              </div>
-
-              {delivery.deliveryProvider !== "MOCK" && (
-                <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-                  <Label htmlFor="delivery-api-key">Biteship API Key</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="delivery-api-key"
-                      type="password"
-                      autoComplete="off"
-                      value={deliveryApiKey}
-                      onChange={(e) => {
-                        setDeliveryApiKey(e.target.value);
-                        setClearDeliveryApiKey(false);
-                      }}
-                      placeholder={
-                        delivery.hasApiKey
-                          ? `Tersimpan (${delivery.deliveryApiKeyMasked}) — isi untuk mengganti`
-                          : delivery.hasEnvApiKey
-                            ? "Memakai BITESHIP_API_KEY dari server"
-                            : "Isi API key Biteship"
-                      }
-                    />
-                    {delivery.hasApiKey && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setDeliveryApiKey("");
-                          setClearDeliveryApiKey(true);
-                        }}
-                        disabled={clearDeliveryApiKey}
-                      >
-                        {clearDeliveryApiKey ? "Akan dihapus" : "Hapus"}
-                      </Button>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Ambil key di dashboard Biteship → Settings → API. Kunci
-                    hanya ditampilkan tersamar; biarkan kosong untuk
-                    mempertahankan kunci yang tersimpan.
-                    {delivery.hasEnvApiKey && !delivery.hasApiKey
-                      ? " Server sudah memiliki BITESHIP_API_KEY sebagai cadangan."
-                      : ""}
-                  </p>
-                </div>
+                    className="mt-1 h-4 w-4 shrink-0 accent-emerald-600"
+                  />
+                </label>
               )}
 
-              <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                Ongkir GoSend Instant, GoSend Same Day, dan GrabExpress dihitung
-                real-time dari koordinat outlet ke alamat pelanggan. Daftarkan
-                webhook <code>/api/webhooks/biteship</code> di dashboard
-                Biteship dengan header <code>X-Biteship-Signature</code> berisi
-                nilai <code>BITESHIP_WEBHOOK_SECRET</code>.
-              </p>
+              <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs leading-relaxed text-slate-600">
+                <p className="flex items-center gap-1.5 font-semibold text-slate-900">
+                  <MapPin className="h-4 w-4" /> Titik jemput kurir cabang
+                </p>
+                <p className="mt-1">
+                  Kurir menghitung ongkir dan menjemput pesanan dari cabang.
+                  Lengkapi <strong>Alamat</strong>, <strong>Kode Pos</strong>,
+                  dan <strong>Koordinat Lokasi</strong> setiap cabang agar
+                  GoSend/GrabExpress dapat melayani pesanan.
+                </p>
+                <p className="mt-2">
+                  {delivery.branches.total === 0
+                    ? "Belum ada cabang aktif."
+                    : `${delivery.branches.ready} dari ${delivery.branches.total} cabang aktif siap dijemput kurir.`}
+                </p>
+                {delivery.branches.needsAttention.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {delivery.branches.needsAttention.map((branch) => (
+                      <li
+                        key={branch.id}
+                        className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800"
+                      >
+                        <span className="font-semibold">{branch.name}</span> —
+                        kurang: {branch.missing.join(", ")}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link
+                  href="/admin/settings/branches"
+                  className="mt-2 inline-block font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  Lengkapi di menu Cabang →
+                </Link>
+              </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
                 <p className="text-[11px] text-slate-500">
-                  Webhook status kurir: <code>/api/webhooks/biteship</code>
-                  {" "}— set <code>BITESHIP_WEBHOOK_SECRET</code> di server.
+                  Kredensial Biteship dikelola terpusat oleh pengelola platform.
                 </p>
                 <Button
                   type="button"
                   onClick={() => saveDelivery()}
-                  disabled={isDeliverySaving}
+                  disabled={
+                    isDeliverySaving || !delivery.platformDeliveryAvailable
+                  }
                 >
                   {isDeliverySaving && (
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />

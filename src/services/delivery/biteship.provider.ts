@@ -20,10 +20,11 @@ import type {
 // BITESHIP DELIVERY PROVIDER (API v1)
 //
 // Biteship is the aggregator behind GoSend (Gojek Instant / Same Day) and
-// GrabExpress. The tenant's own API key (RestaurantSettings.deliveryApiKey,
-// falling back to BITESHIP_API_KEY) is sent as the Authorization header — no
-// platform-wide key, so each merchant pays their own courier bills and one
-// tenant can never book on another tenant's account.
+// GrabExpress. The PLATFORM owns the Biteship account: the API key resolved
+// from PlatformSetting (Super Admin) — env BITESHIP_API_KEY as fallback — is
+// sent as the Authorization header. A tenant never supplies its own key; the
+// caller (DeliveryService) only reaches this provider once the platform
+// integration is enabled and configured.
 //
 // Endpoints (https://biteship.com/id/docs/api):
 //   POST /v1/rates/couriers      → price + ETA for gojek:instant, gojek:same_day,
@@ -177,7 +178,7 @@ export class BiteshipDeliveryProvider implements DeliveryProviderClient {
   private assertConfigured(): void {
     if (!this.apiKey) {
       throw new DeliveryError(
-        "API key Biteship belum diisi. Lengkapi di Pengaturan → Pengiriman Instan, atau set BITESHIP_API_KEY di server."
+        "Layanan pengiriman instan platform belum siap: Biteship API Key belum dikonfigurasi oleh Super Admin."
       );
     }
   }

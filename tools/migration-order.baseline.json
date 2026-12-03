@@ -51,7 +51,8 @@
     "20261206000000_add_supplier_ingredient",
     "20261207000000_add_ingredient_edit_fields",
     "20261208000000_add_cashier_attendance",
-    "20261209000000_add_user_profile_fields"
+    "20261209000000_add_user_profile_fields",
+    "20261210000000_add_platform_biteship_settings"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -92,6 +93,7 @@
     "20261206000000_add_supplier_ingredient": "bef48d68ce4d64c0e2b2727f1814f525e982adbe85c22b02bdba03b730f2aa26",
     "20261207000000_add_ingredient_edit_fields": "74e65350ab5644de561347ddbad97c746dac2115d5c2fcf7fa5b14edeccfe5dd",
     "20261208000000_add_cashier_attendance": "120415036b63093c5fc72e0cf51bd6d00183483aa280bdf13d20adca2760b063",
-    "20261209000000_add_user_profile_fields": "db4d73a3ad42d56d3b7d55e1c3b80cd35a2d12eea7612e58d4f9c5aba8f8a9d3"
+    "20261209000000_add_user_profile_fields": "db4d73a3ad42d56d3b7d55e1c3b80cd35a2d12eea7612e58d4f9c5aba8f8a9d3",
+    "20261210000000_add_platform_biteship_settings": "9b32ec1fafab33c35ee6d1e03a222e06c931e0912ba43aa8f43530c022294600"
   }
 }

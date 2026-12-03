@@ -447,6 +447,12 @@ export interface UpdatePlatformSettingsInput {
   bankAccountNumber?: string | null;
   bankAccountHolder?: string | null;
   paymentInstructions?: string | null;
+  /** Platform-wide instant delivery switch (Super Admin only). */
+  biteshipEnabled?: boolean;
+  /** ALREADY encrypted by the caller (`encryptSecret`) — never plaintext. */
+  biteshipApiKey?: string | null;
+  /** ALREADY encrypted by the caller (`encryptSecret`) — never plaintext. */
+  biteshipWebhookSecret?: string | null;
 }
 
 // ============================================================
@@ -755,6 +761,9 @@ export async function updatePlatformSettings(
       bankAccountNumber: input.bankAccountNumber ?? null,
       bankAccountHolder: input.bankAccountHolder ?? null,
       paymentInstructions: input.paymentInstructions ?? null,
+      biteshipEnabled: input.biteshipEnabled ?? false,
+      biteshipApiKey: input.biteshipApiKey ?? null,
+      biteshipWebhookSecret: input.biteshipWebhookSecret ?? null,
     },
     update: {
       ...(input.appName !== undefined ? { appName: input.appName } : {}),
@@ -786,6 +795,15 @@ export async function updatePlatformSettings(
         : {}),
       ...(input.paymentInstructions !== undefined
         ? { paymentInstructions: input.paymentInstructions }
+        : {}),
+      ...(input.biteshipEnabled !== undefined
+        ? { biteshipEnabled: input.biteshipEnabled }
+        : {}),
+      ...(input.biteshipApiKey !== undefined
+        ? { biteshipApiKey: input.biteshipApiKey }
+        : {}),
+      ...(input.biteshipWebhookSecret !== undefined
+        ? { biteshipWebhookSecret: input.biteshipWebhookSecret }
         : {}),
     },
   });

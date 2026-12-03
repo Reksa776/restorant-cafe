@@ -4,71 +4,111 @@ import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles } from "@/lib/auth-helpers";
+import { normalizeProvider } from "@/services/delivery/delivery.service";
 import {
-  maskApiKey,
-  normalizeProvider,
-} from "@/services/delivery/delivery.service";
+  platformBiteshipMessage,
+  resolveBiteshipApiKey,
+} from "@/lib/shipping/biteship";
 
 // ============================================================
 // GET   /api/admin/settings/delivery — tenant delivery configuration
-// PATCH /api/admin/settings/delivery — ADMIN update (BYOK)
+// PATCH /api/admin/settings/delivery — ADMIN update
 //
-// The API key is write-only from the client's perspective: GET returns
-// `deliveryApiKeyMasked` ("****1234") and `hasApiKey`, never the secret.
-// PATCH only overwrites the stored key when a NEW non-empty value is sent;
-// `clearApiKey: true` removes it.
+// TENANT-LEVEL TOGGLE ONLY. Biteship credentials belong to the platform
+// (PlatformSetting, managed at /super-admin/settings): this route never
+// accepts, stores, returns or reads a tenant API key. The tenant simply turns
+// instant delivery on and completes its branch pickup points.
 //
 // Tenant isolation: restaurantId always comes from the session.
 // ============================================================
 
 const UpdateDeliverySettingsSchema = z.object({
   deliveryEnabled: z.boolean().optional(),
-  deliveryProvider: z.enum(["MOCK", "BITESHIP", "GRABEXPRESS"]).optional(),
   deliveryAutoDispatchOn: z.enum(["PAID", "READY"]).optional(),
-  deliveryApiKey: z.string().max(500).optional().nullable(),
-  clearApiKey: z.boolean().optional(),
 });
 
-const MASK_PREFIX = "****";
-
-/** Deployment-wide fallback key (single-outlet setups / staging). */
-function hasEnvApiKey(): boolean {
-  return Boolean((process.env.BITESHIP_API_KEY || "").trim());
+interface BranchPickupRow {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  postalCode: string | null;
+  contactPhone: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
-function toDto(settings: {
-  deliveryEnabled: boolean;
-  deliveryProvider: string;
-  deliveryApiKey: string | null;
-  deliveryAutoDispatchOn: string;
-} | null) {
+/** What a courier needs to quote an ongkir and pick the order up. */
+function missingPickupFields(branch: BranchPickupRow): string[] {
+  const missing: string[] = [];
+  if (!branch.address?.trim()) missing.push("Alamat");
+  if (!branch.postalCode?.trim()) missing.push("Kode Pos");
+  if (branch.latitude === null || branch.longitude === null) {
+    missing.push("Koordinat (Latitude & Longitude)");
+  }
+  if (!branch.contactPhone?.trim() && !branch.phone?.trim()) {
+    missing.push("Nomor Telepon Penjemputan");
+  }
+  return missing;
+}
+
+async function buildDto(restaurantId: string) {
+  const [settings, branches, platform] = await Promise.all([
+    prisma.restaurantSettings.findUnique({
+      where: { restaurantId },
+      select: {
+        deliveryEnabled: true,
+        deliveryProvider: true,
+        deliveryAutoDispatchOn: true,
+      },
+    }),
+    prisma.branch.findMany({
+      where: { restaurantId, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+        postalCode: true,
+        contactPhone: true,
+        latitude: true,
+        longitude: true,
+      },
+      orderBy: { name: "asc" },
+    }),
+    resolveBiteshipApiKey(),
+  ]);
+
+  const needsAttention = branches
+    .map((branch) => ({ branch, missing: missingPickupFields(branch) }))
+    .filter((row) => row.missing.length > 0)
+    .map((row) => ({
+      id: row.branch.id,
+      name: row.branch.name,
+      missing: row.missing,
+    }));
+
   return {
     deliveryEnabled: settings?.deliveryEnabled ?? false,
     deliveryProvider: normalizeProvider(settings?.deliveryProvider),
-    deliveryApiKeyMasked: maskApiKey(settings?.deliveryApiKey),
-    hasApiKey: Boolean(settings?.deliveryApiKey),
-    /** True when BITESHIP_API_KEY is set on the server (no key stored here). */
-    hasEnvApiKey: hasEnvApiKey(),
     deliveryAutoDispatchOn:
       settings?.deliveryAutoDispatchOn === "READY" ? "READY" : "PAID",
+    /** Super Admin sudah mengaktifkan integrasi + kunci tersedia. */
+    platformDeliveryAvailable: platform.enabled,
+    /** Alasan untuk UI ketika layanan platform belum siap. */
+    platformDeliveryMessage: platformBiteshipMessage(platform.reason),
+    branches: {
+      total: branches.length,
+      ready: branches.length - needsAttention.length,
+      needsAttention,
+    },
   };
 }
 
 export async function GET() {
   try {
     const { restaurantId } = await requireRoles(["ADMIN"]);
-
-    const settings = await prisma.restaurantSettings.findUnique({
-      where: { restaurantId },
-      select: {
-        deliveryEnabled: true,
-        deliveryProvider: true,
-        deliveryApiKey: true,
-        deliveryAutoDispatchOn: true,
-      },
-    });
-
-    return successResponse(toDto(settings));
+    return successResponse(await buildDto(restaurantId));
   } catch (error) {
     if (error instanceof AppError) {
       return errorResponse(error.message, error.code, error.statusCode);
@@ -93,7 +133,7 @@ export async function PATCH(request: NextRequest) {
 
     const parsed = UpdateDeliverySettingsSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.message);
+      throw new ValidationError(parsed.error.issues[0]?.message ?? "Data tidak valid");
     }
     const input = parsed.data;
 
@@ -102,46 +142,34 @@ export async function PATCH(request: NextRequest) {
       select: {
         deliveryEnabled: true,
         deliveryProvider: true,
-        deliveryApiKey: true,
         deliveryAutoDispatchOn: true,
       },
     });
 
-    // A masked value echoed back by the UI is never treated as a new key.
-    const submittedKey = input.deliveryApiKey?.trim();
-    const isMaskedEcho = Boolean(
-      submittedKey && submittedKey.startsWith(MASK_PREFIX)
-    );
-    const nextApiKey = input.clearApiKey
-      ? null
-      : submittedKey && !isMaskedEcho
-        ? submittedKey
-        : (existing?.deliveryApiKey ?? null);
-
-    const nextProvider =
-      input.deliveryProvider ??
-      normalizeProvider(existing?.deliveryProvider);
     const nextEnabled = input.deliveryEnabled ?? existing?.deliveryEnabled ?? false;
 
-    // A real courier cannot be enabled without credentials. The stored key or
-    // the deployment fallback is enough; MOCK never needs one.
-    if (
-      nextEnabled &&
-      nextProvider !== "MOCK" &&
-      !nextApiKey &&
-      !hasEnvApiKey()
-    ) {
-      throw new ValidationError(
-        "API key Biteship wajib diisi untuk mengaktifkan GoSend/GrabExpress. Isi di Pengaturan → Pengiriman Instan atau set BITESHIP_API_KEY di server."
-      );
+    // A tenant may only switch on a service the platform actually provides.
+    if (nextEnabled) {
+      const platform = await resolveBiteshipApiKey();
+      if (!platform.enabled) {
+        throw new ValidationError(
+          platformBiteshipMessage(platform.reason) ??
+            "Layanan pengiriman instan platform belum siap."
+        );
+      }
     }
+
+    // The platform owns the Biteship account: a real courier is used whenever
+    // the tenant is enabled. `MOCK` (legacy demo) is upgraded on next save.
+    const existingProvider = normalizeProvider(existing?.deliveryProvider);
+    const nextProvider =
+      existingProvider === "MOCK" ? "BITESHIP" : existingProvider;
 
     const settings = await prisma.restaurantSettings.upsert({
       where: { restaurantId },
       update: {
         deliveryEnabled: nextEnabled,
         deliveryProvider: nextProvider,
-        deliveryApiKey: nextApiKey,
         deliveryAutoDispatchOn:
           input.deliveryAutoDispatchOn ??
           (existing?.deliveryAutoDispatchOn === "READY" ? "READY" : "PAID"),
@@ -150,20 +178,20 @@ export async function PATCH(request: NextRequest) {
         restaurantId,
         deliveryEnabled: nextEnabled,
         deliveryProvider: nextProvider,
-        deliveryApiKey: nextApiKey,
         deliveryAutoDispatchOn: input.deliveryAutoDispatchOn ?? "PAID",
       },
       select: {
         deliveryEnabled: true,
         deliveryProvider: true,
-        deliveryApiKey: true,
         deliveryAutoDispatchOn: true,
       },
     });
 
     return successResponse(
-      toDto(settings),
-      "Pengaturan pengiriman berhasil disimpan"
+      await buildDto(restaurantId),
+      settings.deliveryEnabled
+        ? "Pesan antar instan diaktifkan untuk toko ini"
+        : "Pesan antar instan dinonaktifkan untuk toko ini"
     );
   } catch (error) {
     if (error instanceof AppError) {

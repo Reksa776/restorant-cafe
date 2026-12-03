@@ -278,6 +278,17 @@ model PlatformSetting {
   bankAccountNumber String?
   bankAccountHolder String?
   paymentInstructions String? @db.Text
+  // ------------------------------------------------------------
+  // Integrasi pengiriman instan platform (Biteship → GoSend/GrabExpress).
+  // Kredensial MILIK PLATFORM: hanya diisi Super Admin di /super-admin/settings
+  // dan TIDAK pernah dibaca dari tenant. `biteshipApiKey` dan
+  // `biteshipWebhookSecret` disimpan terenkripsi (AES-256-GCM, lihat
+  // src/lib/secret-box.ts); kolom ini tidak pernah dikirim balik dalam bentuk
+  // asli oleh API.
+  // ------------------------------------------------------------
+  biteshipEnabled       Boolean  @default(false)
+  biteshipApiKey        String?  @db.Text
+  biteshipWebhookSecret String?  @db.Text
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -574,9 +585,13 @@ model RestaurantSettings {
   secondaryColor         String?
   accentColor            String?
   // ------------------------------------------------------------
-  // Instant delivery (BYOK — Bring Your Own Key per tenant).
-  // deliveryApiKey is a SECRET: it is never returned in full by the API
-  // (masked as "****1234"); only the delivery provider client reads it.
+  // Instant delivery — TOGGLE LEVEL TENANT saja.
+  // Kredensial Biteship milik PLATFORM (PlatformSetting.biteshipApiKey),
+  // jadi pemilik restoran hanya menyalakan layanan dan melengkapi titik
+  // jemput di /admin/settings/branches.
+  // `deliveryApiKey` adalah kolom BYOK lama: sudah TIDAK dibaca/ditulis lagi
+  // oleh aplikasi (dibiarkan agar migrasi tetap aditif; aman dihapus pada
+  // rilis berikutnya).
   // ------------------------------------------------------------
   deliveryEnabled        Boolean  @default(false)
   /// "MOCK" | "BITESHIP" | "GRABEXPRESS"

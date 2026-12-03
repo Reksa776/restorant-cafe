@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { deliveryService } from "@/services/delivery/delivery.service";
+import { getPlatformBiteshipConfig } from "@/lib/shipping/biteship";
 
 // ============================================================
 // POST /api/webhooks/biteship
@@ -17,9 +18,11 @@ import { deliveryService } from "@/services/delivery/delivery.service";
 //     courier_company, courier_driver_name, courier_driver_phone,
 //     courier_driver_plate_number, courier_link, ... }
 //
-// SECURITY: BITESHIP_WEBHOOK_SECRET (or legacy DELIVERY_WEBHOOK_SECRET) is
-// required; when it is not configured the route refuses every call (503) so
-// an anonymous caller can never mark a real order delivered.
+// SECURITY: the signature secret is owned by the PLATFORM. It is read from
+// `PlatformSetting.biteshipWebhookSecret` (Super Admin panel) with an env
+// fallback to BITESHIP_WEBHOOK_SECRET / DELIVERY_WEBHOOK_SECRET. When it is
+// not configured the route refuses every call (503) so an anonymous caller
+// can never mark a real order delivered.
 // ============================================================
 
 type RawBody = Record<string, unknown>;
@@ -56,14 +59,11 @@ export async function POST(request: NextRequest) {
     const rawBody: unknown = await request.json().catch(() => null);
     const body = asRecord(rawBody);
 
-    const secret = (
-      process.env.BITESHIP_WEBHOOK_SECRET ||
-      process.env.DELIVERY_WEBHOOK_SECRET ||
-      ""
-    ).trim();
+    const platform = await getPlatformBiteshipConfig();
+    const secret = (platform.webhookSecret || "").trim();
     if (!secret) {
       return errorResponse(
-        "BITESHIP_WEBHOOK_SECRET belum dikonfigurasi — webhook Biteship ditolak.",
+        "Webhook secret Biteship belum dikonfigurasi di Super Admin — webhook ditolak.",
         "WEBHOOK_NOT_CONFIGURED",
         503
       );

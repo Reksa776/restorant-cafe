@@ -7,6 +7,11 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/lib/errors";
+import {
+  PLATFORM_BITESHIP_DISABLED_MESSAGE,
+  PLATFORM_BITESHIP_NOT_CONFIGURED_MESSAGE,
+  resolveBiteshipApiKey,
+} from "@/lib/shipping/biteship";
 import { BiteshipDeliveryProvider } from "./biteship.provider";
 import { MockDeliveryProvider } from "./mock-delivery.provider";
 import type {
@@ -85,19 +90,12 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * BYOK resolution for Biteship: the tenant's stored key always wins, with the
- * deployment-wide BITESHIP_API_KEY as a fallback (useful for a single-outlet
- * setup). The resolved secret is only handed to the provider client — it is
- * never logged or returned by an API.
+ * PLATFORM-OWNED credentials. The key comes from PlatformSetting (Super Admin)
+ * with an env fallback; a tenant's legacy `deliveryApiKey` is never read. The
+ * resolved secret is only handed to the provider client — it is never logged
+ * or returned by an API.
  */
-function resolveDeliveryApiKey(
-  stored: string | null | undefined
-): string | null {
-  const fromTenant = (stored || "").trim();
-  if (fromTenant) return fromTenant;
-  const fromEnv = (process.env.BITESHIP_API_KEY || "").trim();
-  return fromEnv || null;
-}
+const MOCK_PROVIDER: DeliveryProviderCode = "MOCK";
 
 /**
  * MOCK is a simulated courier. BITESHIP and the legacy GRABEXPRESS setting
@@ -190,6 +188,27 @@ export class DeliveryService {
       });
     }
     return new MockDeliveryProvider();
+  }
+
+  /**
+   * Resolve the platform Biteship key for a provider. MOCK needs none; a real
+   * courier is only reachable when the Super Admin enabled the platform
+   * integration AND a key exists (panel or env).
+   */
+  private async resolveApiKeyFor(
+    providerCode: DeliveryProviderCode
+  ): Promise<string | null> {
+    if (providerCode === MOCK_PROVIDER) return null;
+
+    const resolution = await resolveBiteshipApiKey();
+    if (!resolution.enabled || !resolution.apiKey) {
+      throw new ValidationError(
+        resolution.reason === "NOT_CONFIGURED"
+          ? PLATFORM_BITESHIP_NOT_CONFIGURED_MESSAGE
+          : PLATFORM_BITESHIP_DISABLED_MESSAGE
+      );
+    }
+    return resolution.apiKey;
   }
 
   private async loadSettings(restaurantId: string) {
@@ -302,9 +321,10 @@ export class DeliveryService {
     }
 
     const origin = this.buildOrigin(branch);
+    const providerCode = normalizeProvider(settings.deliveryProvider);
     const provider = this.buildProvider(
-      settings.deliveryProvider,
-      resolveDeliveryApiKey(settings.deliveryApiKey)
+      providerCode,
+      await this.resolveApiKeyFor(providerCode)
     );
     const rates = await provider.getRates(origin, input.destination, {
       courierCode: input.courierCode,
@@ -343,7 +363,7 @@ export class DeliveryService {
     const providerCode = normalizeProvider(settings.deliveryProvider);
     const provider = this.buildProvider(
       providerCode,
-      resolveDeliveryApiKey(settings.deliveryApiKey)
+      await this.resolveApiKeyFor(providerCode)
     );
     const rates = await provider.getRates(origin, input.destination, {
       courierCode: input.courierCode,
@@ -458,6 +478,10 @@ export class DeliveryService {
     const courierCode = order.shipment?.courierCode || DEFAULT_COURIER;
     const serviceType = order.shipment?.serviceType || DEFAULT_SERVICE;
 
+    // Resolve the platform key BEFORE claiming the shipment: a disabled
+    // platform must not leave the row stuck in ALLOCATING.
+    const apiKey = await this.resolveApiKeyFor(providerCode);
+
     // ---- Claim the shipment under the order row lock (idempotency) ----
     const claim = await prisma.$transaction(
       async (tx): Promise<
@@ -525,10 +549,7 @@ export class DeliveryService {
 
     let result: CreateShipmentResult;
     try {
-      const provider = this.buildProvider(
-        providerCode,
-        resolveDeliveryApiKey(settings.deliveryApiKey)
-      );
+      const provider = this.buildProvider(providerCode, apiKey);
       result = await provider.createShipment({
         orderNumber: order.orderNumber,
         restaurantName: order.restaurant.name,
@@ -609,7 +630,6 @@ export class DeliveryService {
       select: {
         deliveryEnabled: true,
         deliveryProvider: true,
-        deliveryApiKey: true,
       },
     });
     if (!settings?.deliveryEnabled) {
@@ -618,9 +638,10 @@ export class DeliveryService {
       );
     }
 
+    const providerCode = normalizeProvider(shipment.provider);
     const provider = this.buildProvider(
-      shipment.provider,
-      resolveDeliveryApiKey(settings.deliveryApiKey)
+      providerCode,
+      await this.resolveApiKeyFor(providerCode)
     );
     // The mock provider has no external tracking API.
     if (!provider.trackShipment) {
