@@ -4,7 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles } from "@/lib/auth-helpers";
-import { maskApiKey } from "@/services/delivery/delivery.service";
+import {
+  maskApiKey,
+  normalizeProvider,
+} from "@/services/delivery/delivery.service";
 
 // ============================================================
 // GET   /api/admin/settings/delivery — tenant delivery configuration
@@ -28,14 +31,10 @@ const UpdateDeliverySettingsSchema = z.object({
 
 const MASK_PREFIX = "****";
 
-/**
- * Phase 4 — third-party couriers are TEMPORARILY disabled (business
- * decision). The Biteship/GrabExpress provider code is kept intact, but the
- * API only exposes/accepts the internal MOCK mode, so a new configuration can
- * never switch a tenant onto a hidden provider. Re-enabling is a one-line
- * change here (and in the settings UI).
- */
-const ACTIVE_DELIVERY_PROVIDER = "MOCK" as const;
+/** Deployment-wide fallback key (single-outlet setups / staging). */
+function hasEnvApiKey(): boolean {
+  return Boolean((process.env.BITESHIP_API_KEY || "").trim());
+}
 
 function toDto(settings: {
   deliveryEnabled: boolean;
@@ -45,9 +44,11 @@ function toDto(settings: {
 } | null) {
   return {
     deliveryEnabled: settings?.deliveryEnabled ?? false,
-    deliveryProvider: ACTIVE_DELIVERY_PROVIDER,
+    deliveryProvider: normalizeProvider(settings?.deliveryProvider),
     deliveryApiKeyMasked: maskApiKey(settings?.deliveryApiKey),
     hasApiKey: Boolean(settings?.deliveryApiKey),
+    /** True when BITESHIP_API_KEY is set on the server (no key stored here). */
+    hasEnvApiKey: hasEnvApiKey(),
     deliveryAutoDispatchOn:
       settings?.deliveryAutoDispatchOn === "READY" ? "READY" : "PAID",
   };
@@ -117,11 +118,23 @@ export async function PATCH(request: NextRequest) {
         ? submittedKey
         : (existing?.deliveryApiKey ?? null);
 
-    // Third-party providers are hidden for now: any submitted value is
-    // coerced to the internal MOCK mode (the stored provider is overwritten on
-    // the next save, so a legacy BITESHIP tenant also lands on MOCK).
-    const nextProvider = ACTIVE_DELIVERY_PROVIDER;
+    const nextProvider =
+      input.deliveryProvider ??
+      normalizeProvider(existing?.deliveryProvider);
     const nextEnabled = input.deliveryEnabled ?? existing?.deliveryEnabled ?? false;
+
+    // A real courier cannot be enabled without credentials. The stored key or
+    // the deployment fallback is enough; MOCK never needs one.
+    if (
+      nextEnabled &&
+      nextProvider !== "MOCK" &&
+      !nextApiKey &&
+      !hasEnvApiKey()
+    ) {
+      throw new ValidationError(
+        "API key Biteship wajib diisi untuk mengaktifkan GoSend/GrabExpress. Isi di Pengaturan → Pengiriman Instan atau set BITESHIP_API_KEY di server."
+      );
+    }
 
     const settings = await prisma.restaurantSettings.upsert({
       where: { restaurantId },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/hooks/use-cart";
@@ -35,6 +35,11 @@ import {
   type PublicBranch,
 } from "@/hooks/use-customer-branches";
 import { reconcileCartWithBranch } from "@/lib/customer-branch";
+import {
+  courierAccentClass,
+  courierBrandName,
+  courierServiceLabel,
+} from "@/lib/delivery";
 
 // ============================================================
 // Types
@@ -428,6 +433,20 @@ export default function CheckoutPage() {
       : 0;
   const displayTotal = discountedBase + deliveryFee;
 
+  // Parcel lines sent to the courier quote. Biteship prices by weight (250 g
+  // per item) and declared value, so the real cart is quoted instead of a
+  // dummy box. The server re-quotes at order creation with the same weights.
+  const deliveryParcelItems = useMemo(
+    () =>
+      items.map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        value: Math.max(0, Math.round(item.displayPrice || item.price)),
+        weightGram: 250,
+      })),
+    [items]
+  );
+
   // Load tables if restaurant is available and not coming from QR. The list
   // is scoped to the branch the customer selected (checkoutBranchCode): the
   // server treats the chosen TABLE's branch as authoritative for stock
@@ -491,6 +510,7 @@ export default function CheckoutPage() {
           address,
           latitude: lat,
           longitude: lng,
+          items: deliveryParcelItems,
         });
         if (cancelled) return;
         const rates = (res.data?.data?.rates || []) as DeliveryRateOption[];
@@ -517,6 +537,7 @@ export default function CheckoutPage() {
     deliveryLatitude,
     deliveryLongitude,
     checkoutBranchCode,
+    deliveryParcelItems,
   ]);
 
   const handleUseMyLocation = () => {
@@ -1147,6 +1168,16 @@ export default function CheckoutPage() {
                 <p className="text-sm font-medium">Ongkir Instan</p>
               </div>
 
+              {activeBranch &&
+                (activeBranch.latitude === null ||
+                  activeBranch.longitude === null) && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                    Outlet {activeBranch.name} belum mengatur titik jemput
+                    (koordinat), jadi tarif kurir belum bisa dihitung. Hubungi
+                    outlet atau pilih cabang lain.
+                  </p>
+                )}
+
               {isLoadingRates ? (
                 <div className="flex items-center gap-2 py-2 text-sm text-slate-500">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1178,8 +1209,18 @@ export default function CheckoutPage() {
                         }`}
                       >
                         <span className="min-w-0">
-                          <span className="block text-sm font-medium">
-                            {rate.courierName} — {rate.serviceName}
+                          <span
+                            className={`inline-flex w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${courierAccentClass(rate.courierCode)}`}
+                          >
+                            🛵 {courierBrandName(rate.courierCode, rate.courierName)}
+                          </span>
+                          <span className="mt-0.5 block text-sm font-medium">
+                            {courierServiceLabel(
+                              rate.courierCode,
+                              rate.serviceType,
+                              rate.courierName,
+                              rate.serviceName
+                            )}
                           </span>
                           <span className="block text-[11px] text-slate-500">
                             {formatEta(rate) || "Estimasi instan"}
@@ -1469,7 +1510,12 @@ export default function CheckoutPage() {
                 <span className="text-slate-500">
                   Ongkir
                   {selectedDeliveryRate
-                    ? ` (${selectedDeliveryRate.courierName})`
+                    ? ` (${courierServiceLabel(
+                        selectedDeliveryRate.courierCode,
+                        selectedDeliveryRate.serviceType,
+                        selectedDeliveryRate.courierName,
+                        selectedDeliveryRate.serviceName
+                      )})`
                     : ""}
                 </span>
                 <span className="tabular-nums">

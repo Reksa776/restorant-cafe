@@ -67,16 +67,31 @@ export async function POST(request: NextRequest) {
         pickString(metadata, ["orderNumber"]),
       status:
         pickString(body, ["status", "event", "state"]) || "",
+      // Biteship sends flat courier_driver_* fields; accept both shapes.
       driverName:
-        pickString(body, ["driverName", "driver_name"]) ||
-        pickString(courier, ["name", "driver_name"]),
+        pickString(body, [
+          "driverName",
+          "driver_name",
+          "courier_driver_name",
+        ]) || pickString(courier, ["name", "driver_name"]),
       driverPhone:
-        pickString(body, ["driverPhone", "driver_phone"]) ||
-        pickString(courier, ["phone", "driver_phone"]),
+        pickString(body, [
+          "driverPhone",
+          "driver_phone",
+          "courier_driver_phone",
+        ]) || pickString(courier, ["phone", "driver_phone"]),
       driverPlate:
-        pickString(body, ["driverPlate", "driver_plate", "plate_number"]) ||
-        pickString(courier, ["plate_number"]),
-      trackingUrl: pickString(body, ["trackingUrl", "tracking_url"]),
+        pickString(body, [
+          "driverPlate",
+          "driver_plate",
+          "plate_number",
+          "courier_driver_plate_number",
+        ]) || pickString(courier, ["plate_number"]),
+      trackingUrl: pickString(body, [
+        "trackingUrl",
+        "tracking_url",
+        "courier_link",
+      ]),
       raw: rawBody,
     };
 
@@ -106,9 +121,10 @@ export async function POST(request: NextRequest) {
 
     const result = await deliveryService.handleProviderUpdate({
       ...data,
-      // Without a configured secret only MOCK shipments are reachable; the
-      // service verifies the provider matches the stored shipment.
-      provider: provider ?? "MOCK",
+      // Without a configured secret only MOCK shipments are reachable. With a
+      // secret, an omitted provider (e.g. a Biteship payload) stays null so
+      // the service locates the shipment and skips the family comparison.
+      provider: secret ? (provider ?? null) : "MOCK",
     });
 
     return successResponse(

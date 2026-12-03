@@ -45,7 +45,7 @@ export type DeliveryAutoDispatchOn =
 
 const DEFAULT_COURIER = "grab";
 const DEFAULT_SERVICE = "instant";
-const DEFAULT_ITEM_WEIGHT_GRAM = 500;
+const DEFAULT_ITEM_WEIGHT_GRAM = 250;
 
 const ACTIVE_SHIPMENT_STATUSES = [
   "ALLOCATING",
@@ -82,6 +82,30 @@ function asJson(value: unknown): Prisma.InputJsonValue {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * BYOK resolution for Biteship: the tenant's stored key always wins, with the
+ * deployment-wide BITESHIP_API_KEY as a fallback (useful for a single-outlet
+ * setup). The resolved secret is only handed to the provider client — it is
+ * never logged or returned by an API.
+ */
+function resolveDeliveryApiKey(
+  stored: string | null | undefined
+): string | null {
+  const fromTenant = (stored || "").trim();
+  if (fromTenant) return fromTenant;
+  const fromEnv = (process.env.BITESHIP_API_KEY || "").trim();
+  return fromEnv || null;
+}
+
+/**
+ * MOCK is a simulated courier. BITESHIP and the legacy GRABEXPRESS setting
+ * both talk to the same Biteship account (GRABEXPRESS is pinned to grab), so a
+ * Biteship webhook must update either tenant.
+ */
+function providerFamily(code: string | null | undefined): string {
+  return normalizeProvider(code) === "MOCK" ? "MOCK" : "BITESHIP";
 }
 
 /**
@@ -184,6 +208,7 @@ export class DeliveryService {
     id: string;
     name: string;
     address: string | null;
+    phone?: string | null;
     postalCode: string | null;
     contactPhone: string | null;
     latitude: number | null;
@@ -200,12 +225,20 @@ export class DeliveryService {
       address: branch.address,
       postalCode: branch.postalCode,
       contactName: branch.name,
-      contactPhone: branch.contactPhone,
+      // The driver calls the pickup number: dedicated courier phone first,
+      // then the branch's main phone.
+      contactPhone: branch.contactPhone || branch.phone || null,
       latitude: branch.latitude,
       longitude: branch.longitude,
     };
   }
 
+  /**
+   * Resolve the exact rate the customer selected. GoSend and GrabExpress both
+   * expose an "instant" service, so the COURIER must be matched together with
+   * the service — matching on service alone could silently book (and charge)
+   * the other courier than the one the customer picked.
+   */
   private pickRate(
     rates: DeliveryRate[],
     courierCode?: string | null,
@@ -216,19 +249,23 @@ export class DeliveryService {
         "Tidak ada layanan kurir instan yang tersedia untuk alamat ini."
       );
     }
-    const byService = serviceType
-      ? rates.find(
-          (rate) => rate.serviceType.toLowerCase() === serviceType.toLowerCase()
-        )
-      : undefined;
-    if (byService) return byService;
+    const courier = (courierCode || "").trim().toLowerCase();
+    const service = (serviceType || "").trim().toLowerCase();
+    const matchesCourier = (rate: DeliveryRate) =>
+      !courier || rate.courierCode.toLowerCase() === courier;
+    const matchesService = (rate: DeliveryRate) =>
+      !service || rate.serviceType.toLowerCase() === service;
 
-    const byCourier = courierCode
-      ? rates.find(
-          (rate) => rate.courierCode.toLowerCase() === courierCode.toLowerCase()
-        )
-      : undefined;
-    return byCourier ?? rates[0];
+    const exact = rates.find(
+      (rate) => matchesCourier(rate) && matchesService(rate)
+    );
+    if (exact) return exact;
+
+    // A stale/renamed service: stay with the chosen courier when possible.
+    const byCourier = rates.find(matchesCourier);
+    if (byCourier) return byCourier;
+
+    return rates.find(matchesService) ?? rates[0];
   }
 
   /**
@@ -243,6 +280,7 @@ export class DeliveryService {
     destination: DeliveryDestination;
     courierCode?: string | null;
     serviceType?: string | null;
+    items?: ShipmentItem[] | null;
   }): Promise<DeliveryRate[]> {
     const settings = await this.loadSettings(input.restaurantId);
 
@@ -266,11 +304,12 @@ export class DeliveryService {
     const origin = this.buildOrigin(branch);
     const provider = this.buildProvider(
       settings.deliveryProvider,
-      settings.deliveryApiKey
+      resolveDeliveryApiKey(settings.deliveryApiKey)
     );
     const rates = await provider.getRates(origin, input.destination, {
       courierCode: input.courierCode,
       serviceType: input.serviceType,
+      items: input.items ?? null,
     });
     return rates;
   }
@@ -286,6 +325,7 @@ export class DeliveryService {
     destination: DeliveryDestination;
     courierCode?: string | null;
     serviceType?: string | null;
+    items?: ShipmentItem[] | null;
   }): Promise<{ rate: DeliveryRate; provider: DeliveryProviderCode }> {
     const settings = await this.loadSettings(input.restaurantId);
     const branch = await prisma.branch.findFirst({
@@ -301,10 +341,14 @@ export class DeliveryService {
 
     const origin = this.buildOrigin(branch);
     const providerCode = normalizeProvider(settings.deliveryProvider);
-    const provider = this.buildProvider(providerCode, settings.deliveryApiKey);
+    const provider = this.buildProvider(
+      providerCode,
+      resolveDeliveryApiKey(settings.deliveryApiKey)
+    );
     const rates = await provider.getRates(origin, input.destination, {
       courierCode: input.courierCode,
       serviceType: input.serviceType,
+      items: input.items ?? null,
     });
     const rate = this.pickRate(
       rates,
@@ -394,6 +438,11 @@ export class DeliveryService {
     }
 
     const origin = this.buildOrigin(order.branch);
+    if (!origin.contactPhone) {
+      throw new ValidationError(
+        `Cabang ${order.branch.name} belum memiliki nomor telepon penjemputan. Lengkapi di Pengaturan → Cabang agar driver dapat menghubungi outlet.`
+      );
+    }
     const destination: DeliveryDestination = {
       address: order.deliveryAddress,
       latitude: order.deliveryLatitude,
@@ -476,7 +525,10 @@ export class DeliveryService {
 
     let result: CreateShipmentResult;
     try {
-      const provider = this.buildProvider(providerCode, settings.deliveryApiKey);
+      const provider = this.buildProvider(
+        providerCode,
+        resolveDeliveryApiKey(settings.deliveryApiKey)
+      );
       result = await provider.createShipment({
         orderNumber: order.orderNumber,
         restaurantName: order.restaurant.name,
@@ -526,6 +578,75 @@ export class DeliveryService {
   }
 
   /**
+   * Pull the latest status/driver from Biteship for ONE order and apply it
+   * through the same webhook pipeline (so DELIVERED still completes the
+   * order). Used by the cashier/admin "refresh tracking" action when a
+   * webhook was missed or delayed.
+   */
+  async refreshShipmentTracking(
+    orderId: string,
+    restaurantId: string,
+    options?: { branchFilters?: string[] | null }
+  ): Promise<OrderShipment> {
+    const shipment = await prisma.orderShipment.findFirst({
+      where: {
+        orderId,
+        restaurantId,
+        ...(options?.branchFilters?.length
+          ? { order: { branchId: { in: options.branchFilters } } }
+          : {}),
+      },
+    });
+    if (!shipment) {
+      throw new NotFoundError("Data pengiriman tidak ditemukan.");
+    }
+    if (!shipment.externalShipmentId) {
+      return shipment;
+    }
+
+    const settings = await prisma.restaurantSettings.findUnique({
+      where: { restaurantId },
+      select: {
+        deliveryEnabled: true,
+        deliveryProvider: true,
+        deliveryApiKey: true,
+      },
+    });
+    if (!settings?.deliveryEnabled) {
+      throw new ValidationError(
+        "Layanan pengiriman belum diaktifkan untuk restoran ini."
+      );
+    }
+
+    const provider = this.buildProvider(
+      shipment.provider,
+      resolveDeliveryApiKey(settings.deliveryApiKey)
+    );
+    // The mock provider has no external tracking API.
+    if (!provider.trackShipment) {
+      return shipment;
+    }
+
+    const tracking = await provider.trackShipment({
+      externalShipmentId: shipment.externalShipmentId,
+      waybillId: shipment.waybillId,
+    });
+
+    const result = await this.handleProviderUpdate({
+      provider: shipment.provider,
+      externalShipmentId: shipment.externalShipmentId,
+      waybillId: tracking.waybillId,
+      status: tracking.status,
+      driverName: tracking.driverName,
+      driverPhone: tracking.driverPhone,
+      driverPlate: tracking.driverPlate,
+      trackingUrl: tracking.trackingUrl,
+      raw: tracking.raw,
+    });
+    return result.shipment;
+  }
+
+  /**
    * Apply a courier webhook update. The shipment is located by external id,
    * waybill, or (MOCK only) order number. DELIVERED completes the order when
    * it is still in a completable state — a delivery never consumes stock for
@@ -566,7 +687,7 @@ export class DeliveryService {
     }
     if (
       update.provider &&
-      normalizeProvider(update.provider) !== normalizeProvider(shipment.provider)
+      providerFamily(update.provider) !== providerFamily(shipment.provider)
     ) {
       throw new ValidationError("Provider pengiriman tidak sesuai.");
     }

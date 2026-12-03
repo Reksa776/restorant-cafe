@@ -21,6 +21,11 @@ import {
   Store,
 } from "lucide-react";
 import type { Order } from "@/services/order.service";
+import {
+  courierAccentClass,
+  courierServiceLabel,
+  shipmentStatusLabel,
+} from "@/lib/delivery";
 
 // ============================================================
 // Constants
@@ -239,6 +244,21 @@ export function OrderCard({
             >
               <Store className="h-3 w-3 mr-1" />
               {order.branch.name || order.branch.code}
+            </Badge>
+          )}
+          {order.orderType === "DELIVERY" && order.shipment && (
+            <Badge
+              variant="outline"
+              className={`text-[11px] font-medium ${courierAccentClass(
+                order.shipment.courierCode
+              )}`}
+            >
+              <Truck className="h-3 w-3 mr-1" />
+              {courierServiceLabel(
+                order.shipment.courierCode,
+                order.shipment.serviceType
+              )}{" "}
+              · {shipmentStatusLabel(order.shipment.status)}
             </Badge>
           )}
           {isCashierUnpaid && (

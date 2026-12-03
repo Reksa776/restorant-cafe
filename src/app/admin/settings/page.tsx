@@ -63,6 +63,8 @@ interface DeliverySettings {
   deliveryProvider: "MOCK" | "BITESHIP" | "GRABEXPRESS";
   deliveryApiKeyMasked: string | null;
   hasApiKey: boolean;
+  /** BITESHIP_API_KEY is configured on the server (no key stored per tenant). */
+  hasEnvApiKey: boolean;
   deliveryAutoDispatchOn: "PAID" | "READY";
 }
 
@@ -289,6 +291,9 @@ export default function SettingsPage() {
   // a masked value ("****1234"), never the secret.
   const [delivery, setDelivery] = useState<DeliverySettings | null>(null);
   const [isDeliverySaving, setIsDeliverySaving] = useState(false);
+  // Write-only API key input. Empty = keep the stored key untouched.
+  const [deliveryApiKey, setDeliveryApiKey] = useState("");
+  const [clearDeliveryApiKey, setClearDeliveryApiKey] = useState(false);
 
   // Same BrandingProvider context the admin shell renders from — a save
   // re-themes the whole admin UI instantly (no reload / no rebuild).
@@ -332,14 +337,9 @@ export default function SettingsPage() {
   const loadDelivery = useCallback(async () => {
     try {
       const res = await api.get("/admin/settings/delivery");
-      const data = res.data?.data;
-      // Phase 4 — third-party couriers are temporarily hidden. A legacy
-      // Biteship/GrabExpress configuration is displayed (and re-saved) as the
-      // internal MOCK mode; the provider code itself is untouched.
-      if (data && data.deliveryProvider !== "MOCK") {
-        data.deliveryProvider = "MOCK";
-      }
-      setDelivery(data ?? null);
+      setDelivery((res.data?.data as DeliverySettings) ?? null);
+      setDeliveryApiKey("");
+      setClearDeliveryApiKey(false);
     } catch (error) {
       console.error("Failed to load delivery settings:", error);
       toast.error("Gagal memuat pengaturan pengiriman");
@@ -350,14 +350,20 @@ export default function SettingsPage() {
     if (!delivery) return;
     setIsDeliverySaving(true);
     try {
-      // Provider is fixed to the internal MOCK mode while third-party
-      // couriers are hidden (the server enforces the same rule).
-      const res = await api.patch("/admin/settings/delivery", {
+      const payload: Record<string, unknown> = {
         deliveryEnabled: delivery.deliveryEnabled,
-        deliveryProvider: "MOCK",
+        deliveryProvider: delivery.deliveryProvider,
         deliveryAutoDispatchOn: delivery.deliveryAutoDispatchOn,
-      });
-      setDelivery(res.data?.data ?? delivery);
+      };
+      // Only send a key the admin actually typed; a masked echo is ignored by
+      // the API anyway. `clearApiKey` is an explicit remove action.
+      if (deliveryApiKey.trim()) payload.deliveryApiKey = deliveryApiKey.trim();
+      if (clearDeliveryApiKey) payload.clearApiKey = true;
+
+      const res = await api.patch("/admin/settings/delivery", payload);
+      setDelivery((res.data?.data as DeliverySettings) ?? delivery);
+      setDeliveryApiKey("");
+      setClearDeliveryApiKey(false);
       toast.success("Pengaturan pengiriman berhasil disimpan");
     } catch (error) {
       const message =
@@ -716,7 +722,7 @@ export default function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Truck className="h-5 w-5" /> Pengiriman Instan (GrabExpress / Biteship)
+            <Truck className="h-5 w-5" /> Pengiriman Instan (GoSend / GrabExpress)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -761,11 +767,20 @@ export default function SettingsPage() {
                     }
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   >
-                    <option value="MOCK">Internal — simulasi ongkir &amp; driver</option>
+                    <option value="BITESHIP">
+                      Biteship — GoSend Instant / Same Day + GrabExpress
+                    </option>
+                    <option value="GRABEXPRESS">
+                      GrabExpress saja (via Biteship)
+                    </option>
+                    <option value="MOCK">
+                      Internal — simulasi ongkir &amp; driver (tanpa biaya)
+                    </option>
                   </select>
                   <p className="text-[11px] text-slate-500">
-                    Mode internal menghitung ongkir dan membuat driver
-                    simulasi, sehingga alur bisa dites tanpa biaya.
+                    Biteship menagih ongkir real-time ke akun kurir Anda.
+                    Pelanggan memilih GoSend Instant, GoSend Same Day, atau
+                    GrabExpress saat checkout.
                   </p>
                 </div>
 
@@ -792,17 +807,64 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                Integrasi kurir pihak ketiga (Biteship/GrabExpress) akan segera
-                hadir. Saat ini pengiriman berjalan dengan mode internal
-                (simulasi ongkir &amp; driver), tanpa API key.
+              {delivery.deliveryProvider !== "MOCK" && (
+                <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+                  <Label htmlFor="delivery-api-key">Biteship API Key</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="delivery-api-key"
+                      type="password"
+                      autoComplete="off"
+                      value={deliveryApiKey}
+                      onChange={(e) => {
+                        setDeliveryApiKey(e.target.value);
+                        setClearDeliveryApiKey(false);
+                      }}
+                      placeholder={
+                        delivery.hasApiKey
+                          ? `Tersimpan (${delivery.deliveryApiKeyMasked}) — isi untuk mengganti`
+                          : delivery.hasEnvApiKey
+                            ? "Memakai BITESHIP_API_KEY dari server"
+                            : "Isi API key Biteship"
+                      }
+                    />
+                    {delivery.hasApiKey && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setDeliveryApiKey("");
+                          setClearDeliveryApiKey(true);
+                        }}
+                        disabled={clearDeliveryApiKey}
+                      >
+                        {clearDeliveryApiKey ? "Akan dihapus" : "Hapus"}
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Ambil key di dashboard Biteship → Settings → API. Kunci
+                    hanya ditampilkan tersamar; biarkan kosong untuk
+                    mempertahankan kunci yang tersimpan.
+                    {delivery.hasEnvApiKey && !delivery.hasApiKey
+                      ? " Server sudah memiliki BITESHIP_API_KEY sebagai cadangan."
+                      : ""}
+                  </p>
+                </div>
+              )}
+
+              <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                Ongkir GoSend Instant, GoSend Same Day, dan GrabExpress dihitung
+                real-time dari koordinat outlet ke alamat pelanggan. Daftarkan
+                webhook <code>/api/webhooks/biteship</code> di dashboard
+                Biteship dengan header <code>X-Biteship-Signature</code> berisi
+                nilai <code>BITESHIP_WEBHOOK_SECRET</code>.
               </p>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
                 <p className="text-[11px] text-slate-500">
-                  Webhook status kurir: <code>/api/webhooks/delivery</code>
-                  {" "}— set <code>DELIVERY_WEBHOOK_SECRET</code> di server untuk
-                  provider nyata.
+                  Webhook status kurir: <code>/api/webhooks/biteship</code>
+                  {" "}— set <code>BITESHIP_WEBHOOK_SECRET</code> di server.
                 </p>
                 <Button
                   type="button"

@@ -6,7 +6,7 @@ import { branchService, type Branch } from "@/services/branch.service";
 import { billingService } from "@/services/billing.service";
 import { refreshBranchContext } from "@/hooks/use-branch-context";
 import { toast } from "sonner";
-import { Loader2, Plus, Store, Pencil, Power } from "lucide-react";
+import { Loader2, Plus, Store, Pencil, Power, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   PageHeader,
@@ -86,17 +86,57 @@ function LocationFields({
   form: BranchForm;
   onChange: (patch: Partial<BranchForm>) => void;
 }) {
+  const [locating, setLocating] = useState(false);
   const latError = coordinateError(form.latitude, "Latitude", -90, 90);
   const lngError = coordinateError(form.longitude, "Longitude", -180, 180);
 
+  const handleUseCurrentLocation = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      toast.error("Browser tidak mendukung geolokasi. Isi koordinat manual.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        onChange({
+          latitude: position.coords.latitude.toFixed(6),
+          longitude: position.coords.longitude.toFixed(6),
+        });
+        setLocating(false);
+        toast.success("Koordinat lokasi saat ini terisi");
+      },
+      () => {
+        setLocating(false);
+        toast.error("Gagal mengambil lokasi. Isi koordinat manual.");
+      },
+      { enableHighAccuracy: true, timeout: 10_000 }
+    );
+  };
+
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-      <div>
-        <p className="text-sm font-medium">Lokasi Penjemputan Kurir</p>
-        <p className="text-[11px] text-muted-foreground">
-          Titik asal kurir instan (GrabExpress/Biteship). Isi latitude &amp;
-          longitude agar cabang ini bisa melayani delivery.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">Lokasi Penjemputan Kurir</p>
+          <p className="text-[11px] text-muted-foreground">
+            Titik asal kurir instan (GoSend/GrabExpress via Biteship). Isi
+            latitude &amp; longitude agar cabang ini bisa melayani delivery.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={handleUseCurrentLocation}
+          disabled={locating}
+        >
+          {locating ? (
+            <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+          ) : (
+            <MapPin className="h-3.5 w-3.5 mr-1.5" />
+          )}
+          Ambil Koordinat Lokasi Saat Ini
+        </Button>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">

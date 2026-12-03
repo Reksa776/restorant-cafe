@@ -19,6 +19,14 @@ import { deliveryService } from "@/services/delivery/delivery.service";
 // tenant and rejects a branch without pickup coordinates.
 // ============================================================
 
+/** One parcel line; weight and declared value are what the courier prices. */
+const RateItemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  quantity: z.coerce.number().int().min(1).max(99).default(1),
+  value: z.coerce.number().min(0).max(100_000_000).default(0),
+  weightGram: z.coerce.number().int().min(1).max(50_000).default(250),
+});
+
 const RatesSchema = z
   .object({
     branchId: z.string().trim().min(1).optional(),
@@ -29,6 +37,8 @@ const RatesSchema = z
     postalCode: z.string().trim().max(20).optional(),
     courierCode: z.string().trim().max(40).optional(),
     serviceType: z.string().trim().max(40).optional(),
+    /** Cart lines; omitted → the provider's generic food parcel. */
+    items: z.array(RateItemSchema).max(30).optional(),
   })
   .refine((data) => Boolean(data.branchId || data.branchCode), {
     message: "branchId atau branchCode wajib diisi",
@@ -67,6 +77,7 @@ export async function POST(request: NextRequest) {
       },
       courierCode: data.courierCode ?? null,
       serviceType: data.serviceType ?? null,
+      items: data.items ?? null,
     });
 
     return successResponse(

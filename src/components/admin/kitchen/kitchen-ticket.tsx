@@ -10,6 +10,11 @@ import {
 } from "lucide-react";
 import type { Order } from "@/services/order.service";
 import { orderService } from "@/services/order.service";
+import {
+  courierAccentClass,
+  courierServiceLabel,
+  shipmentStatusLabel,
+} from "@/lib/delivery";
 import { getErrorMessage } from "@/lib/api-error-handler";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -181,6 +186,19 @@ export function KitchenTicket({
           {order.customer?.name && (
             <span className="text-xs text-muted-foreground truncate">
               {order.customer.name}
+            </span>
+          )}
+          {order.orderType === "DELIVERY" && order.shipment && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${courierAccentClass(
+                order.shipment.courierCode
+              )}`}
+            >
+              {courierServiceLabel(
+                order.shipment.courierCode,
+                order.shipment.serviceType
+              )}{" "}
+              · {shipmentStatusLabel(order.shipment.status)}
             </span>
           )}
         </div>

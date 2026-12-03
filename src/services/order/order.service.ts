@@ -981,6 +981,15 @@ export class OrderService {
         },
         courierCode: input.deliveryCourier ?? null,
         serviceType: input.deliveryService ?? null,
+        // Match the checkout quote: the parcel weight drives the fee. Item
+        // names/prices are not needed for the courier price itself (the
+        // declared value only matters for optional insurance, which is off).
+        items: input.items.map((item) => ({
+          name: "Menu",
+          quantity: item.quantity,
+          value: 50_000,
+          weightGram: 250,
+        })),
       });
 
       deliveryFee = quote.rate.fee;
@@ -1583,6 +1592,9 @@ export class OrderService {
               product: true,
             },
           },
+          // Courier booking so the list can show the "GoSend Instant · Mencari
+          // Driver" badge without opening each order.
+          shipment: true,
           payments: {
             select: {
               id: true,

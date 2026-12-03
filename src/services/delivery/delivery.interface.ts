@@ -85,6 +85,23 @@ export interface CancelShipmentInput {
 export interface DeliveryRateOptions {
   courierCode?: string | null;
   serviceType?: string | null;
+  /**
+   * Parcel lines for the quote. Weight and declared value change what the
+   * courier charges, so the real cart is sent instead of a dummy parcel.
+   * Omitted → one generic food parcel (provider default).
+   */
+  items?: ShipmentItem[] | null;
+}
+
+export interface ShipmentTracking {
+  /** Raw provider status (normalized by DeliveryService). */
+  status: string;
+  waybillId: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  driverPlate: string | null;
+  trackingUrl: string | null;
+  raw: unknown;
 }
 
 export interface DeliveryProviderClient {
@@ -96,4 +113,9 @@ export interface DeliveryProviderClient {
   ): Promise<DeliveryRate[]>;
   createShipment(input: CreateShipmentInput): Promise<CreateShipmentResult>;
   cancelShipment(input: CancelShipmentInput): Promise<void>;
+  /** Optional: pull the latest driver/status snapshot from the courier. */
+  trackShipment?(input: {
+    externalShipmentId: string | null;
+    waybillId: string | null;
+  }): Promise<ShipmentTracking>;
 }

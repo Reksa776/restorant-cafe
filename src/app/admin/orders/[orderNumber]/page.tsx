@@ -24,6 +24,10 @@ import api from "@/lib/axios";
 import { orderService, type Order } from "@/services/order.service";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
+import {
+  courierBrandName,
+  courierServiceLabel,
+} from "@/lib/delivery";
 import { OrderScanner } from "@/components/admin/order-scanner";
 import { BarcodePaymentFlow } from "@/components/admin/barcode-payment-flow";
 import { ApprovalActions } from "@/components/admin/orders/approval-actions";
@@ -413,8 +417,11 @@ export default function AdminOrderByNumberPage({
               <div className="space-y-1.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Kurir</span>
-                  <span className="font-medium capitalize">
-                    {shipment.courierCode} — {shipment.serviceType}
+                  <span className="font-medium">
+                    {courierServiceLabel(
+                      shipment.courierCode,
+                      shipment.serviceType
+                    )}
                   </span>
                 </div>
                 {shipment.driverName && (
@@ -494,7 +501,9 @@ export default function AdminOrderByNumberPage({
                 )}
                 {shipment?.status === "FAILED"
                   ? "Panggil Ulang Driver"
-                  : "Panggil Driver"}
+                  : shipment
+                    ? `Panggil Driver ${courierBrandName(shipment.courierCode)}`
+                    : "Panggil Driver"}
               </Button>
             )}
           </CardContent>

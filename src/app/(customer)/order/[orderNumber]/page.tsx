@@ -23,6 +23,7 @@ import { QrCodeDisplay } from "@/components/qr-code-display";
 import { StatusBadge } from "@/components/ui/saas-surface";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import type { RealtimeEvent } from "@/lib/realtime/types";
+import { courierServiceLabel } from "@/lib/delivery";
 
 // ============================================================
 // Types
@@ -111,7 +112,7 @@ const SHIPMENT_STATUS_META: Record<
 > = {
   PENDING: { label: "Menunggu Kurir", cls: "bg-slate-100 text-slate-600" },
   ALLOCATING: { label: "Mencari Driver", cls: "bg-amber-100 text-amber-700" },
-  PICKING_UP: { label: "Driver Menuju Resto", cls: "bg-blue-100 text-blue-700" },
+  PICKING_UP: { label: "Driver Menuju Outlet", cls: "bg-blue-100 text-blue-700" },
   IN_DELIVERY: { label: "Sedang Diantar", cls: "bg-indigo-100 text-indigo-700" },
   DELIVERED: { label: "Terkirim", cls: "bg-emerald-100 text-emerald-700" },
   CANCELLED: { label: "Dibatalkan", cls: "bg-rose-100 text-rose-700" },
@@ -698,8 +699,11 @@ export default function OrderTrackingPage({
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-500">Kurir</span>
-                <span className="font-medium capitalize">
-                  {order.shipment.courierCode} — {order.shipment.serviceType}
+                <span className="font-medium">
+                  {courierServiceLabel(
+                    order.shipment.courierCode,
+                    order.shipment.serviceType
+                  )}
                 </span>
               </div>
 
