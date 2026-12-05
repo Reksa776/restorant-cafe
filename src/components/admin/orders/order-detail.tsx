@@ -160,17 +160,19 @@ export function OrderDetail({
     {
       status: "CONFIRMED",
       label: "Pesanan dikonfirmasi",
-      done: ["Dikonfirmasi", "Sedang Diproses", "Siap", "Selesai"].includes(order.status),
+      done: ["CONFIRMED", "PROCESSING", "READY", "COMPLETED"].includes(
+        order.status
+      ),
     },
     {
       status: "PROCESSING",
       label: "Pesanan sedang diproses",
-      done: ["Sedang Diproses", "Siap", "Selesai"].includes(order.status),
+      done: ["PROCESSING", "READY", "COMPLETED"].includes(order.status),
     },
     {
       status: "READY",
       label: "Pesanan siap",
-      done: ["Siap", "Selesai"].includes(order.status),
+      done: ["READY", "COMPLETED"].includes(order.status),
     },
     {
       status: "COMPLETED",

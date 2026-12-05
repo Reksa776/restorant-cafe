@@ -21,6 +21,7 @@ import {
   Store,
 } from "lucide-react";
 import type { Order } from "@/services/order.service";
+import type { OrderStatusValue } from "@/lib/order-status";
 import {
   courierAccentClass,
   courierServiceLabel,
@@ -133,7 +134,7 @@ const MAX_VISIBLE_ITEMS = 3;
 interface OrderCardProps {
   order: Order;
   onDetail: (order: Order) => void;
-  onStatusChange: (orderId: string, status: string) => void;
+  onStatusChange: (orderId: string, status: OrderStatusValue) => void;
   onMarkPaid: (paymentId: string, orderId: string) => void;
   isUpdating: boolean;
 }
@@ -409,7 +410,7 @@ export function OrderCard({
             <>
               <Button
                 size="sm"
-                onClick={() => onStatusChange(order.id, "Dikonfirmasi")}
+                onClick={() => onStatusChange(order.id, "CONFIRMED")}
                 disabled={isUpdating}
                 className="flex-1"
               >
@@ -419,7 +420,7 @@ export function OrderCard({
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={() => onStatusChange(order.id, "Dibatalkan")}
+                onClick={() => onStatusChange(order.id, "CANCELLED")}
                 disabled={isUpdating || isPaid}
                 title={
                   isPaid
@@ -435,7 +436,7 @@ export function OrderCard({
           {isConfirmed && (
             <Button
               size="sm"
-              onClick={() => onStatusChange(order.id, "Sedang Diproses")}
+              onClick={() => onStatusChange(order.id, "PROCESSING")}
               disabled={isUpdating}
               className="flex-1"
             >
@@ -447,7 +448,7 @@ export function OrderCard({
           {isProcessing && (
             <Button
               size="sm"
-              onClick={() => onStatusChange(order.id, "Siap")}
+              onClick={() => onStatusChange(order.id, "READY")}
               disabled={isUpdating}
               className="flex-1 bg-orange-500 hover:bg-orange-600"
             >
@@ -459,7 +460,7 @@ export function OrderCard({
           {isReady && (
             <Button
               size="sm"
-              onClick={() => onStatusChange(order.id, "Selesai")}
+              onClick={() => onStatusChange(order.id, "COMPLETED")}
               disabled={isUpdating}
               className="flex-1 bg-green-500 hover:bg-green-600"
             >
@@ -484,7 +485,7 @@ export function OrderCard({
             </Button>
             <Button
               size="sm"
-              onClick={() => onStatusChange(order.id, "Selesai")}
+              onClick={() => onStatusChange(order.id, "COMPLETED")}
               disabled={isUpdating}
               className="flex-1 bg-brand-primary hover:bg-brand-primary/90 text-brand-primary-foreground"
             >

@@ -15,6 +15,7 @@ import type {
   UpdateOrderStatusInput,
   GetOrdersInput,
 } from "./order.types";
+import type { OrderStatusValue } from "@/lib/order-status";
 import { normalizePhone } from "@/lib/phone";
 import { emitRealtime } from "@/lib/realtime/bus";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
@@ -49,7 +50,10 @@ import {
 // Constants
 // ============================================================
 
-const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
+const VALID_STATUS_TRANSITIONS: Record<
+  "PENDING" | OrderStatusValue,
+  OrderStatusValue[]
+> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PROCESSING", "CANCELLED"],
   PROCESSING: ["READY", "CANCELLED"],
@@ -1885,7 +1889,10 @@ export class OrderService {
     const allowedTransitions = VALID_STATUS_TRANSITIONS[order.status] || [];
     if (!allowedTransitions.includes(input.status)) {
       throw new ConflictError(
-        `Cannot transition from ${order.status} to ${input.status}`
+        `Status pesanan tidak dapat diubah dari ${order.status} ke ${input.status}. ` +
+          (allowedTransitions.length > 0
+            ? `Transisi yang diizinkan: ${allowedTransitions.join(", ")}.`
+            : `Status ${order.status} sudah final dan tidak dapat diubah lagi.`)
       );
     }
 
@@ -1916,10 +1923,8 @@ export class OrderService {
       async (tx) => {
         const updated = await tx.order.updateMany({
           where: { id, status: order.status },
-        data: {
-          status: input.status as "PENDING" | "CONFIRMED" | "PROCESSING" | "READY" | "COMPLETED" | "CANCELLED",
-        },
-      });
+          data: { status: input.status },
+        });
 
       if (updated.count === 0) {
         throw new ConflictError(
@@ -1996,7 +2001,7 @@ export class OrderService {
       await tx.orderStatusHistory.create({
         data: {
           orderId: id,
-          status: input.status as "PENDING" | "CONFIRMED" | "PROCESSING" | "READY" | "COMPLETED" | "CANCELLED",
+          status: input.status,
           notes: input.notes,
           changedBy,
         },

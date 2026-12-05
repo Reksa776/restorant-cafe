@@ -2,6 +2,7 @@
 
 import { UtensilsCrossed, ChefHat, PackageCheck } from "lucide-react";
 import type { Order } from "@/services/order.service";
+import type { OrderStatusValue } from "@/lib/order-status";
 import { KitchenTicket } from "./kitchen-ticket";
 
 // ============================================================
@@ -19,12 +20,10 @@ interface ColumnDef {
   /** Which statuses belong in this column. */
   statuses: string[];
   /** Action button config — derived per-ticket based on current status. */
-  getAction: (
-    order: Order
-  ) => {
+  getAction: (order: Order) => {
     label: string;
-    targetStatus: string;
-    intermediateStatus?: string;
+    targetStatus: OrderStatusValue;
+    intermediateStatus?: OrderStatusValue;
   };
 }
 

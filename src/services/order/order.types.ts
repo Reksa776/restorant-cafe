@@ -1,4 +1,8 @@
 import { z } from "zod/v4";
+import {
+  ORDER_STATUSES,
+  normalizeOrderStatus,
+} from "@/lib/order-status";
 
 // ============================================================
 // Validation Schemas
@@ -232,8 +236,25 @@ export const CreateCustomerOrderSchema = z.object({
 });
 
 export const UpdateOrderStatusSchema = z.object({
-  status: z.enum(["CONFIRMED", "PROCESSING", "READY", "COMPLETED", "CANCELLED"]),
-  notes: z.string().optional(),
+  /**
+   * Normalize BEFORE the enum check: a client may send `"completed"` or
+   * `" Selesai "` and still reach the same, clearly-explained validation
+   * result instead of an accidental enum failure.
+   */
+  status: z.preprocess(
+    normalizeOrderStatus,
+    z.enum(ORDER_STATUSES, {
+      error: () =>
+        `Status pesanan tidak valid. Gunakan salah satu nilai: ${ORDER_STATUSES.join(
+          ", "
+        )}.`,
+    })
+  ),
+  notes: z
+    .string()
+    .trim()
+    .max(1000, "Catatan maksimal 1000 karakter")
+    .optional(),
 });
 
 export const GetOrdersSchema = z.object({

@@ -6,6 +6,7 @@
 // ============================================================
 import api from "@/lib/axios";
 import type { Payment } from "@/services/payment.service";
+import type { OrderStatusValue } from "@/lib/order-status";
 
 export interface OrderItem {
   productId: string;
@@ -161,7 +162,7 @@ export const orderService = {
 
   async updateOrderStatus(
     id: string,
-    status: string,
+    status: OrderStatusValue,
     notes?: string
   ): Promise<Order & { whatsappTriggered?: boolean }> {
     const response = await api.patch(`/orders/${id}/status`, { status, notes });

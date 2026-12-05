@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { Order } from "@/services/order.service";
 import { orderService } from "@/services/order.service";
+import type { OrderStatusValue } from "@/lib/order-status";
 import {
   courierAccentClass,
   courierServiceLabel,
@@ -104,11 +105,11 @@ interface KitchenTicketProps {
   /** What the action button does for this ticket. */
   action: {
     label: string;
-    /** The target status to send to the API. */
-    targetStatus: string;
+    /** The target status to send to the API (exact enum value). */
+    targetStatus: OrderStatusValue;
     /** If the order needs a two-step transition (PENDING→CONFIRMED→PROCESSING),
      *  provide the intermediate step. The component handles both in sequence. */
-    intermediateStatus?: string;
+    intermediateStatus?: OrderStatusValue;
   };
   /** Visual accent class for the column header area. */
   accentClass?: string;

@@ -2,8 +2,9 @@ import { NextRequest } from "next/server";
 import { orderService } from "@/services/order/order.service";
 import { UpdateOrderStatusSchema } from "@/services/order/order.types";
 import { successResponse, errorResponse } from "@/lib/api-response";
-import { AppError, ValidationError } from "@/lib/errors";
+import { AppError } from "@/lib/errors";
 import { requireRoles, branchHintFrom, authorizedBranches } from "@/lib/auth-helpers";
+import { ORDER_STATUS_HINT } from "@/lib/order-status";
 
 export async function PATCH(
   request: NextRequest,
@@ -17,7 +18,21 @@ export async function PATCH(
 
     const parsed = UpdateOrderStatusSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.message);
+      // Translate the raw Zod issue into a message the cashier can act on.
+      // The `status` case is by far the most common (a UI sending a display
+      // label instead of the enum), so it gets the explicit allowed list.
+      const issues = parsed.error.issues.map((issue) => ({
+        field: issue.path.join(".") || "body",
+        message: issue.message,
+      }));
+      const hasStatusIssue = parsed.error.issues.some(
+        (issue) => issue.path[0] === "status"
+      );
+      const message = hasStatusIssue
+        ? `Status pesanan tidak valid. ${ORDER_STATUS_HINT}`
+        : issues[0]?.message || "Data permintaan tidak valid.";
+
+      return errorResponse(message, "VALIDATION_ERROR", 400, issues);
     }
 
     const result = await orderService.updateOrderStatus(

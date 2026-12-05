@@ -18,6 +18,7 @@ import {
   type NormalizedApiError,
 } from "@/lib/api-error-handler";
 import { notifyShiftNotOpen } from "@/lib/notify-shift";
+import type { OrderStatusValue } from "@/lib/order-status";
 import { Button } from "@/components/ui/button";
 import { OrderSummary } from "@/components/admin/orders/order-summary";
 import { OrderFilters } from "@/components/admin/orders/order-filters";
@@ -222,7 +223,10 @@ export default function OrdersPage() {
     if (!open) setAutoPrintOrder(null);
   }, []);
 
-  const handleStatusUpdate = async (orderId: string, status: string) => {
+  const handleStatusUpdate = async (
+    orderId: string,
+    status: OrderStatusValue
+  ) => {
     setIsUpdating(true);
     try {
       const result = await orderService.updateOrderStatus(orderId, status);
