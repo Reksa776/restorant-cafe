@@ -19,12 +19,13 @@ import {
   Store,
   Truck,
   UtensilsCrossed,
+  AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/axios";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import { useBranchStock } from "@/hooks/use-branch-stock";
-import { getErrorMessage } from "@/lib/api-error-handler";
+import { getErrorMessage, getApiIssues } from "@/lib/api-error-handler";
 import {
   BranchChangeDialog,
   BranchSheet,
@@ -194,6 +195,10 @@ export default function CheckoutPage() {
   const [tables, setTables] = useState<Table[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState<"form" | "creating" | "paying">("form");
+  // Specific, persistent failure message (validation / stock / server). A
+  // toast alone disappears; the customer must be able to read WHY the order
+  // was rejected and which field needs fixing.
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // DINE-IN checkout offers exactly two methods: QRIS (default) and Kasir.
   const [paymentMethod, setPaymentMethod] = useState<"QRIS" | "KASIR">("QRIS");
@@ -603,6 +608,24 @@ export default function CheckoutPage() {
     // dine-in (walk-in customers may not know their table yet).
     const effectiveTableId = tableContext?.tableId || tableId;
 
+    // Tenant/branch scope the payload can honestly claim. `restaurantId` from
+    // the cart is NOT always set (a customer who entered through a QR table
+    // link never visits the menu loader that stores it), so fall back to the
+    // QR table's tenant and the picked branch. The server also resolves the
+    // tenant from the storefront host — this is only a hint.
+    const effectiveRestaurantId =
+      tableContext?.restaurantId ??
+      restaurantId ??
+      customerBranch?.restaurantId ??
+      undefined;
+    const effectiveBranchId =
+      tableContext?.branchId ?? customerBranch?.branchId ?? undefined;
+    const effectiveTableIdForOrder =
+      tableContext?.tableId ||
+      (orderType === "DINE_IN" && effectiveTableId
+        ? effectiveTableId
+        : undefined);
+
     if (orderType === "DELIVERY") {
       if (deliveryAddress.trim().length < 5) {
         toast.error("Alamat pengantaran wajib diisi (minimal 5 karakter)");
@@ -638,6 +661,7 @@ export default function CheckoutPage() {
     }
 
     setIsSubmitting(true);
+    setSubmitError(null);
     setStep("creating");
 
     try {
@@ -686,25 +710,33 @@ export default function CheckoutPage() {
       // the user; the server re-validates the promo against the DB and
       // recomputes the discount (quota/per-customer consumed atomically
       // with the order, never by the preview).
+      // Only send fields that actually HAVE a value. Sending `null` for an
+      // optional field (tableId, notes, deliveryNotes, …) used to fail the
+      // server schema's UUID/string checks and blocked the order.
       const orderData: Record<string, unknown> = {
         customerName: customerName.trim(),
-        customerPhone: customerPhone.trim() || null,
+        ...(customerPhone.trim()
+          ? { customerPhone: customerPhone.trim() }
+          : {}),
         orderType,
         // Send the tenant so tableless (TAKEAWAY/DELIVERY) guest orders are
         // never resolved to a different active restaurant.
-        restaurantId,
+        ...(effectiveRestaurantId
+          ? { restaurantId: effectiveRestaurantId }
+          : {}),
         // Branch scope: QR table wins; otherwise the branch the customer
         // picked (or explicitly left unset for legacy no-branch flows).
-        branchCode: checkoutBranchCode,
-        tableId:
-          tableContext?.tableId ||
-          (orderType === "DINE_IN" && effectiveTableId
-            ? effectiveTableId
-            : undefined),
-        visitorCount: tableContext?.visitorCount || undefined,
-        notes: notes.trim() || undefined,
+        ...(checkoutBranchCode ? { branchCode: checkoutBranchCode } : {}),
+        ...(effectiveBranchId ? { branchId: effectiveBranchId } : {}),
+        ...(effectiveTableIdForOrder
+          ? { tableId: effectiveTableIdForOrder }
+          : {}),
+        ...(tableContext?.visitorCount
+          ? { visitorCount: tableContext.visitorCount }
+          : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
         items: orderItems,
-        paymentMethod: isDineIn ? paymentMethod : undefined,
+        ...(isDineIn ? { paymentMethod } : {}),
         // DELIVERY: the server re-quotes from these coordinates and ignores
         // any client fee. Courier/service only hint which quoted rate to use.
         ...(orderType === "DELIVERY" && selectedDeliveryRate
@@ -712,7 +744,9 @@ export default function CheckoutPage() {
               deliveryAddress: deliveryAddress.trim(),
               deliveryLatitude: Number(deliveryLatitude),
               deliveryLongitude: Number(deliveryLongitude),
-              deliveryNotes: deliveryNotes.trim() || undefined,
+              ...(deliveryNotes.trim()
+                ? { deliveryNotes: deliveryNotes.trim() }
+                : {}),
               deliveryCourier: selectedDeliveryRate.courierCode,
               deliveryService: selectedDeliveryRate.serviceType,
             }
@@ -762,25 +796,29 @@ export default function CheckoutPage() {
           // No payment URL — redirect to order tracking
           router.push(`/order/${orderNumber}`);
         }
-      } catch {
+      } catch (paymentError: unknown) {
         // Payment creation failed — order still exists, redirect to order page
         toast.success("Pesanan berhasil dibuat!");
-        if (isDineIn) {
-          toast.error(
-            "Gagal membuat pembayaran QRIS. Silakan coba lagi atau bayar di kasir."
-          );
-        } else {
-          toast.error(
-            "Gagal membuat pembayaran. Silakan bayar dari halaman pesanan."
-          );
-        }
+        const paymentMessage =
+          getErrorMessage(paymentError) ||
+          (isDineIn
+            ? "Gagal membuat pembayaran QRIS. Silakan coba lagi atau bayar di kasir."
+            : "Gagal membuat pembayaran. Silakan bayar dari halaman pesanan.");
+        toast.error(paymentMessage);
         router.push(`/order/${orderNumber}`);
       }
     } catch (error: unknown) {
       setStep("form");
       // Prefer the server's message (e.g. "Produk sudah habis / stok tidak
-      // mencukupi") so stale-cart stock failures are clear to the customer.
-      const message = getErrorMessage(error) || "Gagal membuat pesanan";
+      // mencukupi" or the exact invalid field) so the customer knows what to
+      // fix. Fall back to the field-level issues when a message is absent.
+      const issues = getApiIssues(error);
+      const message =
+        getErrorMessage(error) ||
+        (issues.length > 0
+          ? issues.map((issue) => `${issue.field}: ${issue.message}`).join("; ")
+          : "Gagal membuat pesanan. Periksa kembali data pesanan Anda lalu coba lagi.");
+      setSubmitError(message);
       toast.error(message);
     } finally {
       setIsSubmitting(false);
@@ -1611,6 +1649,22 @@ export default function CheckoutPage() {
       ) : (
         <div className="bg-slate-50 rounded-lg p-3 text-xs text-slate-500 text-center">
           Pembayaran diproses oleh iPaymu. Anda akan dialihkan ke halaman pembayaran setelah pesanan dibuat.
+        </div>
+      )}
+
+      {/* Specific submit failure (validation / stock / server) */}
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 space-y-1">
+              <p className="font-semibold">Pesanan belum bisa dibuat</p>
+              <p className="leading-relaxed">{submitError}</p>
+            </div>
+          </div>
         </div>
       )}
 

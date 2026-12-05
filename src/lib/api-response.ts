@@ -10,6 +10,12 @@ interface ErrorResponse {
   success: false;
   message: string;
   error: string;
+  /**
+   * Field-level validation details (optional). Lets the UI point at the exact
+   * input that failed instead of showing an opaque message — the public order
+   * endpoint returns `{ field, message }[]` for Zod rejections.
+   */
+  issues?: Array<{ field: string; message: string }>;
 }
 
 interface PaginatedData<T> {
@@ -33,12 +39,18 @@ export function createdResponse<T>(data: T, message: string = "Created successfu
   return successResponse(data, message, 201);
 }
 
-export function errorResponse(message: string, error: string = "ERROR", status: number = 500) {
+export function errorResponse(
+  message: string,
+  error: string = "ERROR",
+  status: number = 500,
+  issues?: Array<{ field: string; message: string }>
+) {
   const body: ErrorResponse = {
     success: false,
     message,
     error,
   };
+  if (issues && issues.length > 0) body.issues = issues;
   return NextResponse.json(body, { status });
 }
 

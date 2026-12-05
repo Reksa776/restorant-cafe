@@ -49,6 +49,37 @@ export function getErrorMessage(error: unknown): string | null {
   return err?.response?.data?.message ?? null;
 }
 
+export interface ApiIssue {
+  field: string;
+  message: string;
+}
+
+/**
+ * Field-level validation issues from the standard error envelope
+ * (`response.data.issues`, returned by the public order endpoint for Zod
+ * rejections). Returns an empty array when the error carries none.
+ */
+export function getApiIssues(error: unknown): ApiIssue[] {
+  const data = (
+    error as { response?: { data?: { issues?: unknown } } }
+  )?.response?.data;
+  const issues = data?.issues;
+  if (!Array.isArray(issues)) return [];
+
+  return issues.flatMap((issue) => {
+    if (!issue || typeof issue !== "object") return [];
+    const field = (issue as { field?: unknown }).field;
+    const message = (issue as { message?: unknown }).message;
+    if (typeof message !== "string" || message.trim() === "") return [];
+    return [
+      {
+        field: typeof field === "string" && field ? field : "body",
+        message,
+      },
+    ];
+  });
+}
+
 /**
  * The semantic error code from the standard `{ success, message, error }`
  * envelope (`response.data.error`), e.g. "SHIFT_NOT_OPEN", "ALREADY_PAID",

@@ -7,6 +7,34 @@ import type {
 } from "../../payment.types";
 import { PaymentError } from "@/lib/errors";
 
+/**
+ * Public storefront origin used for the gateway's return/notify/cancel URLs.
+ *
+ * A missing/blank NEXT_PUBLIC_APP_URL used to render "undefined/payment/...",
+ * which the gateway rejects as an invalid URL (and every payment creation
+ * failed after the order was already created). Resolve a real absolute URL,
+ * strip a trailing slash so there is never a double slash, and fall back
+ * through the other public-origin variables before localhost.
+ */
+function resolvePublicBaseUrl(): string {
+  const candidates = [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.AUTH_URL,
+    process.env.NEXTAUTH_URL,
+  ];
+  for (const candidate of candidates) {
+    const value = (candidate || "").trim().replace(/\/+$/, "");
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "http:" || url.protocol === "https:") return value;
+    } catch {
+      // Not an absolute URL — try the next candidate.
+    }
+  }
+  return "http://localhost:3000";
+}
+
 export class IpaymuProvider implements PaymentProvider {
   private va: string;
   private apiKey: string;
@@ -163,6 +191,9 @@ export class IpaymuProvider implements PaymentProvider {
       const buyerPhone = (input.customerPhone || "081000000000").replace(/\D/g, "");
       const buyerEmail = input.customerEmail || "customer@example.com";
 
+      // One validated origin for every gateway callback URL.
+      const appBaseUrl = resolvePublicBaseUrl();
+
       const body: Record<string, unknown> = {
         name: input.customerName,
         phone: buyerPhone,
@@ -173,9 +204,9 @@ export class IpaymuProvider implements PaymentProvider {
         product: input.items.map((item) => item.name),
         qty: input.items.map((item) => String(item.quantity)),
         price: input.items.map((item) => String(item.price)),
-        returnUrl: `${process.env.NEXT_PUBLIC_APP_URL}/payment/callback`,
-        notifyUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/webhooks/ipaymu`,
-        cancelUrl: `${process.env.NEXT_PUBLIC_APP_URL}/order/${input.orderNumber}`,
+        returnUrl: `${appBaseUrl}/payment/callback`,
+        notifyUrl: `${appBaseUrl}/api/webhooks/ipaymu`,
+        cancelUrl: `${appBaseUrl}/order/${input.orderNumber}`,
         referenceId: input.orderNumber,
         account: this.va,
       };

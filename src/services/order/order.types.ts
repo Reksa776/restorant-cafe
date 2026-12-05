@@ -27,7 +27,15 @@ export const OrderItemInputSchema = z.object({
   quantity: z.number().int().positive(),
   selections: z.array(OrderSelectionSchema).optional(),
   addons: z.array(OrderAddonSchema).optional(),
-  notes: z.string().optional(),
+  /** Empty strings unify with "not provided" (see optionalText above). */
+  notes: z
+    .string()
+    .nullish()
+    .transform((value) => {
+      const trimmed = value?.trim();
+      return trimmed ? trimmed : undefined;
+    })
+    .optional(),
 });
 
 export const CreateOrderSchema = z.object({
@@ -41,42 +49,133 @@ export const CreateOrderSchema = z.object({
 });
 
 /**
+ * Optional free-text field.
+ *
+ * The storefront sends `undefined` for inputs the customer never touched, but
+ * a cleared input, a persisted cart record or a third-party caller can just as
+ * easily produce `null`, `""` or a whitespace-only string. All of these mean
+ * "not provided" and must NOT fail a UUID/string/min-length check — otherwise
+ * a perfectly valid dine-in/takeaway order is rejected before the server can
+ * derive the tenant from the QR table or the storefront host.
+ *
+ * Real values are trimmed; empty values normalize to `undefined`.
+ */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => {
+      if (value === null || value === undefined) return undefined;
+      const trimmed = value.trim();
+      return trimmed === "" ? undefined : trimmed;
+    })
+    // Keeps the field OPTIONAL in the inferred input/output type (the
+    // transform alone would make it a required key holding `undefined`).
+    .optional();
+
+/**
+ * Optional coordinate that accepts a number OR a numeric string, while
+ * `null` / `""` / whitespace normalize to `undefined`.
+ *
+ * This matters: `z.coerce.number()` alone turns `null` and `""` into `0`, so a
+ * delivery order with a blank latitude would silently be quoted from 0,0
+ * (Gulf of Guinea) instead of failing with "koordinat wajib diisi".
+ */
+const optionalCoordinate = (
+  min: number,
+  max: number,
+  label: string
+) =>
+  z
+    .preprocess(
+      (value) => {
+        if (value === null || value === undefined) return undefined;
+        if (typeof value === "string") {
+          const trimmed = value.trim();
+          return trimmed === "" ? undefined : trimmed;
+        }
+        return value;
+      },
+      z.coerce
+        .number()
+        .refine(
+          (value) =>
+            Number.isFinite(value) && value >= min && value <= max,
+          `${label} harus berupa angka antara ${min} dan ${max}`
+        )
+        .optional()
+    )
+    .optional();
+
+/**
  * Public customer order creation schema.
  * Does NOT require customerId — server creates/finds customer.
  */
 export const CreateCustomerOrderSchema = z.object({
-  customerName: z.string().min(1, "Nama harus diisi"),
-  customerPhone: z.string().optional().nullable(),
+  customerName: z.string().trim().min(1, "Nama harus diisi"),
+  customerPhone: optionalText(40),
+  /** Accepted for compatibility, never persisted (orders have no email). */
+  customerEmail: optionalText(191),
   orderType: z.enum(["DINE_IN", "TAKEAWAY", "DELIVERY"]).default("DINE_IN"),
-  tableId: z.string().optional(),
+  /** Optional — a walk-in dine-in customer may not know their table yet. */
+  tableId: optionalText(64),
   /**
    * Restaurant scope for tableless (TAKEAWAY/DELIVERY) guest orders. The
    * server validates it against an active restaurant and prefers the
    * authenticated customer's session restaurant when available — this body
    * field is a client hint only, never trusted blindly.
    */
-  restaurantId: z.string().optional(),
+  restaurantId: optionalText(64),
   /**
    * Branch scope for tableless (TAKEAWAY/DELIVERY or picked-branch) orders.
    * A client hint only — the server resolves it to a real ACTIVE branch
    * that belongs to the resolved restaurant and compares the two; table
    * context always overrides this value.
    */
-  branchCode: z.string().trim().min(1).max(50).optional(),
-  visitorCount: z.number().int().min(1).max(100).optional(),
-  notes: z.string().optional(),
+  branchId: optionalText(64),
+  branchCode: optionalText(50),
+  visitorCount: z
+    .preprocess(
+      (value) => {
+        if (value === null || value === undefined) return undefined;
+        if (typeof value === "string") {
+          const trimmed = value.trim();
+          return trimmed === "" ? undefined : trimmed;
+        }
+        return value;
+      },
+      z.coerce
+        .number()
+        .int("Jumlah pengunjung harus bilangan bulat")
+        .min(1, "Jumlah pengunjung minimal 1")
+        .max(100, "Jumlah pengunjung maksimal 100")
+        .optional()
+    )
+    .optional(),
+  notes: optionalText(2000),
   /**
    * DELIVERY destination. Required when orderType = DELIVERY: the server
    * validates the branch has an origin, quotes the courier and RECOMPUTES the
    * fee — the client can never send its own deliveryFee.
    */
-  deliveryAddress: z.string().trim().min(5).max(500).optional(),
-  deliveryLatitude: z.coerce.number().min(-90).max(90).optional(),
-  deliveryLongitude: z.coerce.number().min(-180).max(180).optional(),
-  deliveryNotes: z.string().trim().max(300).optional(),
+  deliveryAddress: optionalText(500),
+  deliveryLatitude: optionalCoordinate(-90, 90, "Latitude"),
+  deliveryLongitude: optionalCoordinate(-180, 180, "Longitude"),
+  deliveryNotes: optionalText(300),
   /** Courier/service the customer picked from the server quote (hints only). */
-  deliveryCourier: z.string().trim().max(40).optional(),
-  deliveryService: z.string().trim().max(40).optional(),
+  deliveryCourier: optionalText(40),
+  deliveryService: optionalText(40),
+  /**
+   * Compatibility aliases accepted from older/custom checkout clients. They
+   * are only courier/service HINTS; the server re-quotes and re-books with its
+   * own provider, so a client can never choose the billed courier. Any
+   * `courierProvider` value is accepted and ignored (server-configured).
+   */
+  courierCompany: optionalText(40),
+  courierType: optionalText(40),
+  courierProvider: optionalText(40),
   items: z
     .array(OrderItemInputSchema)
     .min(1, "Minimal 1 item harus dipilih"),
@@ -86,13 +185,17 @@ export const CreateCustomerOrderSchema = z.object({
    * gateway call). TAKEAWAY/DELIVERY must NOT send this field — the server
    * rejects it so their legacy gateway flow stays untouched.
    */
-  paymentMethod: z.enum(["QRIS", "KASIR"]).optional(),
+  paymentMethod: z
+    .enum(["QRIS", "KASIR"])
+    .nullish()
+    .transform((value) => value ?? undefined)
+    .optional(),
   /**
    * Optional promo code (F3). Using a promo REQUIRES the logged-in
    * customer — the discount is always computed server-side from the DB
    * (never trusted from the client).
    */
-  promoCode: z.string().trim().min(1).max(50).optional(),
+  promoCode: optionalText(50),
 }).superRefine((value, ctx) => {
   // DELIVERY needs a real destination, coordinates for the courier quote and
   // a reachable recipient phone (the driver calls it). Enforced here so a

@@ -1,6 +1,10 @@
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { orderService } from "@/services/order/order.service";
-import { CreateCustomerOrderSchema } from "@/services/order/order.types";
+import {
+  CreateCustomerOrderSchema,
+  type CreateCustomerOrderInput,
+} from "@/services/order/order.types";
 import { createdResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { assertRateLimit, rateLimitKey } from "@/lib/rate-limit";
@@ -18,15 +22,48 @@ export async function POST(request: NextRequest) {
     // Anti-abuse: bound order creation per client (M2).
     assertRateLimit(rateLimitKey("public-order-create", request), 30, 60_000);
 
-    const body = await request.json();
+    // A malformed body must never surface as an opaque 500.
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      throw new ValidationError("Format permintaan tidak valid (JSON tidak terbaca).");
+    }
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      throw new ValidationError("Format permintaan tidak valid.");
+    }
+    const body = rawBody as Record<string, unknown>;
 
     // Validate input with Zod
     const parsed = CreateCustomerOrderSchema.safeParse(body);
     if (!parsed.success) {
-      throw new ValidationError(parsed.error.message);
+      // Return the exact fields that failed so the checkout can show a
+      // specific message instead of "Failed to create order".
+      const issues = parsed.error.issues.map((issue) => ({
+        field: issue.path.join(".") || "body",
+        message: issue.message,
+      }));
+      const detail = issues
+        .map((issue) => `${fieldLabel(issue.field)}: ${issue.message}`)
+        .join("; ");
+      return errorResponse(
+        detail
+          ? `Data pesanan belum lengkap atau tidak valid — ${detail}`
+          : "Data pesanan tidak valid.",
+        "VALIDATION_ERROR",
+        400,
+        issues
+      );
     }
 
-    const input = parsed.data;
+    // Compatibility aliases (older/custom clients send courierCompany /
+    // courierType). They are hints only — the server still re-quotes.
+    const input: CreateCustomerOrderInput = {
+      ...parsed.data,
+      deliveryCourier:
+        parsed.data.deliveryCourier ?? parsed.data.courierCompany,
+      deliveryService: parsed.data.deliveryService ?? parsed.data.courierType,
+    };
 
     // Determine restaurantId and branchId — NEVER trust the client alone:
     // 1. tableId wins (server-validated; branch is derived from the table)
@@ -84,13 +121,18 @@ export async function POST(request: NextRequest) {
     // Resolve a client-hinted branchCode only when the table did not already
     // pin the branch. The code must map to an ACTIVE branch that belongs to
     // the resolved restaurant — never trusted blindly.
-    if (!branchId && input.branchCode) {
+    if (!branchId && (input.branchCode || input.branchId)) {
       const { prisma } = await import("@/lib/prisma");
       const branch = await prisma.branch.findFirst({
         where: {
           restaurantId,
-          code: input.branchCode,
           isActive: true,
+          // A branchCode is the public/storefront handle; branchId is the
+          // explicit id some clients send. Both resolve to the SAME active
+          // branch of the resolved tenant — never trusted as-is.
+          ...(input.branchCode
+            ? { code: input.branchCode }
+            : { id: input.branchId as string }),
         },
         select: { id: true },
       });
@@ -157,7 +199,81 @@ export async function POST(request: NextRequest) {
     if (error instanceof AppError) {
       return errorResponse(error.message, error.code, error.statusCode);
     }
-    console.error("Error creating order:", error);
-    return errorResponse("Failed to create order", "INTERNAL_ERROR", 500);
+
+    // Full detail (including the Prisma stack/meta) in the server log — the
+    // customer only ever sees a safe, actionable message.
+    console.error("[POST /api/public/orders]", error);
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      switch (error.code) {
+        case "P2022":
+          // Schema drift: code writes a column the database does not have.
+          // Almost always a migration that was not deployed.
+          console.error(
+            "[POST /api/public/orders] Schema drift (P2022). Run `prisma migrate deploy`.",
+            error.meta
+          );
+          return errorResponse(
+            "Skema database belum sinkron dengan aplikasi. Hubungi admin untuk menjalankan migrasi database (prisma migrate deploy) lalu coba lagi.",
+            "DATABASE_SCHEMA_OUT_OF_SYNC",
+            500
+          );
+        case "P2002":
+          return errorResponse(
+            "Pesanan bentrok dengan data yang sudah tersimpan. Muat ulang halaman lalu coba lagi.",
+            "DUPLICATE_ORDER_DATA",
+            409
+          );
+        case "P2003":
+          return errorResponse(
+            "Pesanan merujuk data yang sudah tidak tersedia (cabang, meja, atau produk). Muat ulang halaman lalu coba lagi.",
+            "INVALID_ORDER_REFERENCE",
+            400
+          );
+        default:
+          break;
+      }
+    }
+
+    return errorResponse(
+      "Pesanan gagal dibuat karena kesalahan server. Silakan coba lagi; jika masih gagal, hubungi admin restoran.",
+      "INTERNAL_ERROR",
+      500
+    );
   }
+}
+
+/** Indonesian label for a Zod issue path (e.g. `items.0.productId`). */
+const FIELD_LABELS: Record<string, string> = {
+  customerName: "Nama pelanggan",
+  customerPhone: "Nomor WhatsApp",
+  customerEmail: "Email",
+  orderType: "Jenis pesanan",
+  tableId: "Meja",
+  restaurantId: "Restoran",
+  branchId: "Cabang",
+  branchCode: "Cabang",
+  visitorCount: "Jumlah pengunjung",
+  notes: "Catatan",
+  deliveryAddress: "Alamat pengantaran",
+  deliveryLatitude: "Latitude alamat",
+  deliveryLongitude: "Longitude alamat",
+  deliveryNotes: "Catatan untuk kurir",
+  deliveryCourier: "Kurir",
+  deliveryService: "Layanan kurir",
+  items: "Item pesanan",
+  productId: "Produk",
+  quantity: "Jumlah item",
+  paymentMethod: "Metode pembayaran",
+  promoCode: "Kode voucher",
+};
+
+function fieldLabel(path: string): string {
+  const [head, index, tail] = path.split(".");
+  if (head === "items") {
+    const itemNo = Number(index) + 1;
+    const leaf = tail ? FIELD_LABELS[tail] ?? tail : "Item";
+    return `Item #${Number.isFinite(itemNo) ? itemNo : 1} (${leaf})`;
+  }
+  return FIELD_LABELS[head] ?? head;
 }

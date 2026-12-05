@@ -1326,25 +1326,37 @@ export class OrderService {
           updatedCustomerId = customer.id;
         }
       } else if (normalizedPhone) {
-        // Try to find existing customer by phone
-        customer = await tx.customer.findFirst({
-          where: {
-            restaurantId,
-            phone: normalizedPhone,
-          },
+        // Find or create by the [restaurantId, phone] unique key.
+        //
+        // An upsert (not findFirst + create) is essential: two checkouts with
+        // the same WhatsApp number — a double-click, two devices, or the same
+        // customer ordering twice — otherwise race between the find and the
+        // create, and the loser's P2002 unique violation aborts the WHOLE
+        // order transaction. upsert makes the write atomic on that key.
+        const existingCustomer = await tx.customer.findFirst({
+          where: { restaurantId, phone: normalizedPhone },
         });
 
-        if (!customer) {
-          customer = await tx.customer.create({
-            data: {
-              restaurantId,
-              phone: normalizedPhone,
-              name: input.customerName,
-            },
-          });
+        customer = existingCustomer
+          ? existingCustomer
+          : await tx.customer.upsert({
+              where: {
+                restaurantId_phone: { restaurantId, phone: normalizedPhone },
+              },
+              create: {
+                restaurantId,
+                phone: normalizedPhone,
+                name: input.customerName,
+              },
+              update: {},
+            });
+
+        if (!existingCustomer) {
           createdCustomerId = customer.id;
           createdCustomerPhone = normalizedPhone;
-        } else if (input.customerName && !customer.name) {
+        }
+
+        if (input.customerName && !customer.name) {
           // Update name if customer exists but has no name
           customer = await tx.customer.update({
             where: { id: customer.id },
