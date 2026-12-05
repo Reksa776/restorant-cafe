@@ -1,6 +1,31 @@
-@import "tailwindcss";
+/* ============================================================
+   SUMBER KONTEN TAILWIND — SENGAJA EKSPLISIT
+   ------------------------------------------------------------
+   `source(none)` mematikan auto-detection Tailwind v4, yang tanpa
+   konfigurasi memindai SELURUH project (hanya .gitignore yang
+   dihormati). Pemindaian itu ikut membaca aset biner dan sisa file
+   non-kode; byte kontrol di dalamnya (0x01 / 0x04) diseret menjadi
+   utility arbitrer rusak, contohnya:
+
+     .[--card-spacing:--spacing(5)] { ... }   <- valid
+     .[-:\1 GQ]   { -: GQ; }                  <- byte 0x01
+     .[app-:\4 ]  { app-: ; }                 <- byte 0x04
+
+   Dua aturan terakhir membuat lightningcss (dipakai Turbopack saat
+   `next build`) gagal: "Missed semicolon / Unexpected token
+   Semicolon", walau globals.css sendiri 100% valid — error menunjuk
+   ke baris hasil generate, bukan ke file ini.
+
+   Karena itu sumbernya dipatok ke kode aplikasi saja. Jika kelak ada
+   komponen di direktori baru di luar src/, tambahkan `@source` di
+   sini — jangan mengembalikan auto-detection.
+   ============================================================ */
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+
+@source "../../src";
+@source not "../../src/app/favicon.ico";
 
 @custom-variant dark (&:is(.dark *));
 
