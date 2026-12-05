@@ -4,6 +4,17 @@ name: Build on runner & deploy to VPS
 # Turbopack compile happens on the GitHub runner and only the finished `.next`
 # output is shipped over rsync.
 #
+# RELEASE SAFETY — the order below is deliberate:
+#   1. build + verify `.next` on the runner,
+#   2. upload it to `.next.incoming` on the VPS (the old server keeps serving
+#      the untouched `.next` during the whole upload),
+#   3. pull deps, generate Prisma, migrate, verify the staged build,
+#   4. stop PM2 BY NAME, atomically swap `.next.incoming` → `.next`,
+#      `pm2 startOrReload ecosystem.config.cjs`.
+# A failed build/upload/verify aborts BEFORE the running process is touched, so
+# `next start` can never boot against a missing or half-replaced `.next`
+# ("Could not find a production build in the '.next' directory").
+#
 # RUNTIME PIN — Node 24 on both sides. The runner builds `.next` and generates
 # the Prisma client with Node 24 so the artifact matches the VPS runtime
 # (`nvm use 24`, the same version the PM2 process is running under). A mismatch
@@ -21,7 +32,7 @@ concurrency:
 
 jobs:
   build-and-deploy:
-    name: Build → rsync → restart
+    name: Build → verify → rsync → atomic swap → PM2 reload
     runs-on: ubuntu-latest
 
     env:
@@ -66,6 +77,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Gate #1 — the artifact leaves the runner only when it is complete.
+      - name: Verify production build
+        run: npm run verify:build
+
       - name: Configure SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -78,34 +93,9 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
-      # Stop the OLD process before the new build lands. If PM2 kept serving the
-      # previous `.next` while rsync replaced it file by file, requests could hit
-      # HTML referencing chunks/CSS hashes that no longer existed (the build-id
-      # mismatch). Stopping first also frees port 3000 so a stuck listener can
-      # never collide with the fresh start below. Both commands are best-effort:
-      # a first deploy has no PM2 process `2` yet and nothing on the port.
-      - name: Stop app before upload (PM2 + port 3000)
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_PORT: ${{ secrets.VPS_PORT }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "
-            set -euo pipefail
-
-            export NVM_DIR=\"\$HOME/.nvm\"
-            if [ -s \"\$NVM_DIR/nvm.sh\" ]; then . \"\$NVM_DIR/nvm.sh\"; fi
-            nvm use 24 >/dev/null 2>&1 || true
-
-            pm2 stop 2 || true
-            fuser -k 3000/tcp 2>/dev/null || true
-          "
-
-      # `.next` is replaced wholesale (stale chunks/hashes must go), but the
-      # cache directory stays on the runner. `--delete` is NOT used for `public`:
-      # that folder holds runtime uploads on the VPS.
-      - name: Upload .next
+      # Staged upload: the live `.next` is NOT touched here. `--delete` only
+      # cleans the staging directory, and the Turbopack cache stays local.
+      - name: Upload .next to staging
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
@@ -114,9 +104,10 @@ jobs:
           set -euo pipefail
           rsync -az --delete --exclude '.next/cache' \
             -e "ssh -i ~/.ssh/id_deploy -p $VPS_PORT" \
-            .next/ "$VPS_USER@$VPS_HOST:$APP_DIR/.next/"
+            .next/ "$VPS_USER@$VPS_HOST:$APP_DIR/.next.incoming/"
 
-      - name: Upload prisma, package manifests and public assets
+      # `public` is NOT deleted: it holds runtime uploads on the VPS.
+      - name: Upload prisma, manifests, public assets and PM2 config
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
@@ -125,7 +116,7 @@ jobs:
           set -euo pipefail
           rsync -az \
             -e "ssh -i ~/.ssh/id_deploy -p $VPS_PORT" \
-            prisma package.json package-lock.json public \
+            prisma package.json package-lock.json public ecosystem.config.cjs tools \
             "$VPS_USER@$VPS_HOST:$APP_DIR/"
 
       # A non-interactive SSH session does not read ~/.bashrc, so `nvm`, `node`,
@@ -151,37 +142,106 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "
-            set -euo pipefail
+          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" bash -s <<'REMOTE'
+          set -euo pipefail
 
-            export NVM_DIR=\"\$HOME/.nvm\"
-            if [ -s \"\$NVM_DIR/nvm.sh\" ]; then \. \"\$NVM_DIR/nvm.sh\"; fi
-            nvm use 24
-            node -v
+          export NVM_DIR="$HOME/.nvm"
+          if [ -s "$NVM_DIR/nvm.sh" ]; then . "$NVM_DIR/nvm.sh"; fi
+          nvm use 24
+          node -v
 
-            cd '$APP_DIR'
+          cd '${{ env.APP_DIR }}'
 
-            BEFORE=\$(git rev-parse HEAD)
-            git pull --ff-only
+          BEFORE=$(git rev-parse HEAD)
+          git pull --ff-only
 
-            CHANGED=\$(git diff --name-only \"\$BEFORE\" HEAD || true)
-            case \"\$CHANGED\" in
-              *package-lock.json*)
-                echo 'package-lock.json changed -> npm ci'
-                npm ci
-                ;;
-              *)
-                echo 'package-lock.json unchanged -> keeping node_modules'
-                ;;
-            esac
+          CHANGED=$(git diff --name-only "$BEFORE" HEAD || true)
+          case "$CHANGED" in
+            *package-lock.json*)
+              echo 'package-lock.json changed -> npm ci'
+              npm ci
+              ;;
+            *)
+              echo 'package-lock.json unchanged -> keeping node_modules'
+              ;;
+          esac
 
-            npx prisma generate
-            npm run db:deploy
-            # `start` (not `restart`): the process was stopped before the upload,
-            # and this also boots it if PM2 dropped the entry entirely.
-            pm2 start 2 --update-env
-            pm2 save
-          "
+          npx prisma generate
+          npm run db:deploy
+
+          # Gate #2 — verify the artifact that is ABOUT TO BE PROMOTED, while
+          # the old release still serves traffic. A bad upload stops here.
+          node tools/verify-production-build.mjs .next.incoming
+
+          # Only now stop the old server (by NAME, never by a numeric PM2 id)
+          # and free the port in case an unmanaged listener survived.
+          pm2 stop restorant-cafe || true
+
+          # One-time cleanup for deployments registered under another PM2 name
+          # or a numeric id. Killing the listener below is not enough on its
+          # own: PM2 would autorestart that legacy entry and it would fight the
+          # new app for port 3001. Stop every other PM2 app whose cwd is this
+          # project, by name.
+          LEGACY=$(pm2 jlist 2>/dev/null | node -e '
+            let raw = "";
+            process.stdin.on("data", (chunk) => { raw += chunk; });
+            process.stdin.on("end", () => {
+              try {
+                const apps = JSON.parse(raw);
+                const dir = process.argv[1];
+                const names = apps
+                  .filter((app) => app?.pm2_env?.pm_cwd === dir && app.name !== "restorant-cafe")
+                  .map((app) => app.name);
+                process.stdout.write([...new Set(names)].join(" "));
+              } catch {
+                process.stdout.write("");
+              }
+            });
+          ' "$PWD" || true)
+          for legacy in $LEGACY; do
+            echo "Stopping legacy PM2 app: $legacy"
+            pm2 stop "$legacy" || true
+          done
+
+          fuser -k 3001/tcp 2>/dev/null || true
+
+          # Atomic-ish swap on the same filesystem: the directory name changes
+          # in one `mv`, so `next start` never sees a partially written `.next`.
+          # The previous release is kept as `.next.old` for a manual rollback.
+          if [ -d .next ]; then
+            rm -rf .next.old
+            mv .next .next.old
+          fi
+          mv .next.incoming .next
+
+          # `startOrReload` starts a stopped/missing app and reloads a running
+          # one; `--update-env` picks up ecosystem.config.cjs changes.
+          mkdir -p logs
+          pm2 startOrReload ecosystem.config.cjs --update-env
+          pm2 save
+
+          # Gate #3 — prove the new process is actually serving on :3001
+          # (the nginx upstream). Node 24's fetch is used so this does not
+          # depend on curl being installed on the VPS.
+          HEALTHY=0
+          for attempt in $(seq 1 20); do
+            if node -e 'fetch("http://127.0.0.1:3001/", { redirect: "manual" }).then(() => process.exit(0)).catch(() => process.exit(1))'; then
+              HEALTHY=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$HEALTHY" -ne 1 ]; then
+            echo 'Health check FAILED — the app is not answering on 127.0.0.1:3001'
+            pm2 describe restorant-cafe || true
+            pm2 logs restorant-cafe --nostream --lines 80 || true
+            exit 1
+          fi
+
+          echo 'Release active on 127.0.0.1:3001'
+          pm2 describe restorant-cafe | sed -n '1,18p'
+          REMOTE
 
       - name: Clean up deploy key
         if: always()

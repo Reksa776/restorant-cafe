@@ -7,6 +7,9 @@ node_modules/
 npm-debug.log*
 *.tsbuildinfo
 
+# PM2 runtime logs (ecosystem.config.cjs)
+/logs/
+
 # Runtime product image uploads (local filesystem storage)
 # Runtime uploads are LIVE DATA and must never be committed.
 # NOTE: these patterns are anchored to the repository root so the upload

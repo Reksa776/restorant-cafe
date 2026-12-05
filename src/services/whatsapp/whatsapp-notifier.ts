@@ -35,9 +35,19 @@ export async function sendWhatsAppNotification(
   try {
     await whatsappSessionManager.sendMessage(restaurantId, to, message);
   } catch (error) {
-    console.error(
-      `[WhatsApp] Notification not sent for restaurant ${restaurantId}:`,
-      error instanceof Error ? error.message : error
+    const reason = error instanceof Error ? error.message : String(error);
+    // A restaurant that has simply not connected WhatsApp is an EXPECTED
+    // operational state, not an application failure: every order created
+    // before the owner scans the QR would otherwise write an ERROR line and
+    // drown real errors. Keep it as a warning; only an unexpected send
+    // failure (socket/API/timeout) stays at error level.
+    const notConnected = /not connected|belum terhubung/i.test(reason);
+    const log = notConnected ? console.warn : console.error;
+    log(
+      `[WhatsApp] Notification not sent for restaurant ${restaurantId}${
+        notConnected ? " (WhatsApp belum terhubung)" : ""
+      }:`,
+      reason
     );
     return false;
   }

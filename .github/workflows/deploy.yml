@@ -1,9 +1,15 @@
 name: Deploy to VPS
 
 # Superseded by `deploy-vps.yml` (build on the runner, rsync `.next` to the
-# VPS). This workflow still runs `deploy.sh` on the VPS, which would re-run
-# `next build` there and race with the new pipeline, so it no longer triggers on
-# push — it is kept only for manual, break-glass deploys from the Actions tab.
+# VPS). This workflow is kept only for manual, break-glass deploys from the
+# Actions tab.
+#
+# It builds ON the VPS (unlike the normal pipeline), so the order matters:
+# PM2 is stopped BEFORE `next build` starts. Building while the old server is
+# running would let Next delete/replace `.next` underneath live requests, and a
+# PM2 restart during the build is exactly how "Could not find a production
+# build in the '.next' directory" happens. The build is verified before PM2 is
+# started again, and PM2 is addressed by name via `ecosystem.config.cjs`.
 on:
   workflow_dispatch:
 
@@ -21,7 +27,7 @@ jobs:
           port: 22
 
           script: |
-            set -e
+            set -euo pipefail
 
             export NVM_DIR="$HOME/.nvm"
             source "$NVM_DIR/nvm.sh"
@@ -36,6 +42,24 @@ jobs:
 
             cd ~/restorant-cafe
 
-            ./deploy.sh
+            git pull --ff-only
+            npm ci
+
+            echo "=== Stopping PM2 app before build ==="
+            pm2 stop restorant-cafe || true
+            fuser -k 3001/tcp 2>/dev/null || true
+
+            echo "=== Build ==="
+            npm run build
+            npm run verify:build
+
+            npx prisma generate
+            npm run db:deploy
+
+            echo "=== Starting PM2 app from ecosystem.config.cjs ==="
+            mkdir -p logs
+            pm2 startOrReload ecosystem.config.cjs --update-env
+            pm2 save
+            pm2 status
 
             echo "=== Deployment finished ==="

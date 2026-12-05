@@ -54,6 +54,27 @@ npm run db:seed      # Superadmin (interaktif) + demo tenant & staf
 npm run dev          # Next.js dev server (default :3000)
 ```
 
+## Production (PM2)
+
+The production server is one PM2 app named `restorant-cafe`, defined in
+[`ecosystem.config.cjs`](ecosystem.config.cjs) and listening on
+`127.0.0.1:3001` — the nginx upstream. Never start it against a missing or
+half-written `.next` directory:
+
+```bash
+npm run build          # must exit 0
+npm run verify:build   # checks BUILD_ID, server manifests and static/
+mkdir -p logs          # PM2 log directory (git-ignored)
+pm2 startOrReload ecosystem.config.cjs --update-env
+pm2 save
+```
+
+`npm run start:prod` runs the same verification automatically through its
+`prestart:prod` hook, and PM2 addresses the app by name (never by a numeric id).
+The normal deploy (`.github/workflows/deploy-vps.yml`) builds on CI, uploads
+`.next` to a staging directory, verifies it, and only then stops PM2 and swaps
+the directory.
+
 To run the full local stack with Docker (MySQL, Redis, app, and the migration
 runner), copy the example environment file, replace every `change-this-...`
 value, then run:
