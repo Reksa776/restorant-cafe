@@ -58,7 +58,7 @@ async function GET(request: NextRequest) {
     );
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error listing reservations:", error);
     return errorResponse("Gagal memuat reservasi", "INTERNAL_ERROR", 500);
@@ -92,7 +92,7 @@ async function POST(request: NextRequest) {
     return createdResponse(view, "Reservasi berhasil dibuat");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error creating admin reservation:", error);
     return errorResponse("Gagal membuat reservasi", "INTERNAL_ERROR", 500);

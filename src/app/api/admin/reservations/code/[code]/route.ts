@@ -7,6 +7,7 @@ import {
   branchHintFrom,
   authorizedBranches,
 } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { ReservationCodeSchema } from "@/services/reservation/reservation.types";
 
 /**
@@ -21,6 +22,7 @@ export async function GET(
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
+    await requirePlanFeature(ctx.restaurantId, "reservations");
     const { code } = await params;
 
     const parsed = ReservationCodeSchema.safeParse(code);

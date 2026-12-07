@@ -22,6 +22,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  PLAN_FEATURES,
+  isPlanFeatureKey,
+} from "@/lib/subscription";
+import {
   EmptyState,
   Field,
   PageHeader,
@@ -43,6 +47,9 @@ interface Plan {
   description: string | null;
   monthlyPrice: number;
   yearlyPrice: number;
+  includedBranches: number;
+  addonBranchMonthly: number;
+  addonBranchYearly: number;
   maxOutlets: number | null;
   maxStaff: number | null;
   isActive: boolean;
@@ -56,8 +63,12 @@ interface FormState {
   description: string;
   monthlyPrice: string;
   yearlyPrice: string;
-  maxOutlets: string;
+  addonBranchMonthly: string;
+  addonBranchYearly: string;
   maxStaff: string;
+  /** Entitlement keys from the central catalog, checked = included. */
+  selectedFeatures: string[];
+  /** Display-only facilities that are not entitlement keys. */
   featuresText: string;
   isActive: boolean;
   sortOrder: string;
@@ -69,8 +80,10 @@ const EMPTY_FORM: FormState = {
   description: "",
   monthlyPrice: "0",
   yearlyPrice: "0",
-  maxOutlets: "",
+  addonBranchMonthly: "",
+  addonBranchYearly: "",
   maxStaff: "",
+  selectedFeatures: [...PLAN_FEATURES.filter((feature) => feature.group === "Operasional").map((feature) => feature.key)],
   featuresText: "",
   isActive: true,
   sortOrder: "100",
@@ -128,10 +141,18 @@ export default function SuperAdminPlansPage() {
       description: plan.description ?? "",
       monthlyPrice: String(plan.monthlyPrice),
       yearlyPrice: String(plan.yearlyPrice),
-      maxOutlets: plan.maxOutlets === null ? "" : String(plan.maxOutlets),
+      addonBranchMonthly:
+        plan.addonBranchMonthly > 0 ? String(plan.addonBranchMonthly) : "",
+      addonBranchYearly:
+        plan.addonBranchYearly > 0 ? String(plan.addonBranchYearly) : "",
       maxStaff: plan.maxStaff === null ? "" : String(plan.maxStaff),
+      selectedFeatures: plan.featureList
+        .filter(
+          (feature) => feature.included && isPlanFeatureKey(feature.key)
+        )
+        .map((feature) => feature.key),
       featuresText: plan.featureList
-        .filter((feature) => feature.included)
+        .filter((feature) => !isPlanFeatureKey(feature.key))
         .map((feature) => feature.label)
         .join("\n"),
       isActive: plan.isActive,
@@ -160,19 +181,40 @@ export default function SuperAdminPlansPage() {
       toast.error("Kode paket wajib diisi.");
       return;
     }
-    if (!form.featuresText.trim()) {
-      toast.error("Isi minimal satu fasilitas paket.");
+    if (form.selectedFeatures.length === 0 && !form.featuresText.trim()) {
+      toast.error("Pilih minimal satu fitur paket.");
       return;
     }
+
+    const extras = buildFeatures(
+      form.featuresText,
+      (editing?.featureList ?? []).filter(
+        (feature) => !isPlanFeatureKey(feature.key)
+      )
+    );
+    const features = [
+      ...PLAN_FEATURES.map((feature) => ({
+        key: feature.key,
+        label: feature.label,
+        included: form.selectedFeatures.includes(feature.key),
+      })),
+      ...extras,
+    ];
 
     const body = {
       name: form.name.trim(),
       description: form.description.trim() || null,
       monthlyPrice: Number(form.monthlyPrice) || 0,
       yearlyPrice: Number(form.yearlyPrice) || 0,
-      maxOutlets: form.maxOutlets.trim() ? Number(form.maxOutlets) : null,
+      // Every plan bundles exactly ONE branch. Add-ons are priced separately.
+      addonBranchMonthly: form.addonBranchMonthly.trim()
+        ? Number(form.addonBranchMonthly)
+        : null,
+      addonBranchYearly: form.addonBranchYearly.trim()
+        ? Number(form.addonBranchYearly)
+        : null,
       maxStaff: form.maxStaff.trim() ? Number(form.maxStaff) : null,
-      features: buildFeatures(form.featuresText, editing?.featureList ?? []),
+      features,
       isActive: form.isActive,
       sortOrder: Number(form.sortOrder) || 100,
       ...(editing ? {} : { code: form.code.trim().toUpperCase() }),
@@ -320,9 +362,17 @@ export default function SuperAdminPlansPage() {
 
               <dl className="mt-3 space-y-1 text-[11px] text-slate-600">
                 <div className="flex justify-between">
-                  <dt>Batas cabang</dt>
+                  <dt>Termasuk cabang</dt>
                   <dd className="font-semibold text-slate-900">
-                    {plan.maxOutlets === null ? "Tanpa batas" : `${plan.maxOutlets} cabang`}
+                    {plan.includedBranches} cabang utama
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt>Add-On cabang</dt>
+                  <dd className="font-semibold text-slate-900">
+                    {plan.addonBranchMonthly > 0
+                      ? `${formatRupiah(plan.addonBranchMonthly)}/bulan`
+                      : "Tidak dijual"}
                   </dd>
                 </div>
                 <div className="flex justify-between">
@@ -461,18 +511,45 @@ export default function SuperAdminPlansPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Batas Cabang" hint="Kosongkan untuk tanpa batas.">
+              <Field
+                label="Harga Add-On Cabang / Bulan (Rp)"
+                hint="Kosongkan untuk memakai harga bawaan paket."
+              >
                 <Input
                   type="number"
                   min={0}
-                  value={form.maxOutlets}
+                  value={form.addonBranchMonthly}
                   onChange={(event) =>
-                    setForm((prev) => ({ ...prev, maxOutlets: event.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      addonBranchMonthly: event.target.value,
+                    }))
                   }
-                  placeholder="Tanpa batas"
+                  placeholder="Mengikuti harga bawaan"
                   className="h-10"
                 />
               </Field>
+              <Field
+                label="Harga Add-On Cabang / Tahun (Rp)"
+                hint="Kosongkan untuk memakai harga bawaan paket."
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  value={form.addonBranchYearly}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      addonBranchYearly: event.target.value,
+                    }))
+                  }
+                  placeholder="Mengikuti harga bawaan"
+                  className="h-10"
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Batas Akun Karyawan" hint="Kosongkan untuk tanpa batas.">
                 <Input
                   type="number"
@@ -485,9 +562,69 @@ export default function SuperAdminPlansPage() {
                   className="h-10"
                 />
               </Field>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-slate-700">
+                  Kuota cabang dasar
+                </p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                  <strong className="text-slate-900">1 cabang utama</strong>{" "}
+                  untuk semua paket. Cabang berikutnya hanya lewat Add-On Cabang
+                  yang sudah lunas.
+                </div>
+              </div>
             </div>
 
-            <Field label="Daftar Fasilitas" hint="Satu fasilitas per baris.">
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-slate-700">Fitur Paket</p>
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                Centang fitur yang terbuka untuk paket ini. Perubahan langsung
+                berlaku tanpa rebuild setelah disimpan.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PLAN_FEATURES.map((feature) => {
+                  const checked = form.selectedFeatures.includes(feature.key);
+                  return (
+                    <label
+                      key={feature.key}
+                      className={
+                        checked
+                          ? "flex cursor-pointer items-start gap-2 rounded-lg border border-emerald-300 bg-emerald-50/50 p-2.5"
+                          : "flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-2.5 hover:border-indigo-300"
+                      }
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            selectedFeatures: checked
+                              ? prev.selectedFeatures.filter(
+                                  (key) => key !== feature.key
+                                )
+                              : [...prev.selectedFeatures, feature.key],
+                          }))
+                        }
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold text-slate-800">
+                          {feature.label}
+                        </span>
+                        <span className="block text-[10px] text-slate-500">
+                          {feature.group} · {feature.key}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Field
+              label="Fasilitas Tambahan (teks)"
+              hint="Satu fasilitas per baris. Hanya tampilan — tidak membuka akses fitur."
+            >
               <Textarea
                 value={form.featuresText}
                 onChange={(event) =>
@@ -496,8 +633,8 @@ export default function SuperAdminPlansPage() {
                     featuresText: event.target.value,
                   }))
                 }
-                rows={6}
-                placeholder={"Transaksi unlimited\nQR self-order meja\nLaporan laba rugi"}
+                rows={3}
+                placeholder={"Transaksi unlimited\nLaporan penjualan lengkap"}
               />
             </Field>
 

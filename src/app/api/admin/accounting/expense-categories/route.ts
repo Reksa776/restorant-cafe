@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, createdResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin, branchHintFrom } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import {
   listExpenseCategories,
   createExpenseCategory,
@@ -19,6 +20,7 @@ import {
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAdmin(branchHintFrom(request));
+    await requirePlanFeature(ctx.restaurantId, "accountingPl");
     const result = await listExpenseCategories(ctx.restaurantId);
     return successResponse(result, "Daftar kategori pengeluaran");
   } catch (error) {
@@ -33,6 +35,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ctx = await requireAdmin(branchHintFrom(request));
+    await requirePlanFeature(ctx.restaurantId, "accountingPl");
     const body = (await request.json().catch(() => null)) as
       | Record<string, unknown>
       | null;

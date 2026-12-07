@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { ingredientService } from "@/services/ingredient/ingredient.service";
 import { UpdateIngredientSchema } from "@/services/ingredient/ingredient.types";
 
@@ -13,12 +14,13 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_request: NextRequest, { params }: Params) {
   try {
     const ctx = await requireRoles(["ADMIN", "CASHIER"]);
+    await requirePlanFeature(ctx.restaurantId, "stockManagement");
     const { id } = await params;
     const ingredient = await ingredientService.getIngredient(id, ctx.restaurantId);
     return successResponse(ingredient);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error getting ingredient:", error);
     return errorResponse("Failed to get ingredient", "INTERNAL_ERROR", 500);
@@ -36,6 +38,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     const ctx = await requireRoles(["ADMIN"]);
+    await requirePlanFeature(ctx.restaurantId, "stockManagement");
     const { id } = await params;
     const body = await request.json();
     const parsed = UpdateIngredientSchema.safeParse(body);
@@ -52,7 +55,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return successResponse(ingredient, "Data bahan baku berhasil diperbarui");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error updating ingredient:", error);
     return errorResponse("Gagal memperbarui bahan baku", "INTERNAL_ERROR", 500);
@@ -79,12 +82,13 @@ export async function PUT(request: NextRequest, params: Params) {
 export async function DELETE(_request: NextRequest, { params }: Params) {
   try {
     const ctx = await requireRoles(["ADMIN"]);
+    await requirePlanFeature(ctx.restaurantId, "stockManagement");
     const { id } = await params;
     const result = await ingredientService.deleteIngredient(id, ctx.restaurantId);
     return successResponse(result, result.message);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error deleting ingredient:", error);
     return errorResponse("Gagal menghapus bahan baku", "INTERNAL_ERROR", 500);

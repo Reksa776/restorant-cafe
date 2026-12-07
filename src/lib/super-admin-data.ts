@@ -436,6 +436,10 @@ export async function getPlatformSettings() {
 
 export interface UpdatePlatformSettingsInput {
   appName?: string;
+  /** Storage-adapter URL of the platform logo (managed by the logo service). */
+  logoUrl?: string | null;
+  /** Upload/removal timestamp, used as the favicon cache-buster. */
+  logoUpdatedAt?: Date | null;
   tagline?: string | null;
   supportContact?: string | null;
   supportWhatsapp?: string | null;
@@ -750,6 +754,8 @@ export async function updatePlatformSettings(
     create: {
       id: "platform",
       appName: input.appName ?? DEFAULT_PUBLIC_PLATFORM_SETTINGS.appName,
+      logoUrl: input.logoUrl ?? null,
+      logoUpdatedAt: input.logoUpdatedAt ?? null,
       tagline: input.tagline ?? null,
       supportContact: input.supportContact ?? null,
       supportWhatsapp: input.supportWhatsapp ?? null,
@@ -767,6 +773,10 @@ export async function updatePlatformSettings(
     },
     update: {
       ...(input.appName !== undefined ? { appName: input.appName } : {}),
+      ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
+      ...(input.logoUpdatedAt !== undefined
+        ? { logoUpdatedAt: input.logoUpdatedAt }
+        : {}),
       ...(input.tagline !== undefined ? { tagline: input.tagline } : {}),
       ...(input.supportContact !== undefined
         ? { supportContact: input.supportContact }

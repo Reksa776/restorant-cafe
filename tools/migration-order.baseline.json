@@ -55,7 +55,9 @@
     "20261210000000_add_platform_biteship_settings",
     "20261211000000_add_email_verification_and_password_reset",
     "20261212000000_add_restaurant_onboarding_fields",
-    "20261213000000_add_delivery_reconciliation"
+    "20261213000000_add_delivery_reconciliation",
+    "20261214000000_add_feature_entitlements",
+    "20261215000000_add_platform_logo"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -100,6 +102,8 @@
     "20261210000000_add_platform_biteship_settings": "9b32ec1fafab33c35ee6d1e03a222e06c931e0912ba43aa8f43530c022294600",
     "20261211000000_add_email_verification_and_password_reset": "a7d17bd0832d633095a1a59aa24322690992a796f2bde8af20111255114b323d",
     "20261212000000_add_restaurant_onboarding_fields": "d7456c4f2faa4ea0d2a81a7dbe322b849af45b1c0c31e6a6695b3ce0a812971e",
-    "20261213000000_add_delivery_reconciliation": "01d2723397cdb4c4c1049188f3746d6df8ca1a9824b0222289d535408c16f4c1"
+    "20261213000000_add_delivery_reconciliation": "01d2723397cdb4c4c1049188f3746d6df8ca1a9824b0222289d535408c16f4c1",
+    "20261214000000_add_feature_entitlements": "a9b024b537a5934d7c0051dcd8ae5f9caa614fc553c23bb34203910f3708a9b4",
+    "20261215000000_add_platform_logo": "3b725aabe0ada1af8de9cf0bb21e1043d1427eeabfa3b0e2ebe85a484ed8f1bb"
   }
 }

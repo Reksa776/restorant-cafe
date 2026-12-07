@@ -304,6 +304,13 @@ model PasswordResetToken {
 model PlatformSetting {
   id               String   @id @default("platform")
   appName          String   @default("RestoPOS Cloud")
+  /// Logo aplikasi platform (PNG/WebP, maks 2 MB). Disimpan sebagai URL
+  /// hasil storage adapter (`/uploads/platform/app/<uuid>.<ext>` untuk local,
+  /// atau URL publik S3). NULL = tampilkan brand teks/ikon bawaan.
+  logoUrl          String?
+  /// Diubah setiap upload/hapus; dipakai sebagai cache-buster `?v=` pada
+  /// favicon dan logo sehingga browser langsung memakai file baru.
+  logoUpdatedAt    DateTime?
   tagline          String?
   supportContact   String?
   supportWhatsapp  String?
@@ -374,10 +381,21 @@ model SaaSPlan {
   /// Rupiah per bulan / per tahun. 0 = gratis (masa coba).
   monthlyPrice Int      @default(0)
   yearlyPrice  Int      @default(0)
-  /// NULL = tanpa batas.
+  /// LEGACY display field. Branch quota is NEVER derived from this column:
+  /// every plan includes exactly ONE branch (`includedBranches`) and any
+  /// further branch needs a PAID add-on (see branch-quota policy).
   maxOutlets   Int?
   maxStaff     Int?
-  /// Daftar fasilitas paket: [{ key, label, included }]
+  /// Bundled branches. Fixed at 1 for every plan — kept explicit so the
+  /// Super Admin UI can show "termasuk 1 cabang" without hardcoding it there.
+  includedBranches    Int  @default(1)
+  /// Rupiah per extra branch, per cycle. NULL = fall back to the built-in
+  /// default for this plan code (never to a client-supplied number).
+  addonBranchMonthly  Int?
+  addonBranchYearly   Int?
+  /// Daftar fasilitas paket: [{ key, label, included }]. `key` must be one of
+  /// the central FEATURE_CATALOG keys for the entitlement to have any effect;
+  /// extra display-only labels are allowed.
   features     Json
   isActive     Boolean  @default(true)
   sortOrder    Int      @default(0)
@@ -519,6 +537,7 @@ model Restaurant {
   expenseCategories        ExpenseCategory[]
   shipments                OrderShipment[]
   subscription             RestaurantSubscription?
+  featureOverrides         RestaurantFeatureOverride[]
   saasInvoices             SaasInvoice[]
   saasTransactions         SaaSSubscriptionTransaction[]
   wallet                   RestaurantWallet?
@@ -662,6 +681,12 @@ model RestaurantSettings {
 // `src/lib/subscription.ts` (single source of truth) — the DB only stores the
 // commercial state, never a client-supplied amount.
 // ============================================================
+
+enum FeatureOverrideMode {
+  INHERIT
+  FORCE_ON
+  FORCE_OFF
+}
 
 enum SubscriptionPlanCode {
   STARTER
@@ -934,6 +959,52 @@ model CancellationRequest {
   @@index([orderId])
   @@index([status])
   @@map("cancellationrequest")
+}
+
+/// Per-tenant entitlement override, managed ONLY by a SUPER_ADMIN.
+/// `INHERIT` = follow the plan catalog; `FORCE_ON` = grant even when the plan
+/// (or an expired subscription) would not; `FORCE_OFF` = block even when the
+/// plan includes it. One row per (tenant, feature).
+model RestaurantFeatureOverride {
+  id           String               @id @default(cuid())
+  restaurantId String
+  featureKey   String
+  mode         FeatureOverrideMode  @default(INHERIT)
+  /// Why the platform owner changed it (shown in the Super Admin audit trail).
+  note         String?              @db.Text
+  /// SUPER_ADMIN user id. Soft reference (no FK) so removing a platform
+  /// account never deletes the entitlement history.
+  updatedBy    String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, featureKey])
+  @@index([restaurantId])
+  @@index([featureKey])
+  @@map("restaurantfeatureoverride")
+}
+
+/// Platform-scoped audit trail for catalog/entitlement changes.
+/// The tenant `AuditLog` requires a restaurantId and a tenant user, so it
+/// cannot record a plan price edit or an add-on price edit made by a
+/// SUPER_ADMIN who belongs to no tenant. Keep those records here.
+model PlatformAuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  action       String
+  entityType   String
+  entityId     String?
+  /// Set when the change targets one tenant (feature override).
+  restaurantId String?
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  @@index([restaurantId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("platformauditlog")
 }
 
 model AuditLog {

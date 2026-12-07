@@ -20,6 +20,8 @@ const PatchSchema = z
     monthlyPrice: z.number().int().min(0).max(1_000_000_000).optional(),
     yearlyPrice: z.number().int().min(0).max(1_000_000_000).optional(),
     maxOutlets: z.number().int().min(0).max(10_000).optional().nullable(),
+    addonBranchMonthly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
+    addonBranchYearly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
     maxStaff: z.number().int().min(0).max(10_000).optional().nullable(),
     features: z.array(FeatureSchema).min(1).optional(),
     isActive: z.boolean().optional(),
@@ -35,7 +37,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireSuperAdmin();
+    const ctx = await requireSuperAdmin();
     const { id } = await params;
     const body = (await request.json().catch(() => null)) as unknown;
     const parsed = PatchSchema.safeParse(body);
@@ -44,7 +46,7 @@ export async function PATCH(
         parsed.error.issues[0]?.message ?? "Data paket tidak valid."
       );
     }
-    const plan = await updateSaasPlan(id, parsed.data);
+    const plan = await updateSaasPlan(id, parsed.data, ctx.userId);
     return NextResponse.json({
       success: true,
       message: `Paket ${plan.name} berhasil diperbarui.`,

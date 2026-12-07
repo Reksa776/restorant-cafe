@@ -8,6 +8,7 @@ import {
   branchHintFrom,
   assertBranchInScope,
 } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 /**
  * GET /api/admin/reservations/availability
@@ -18,6 +19,7 @@ export async function GET(request: NextRequest) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
+    await requirePlanFeature(ctx.restaurantId, "reservations");
 
     const params = Object.fromEntries(request.nextUrl.searchParams);
     const parsed = ReservationAdminAvailabilityQuerySchema.safeParse(params);

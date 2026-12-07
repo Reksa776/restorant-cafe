@@ -22,7 +22,7 @@ export async function GET(
     return successResponse(recipe);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error fetching recipe:", error);
     return errorResponse("Failed to fetch recipe", "INTERNAL_ERROR", 500);
@@ -57,7 +57,7 @@ export async function PUT(
     return successResponse(recipe, "Komposisi berhasil disimpan");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error saving recipe:", error);
     return errorResponse("Failed to save recipe", "INTERNAL_ERROR", 500);
@@ -80,7 +80,7 @@ export async function DELETE(
     return successResponse(null, "Komposisi berhasil dihapus");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error deleting recipe:", error);
     return errorResponse("Failed to delete recipe", "INTERNAL_ERROR", 500);

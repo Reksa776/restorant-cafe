@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin, branchHintFrom } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { updateExpenseCategory } from "@/services/accounting/expense.service";
 
 // ============================================================
@@ -18,6 +19,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     const ctx = await requireAdmin(branchHintFrom(request));
+    await requirePlanFeature(ctx.restaurantId, "accountingPl");
     const { id } = await params;
     const body = (await request.json().catch(() => null)) as
       | Record<string, unknown>

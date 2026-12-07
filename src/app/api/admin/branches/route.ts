@@ -20,7 +20,7 @@ export async function GET() {
     return successResponse(items);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error listing branches:", error);
     return errorResponse("Failed to list branches", "INTERNAL_ERROR", 500);
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     return createdResponse(branch, "Cabang berhasil dibuat");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error creating branch:", error);
     return errorResponse("Failed to create branch", "INTERNAL_ERROR", 500);

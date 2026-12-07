@@ -5,12 +5,14 @@ import {
   Building2,
   CheckCircle2,
   Copy,
+  ImageIcon,
   KeyRound,
   Loader2,
   Save,
   Settings,
   ShieldCheck,
   Store,
+  Trash2,
   Truck,
   Wrench,
 } from "lucide-react";
@@ -20,11 +22,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { performLogout } from "@/lib/logout-client";
-import { applyPublicPlatformSettings } from "@/hooks/use-public-platform-settings";
+import {
+  applyPublicPlatformSettings,
+  refreshPublicPlatformSettings,
+} from "@/hooks/use-public-platform-settings";
 
 interface SettingsPayload {
   settings: {
     appName: string;
+    /** Serving URL (cache-busted) atau null bila belum di-upload. */
+    logoUrl: string | null;
+    logoUpdatedAt: string | null;
     tagline: string | null;
     supportContact: string | null;
     supportWhatsapp: string | null;
@@ -75,6 +83,9 @@ export default function SuperAdminSettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [appName, setAppName] = useState("");
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [removingLogo, setRemovingLogo] = useState(false);
   const [tagline, setTagline] = useState("");
   const [supportWhatsapp, setSupportWhatsapp] = useState("");
   const [supportEmail, setSupportEmail] = useState("");
@@ -107,6 +118,7 @@ export default function SuperAdminSettingsPage() {
     setData(payload);
     const settings = payload.settings;
     setAppName(settings.appName);
+    setLogoUrl(settings.logoUrl);
     setTagline(settings.tagline ?? "");
     setSupportWhatsapp(settings.supportWhatsapp ?? "");
     setSupportEmail(settings.supportEmail ?? "");
@@ -205,6 +217,10 @@ export default function SuperAdminSettingsPage() {
         // server-side cache in `invalidatePublicPlatformSettings()`.
         applyPublicPlatformSettings({
           appName: payload.data.settings.appName,
+          logoUrl: payload.data.settings.logoUrl,
+          logoVersion: payload.data.settings.logoUpdatedAt
+            ? new Date(payload.data.settings.logoUpdatedAt).getTime()
+            : null,
           // Keep an intentionally cleared slogan empty so consumers hide it.
           tagline: payload.data.settings.tagline?.trim() ?? "",
           supportWhatsapp: payload.data.settings.supportWhatsapp,
@@ -221,6 +237,86 @@ export default function SuperAdminSettingsPage() {
       );
     } finally {
       setSavingSettings(false);
+    }
+  };
+
+  const uploadLogo = async (file: File) => {
+    if (uploadingLogo) return;
+    setUploadingLogo(true);
+    try {
+      const form = new FormData();
+      form.append("logo", file);
+      const response = await fetch("/api/super-admin/settings/logo", {
+        method: "POST",
+        credentials: "include",
+        body: form,
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        data?: { logoUrl: string | null; logoUpdatedAt: string | null };
+      } | null;
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(payload?.message ?? "Gagal mengunggah logo.");
+      }
+      const next = payload.data;
+      setLogoUrl(next.logoUrl);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              settings: {
+                ...prev.settings,
+                logoUrl: next.logoUrl,
+                logoUpdatedAt: next.logoUpdatedAt,
+              },
+            }
+          : prev
+      );
+      // Refresh the client mirror so the sidebar/landing logo updates now.
+      refreshPublicPlatformSettings();
+      toast.success(payload.message ?? "Logo aplikasi diperbarui");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah logo.");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const deleteLogo = async () => {
+    if (removingLogo || !logoUrl) return;
+    setRemovingLogo(true);
+    try {
+      const response = await fetch("/api/super-admin/settings/logo", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+      } | null;
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message ?? "Gagal menghapus logo.");
+      }
+      setLogoUrl(null);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              settings: {
+                ...prev.settings,
+                logoUrl: null,
+                logoUpdatedAt: null,
+              },
+            }
+          : prev
+      );
+      refreshPublicPlatformSettings();
+      toast.success(payload.message ?? "Logo aplikasi dihapus");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus logo.");
+    } finally {
+      setRemovingLogo(false);
     }
   };
 
@@ -404,6 +500,79 @@ export default function SuperAdminSettingsPage() {
                   placeholder="Jam operasional 09.00–17.00 WIB"
                   className="h-10"
                 />
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <SectionTitle
+              icon={ImageIcon}
+              title="Logo Aplikasi"
+              description="Dipakai di landing page, dashboard, dan favicon. PNG/WebP, maksimal 2 MB."
+            />
+
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+                {logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logoUrl}
+                    alt={appName || "Logo aplikasi"}
+                    className="h-full w-full object-contain p-2"
+                  />
+                ) : (
+                  <ImageIcon className="h-7 w-7 text-slate-400" />
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${
+                      uploadingLogo ? "pointer-events-none opacity-60" : ""
+                    }`}
+                  >
+                    {uploadingLogo ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <ImageIcon className="h-4 w-4" />
+                    )}
+                    {logoUrl ? "Ganti Logo" : "Unggah Logo"}
+                    <input
+                      type="file"
+                      accept="image/png,image/webp"
+                      className="sr-only"
+                      disabled={uploadingLogo}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) void uploadLogo(file);
+                      }}
+                    />
+                  </label>
+                  {logoUrl ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                      onClick={() => void deleteLogo()}
+                      disabled={removingLogo}
+                    >
+                      {removingLogo ? (
+                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="mr-1.5 h-4 w-4" />
+                      )}
+                      Hapus Logo
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Hanya PNG atau WebP. SVG ditolak demi keamanan. Setelah
+                  dihapus, aplikasi kembali memakai brand teks/ikon bawaan.
+                  File disimpan lewat storage aplikasi (local atau S3), bukan
+                  base64 di database.
+                </p>
               </div>
             </div>
           </section>

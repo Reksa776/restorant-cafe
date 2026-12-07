@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { sendWhatsAppNotification } from "@/services/whatsapp/whatsapp-notifier";
 import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 
@@ -28,6 +29,7 @@ function normalizePhone(raw: string): string {
 export async function POST(request: NextRequest) {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "whatsappNotif");
 
     const body = (await request.json().catch(() => null)) as {
       to?: unknown;

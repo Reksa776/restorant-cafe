@@ -34,7 +34,7 @@ export async function POST(
     return successResponse(result, "QR code generated successfully");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error generating QR code:", error);
     return errorResponse("Failed to generate QR code", "INTERNAL_ERROR", 500);

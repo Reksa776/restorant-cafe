@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles, branchHintFrom, authorizedBranches } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { adjustIngredientStock } from "@/services/ingredient/ingredient-stock.service";
 import { AdjustIngredientStockSchema } from "@/services/ingredient/ingredient.types";
 
@@ -19,6 +20,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN"], branchId);
+    await requirePlanFeature(ctx.restaurantId, "stockManagement");
     const { ingredientId } = await params;
     const body = await request.json();
 
@@ -41,7 +43,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return successResponse(result, "Stok bahan baku berhasil disesuaikan");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error adjusting ingredient stock:", error);
     return errorResponse("Failed to adjust ingredient stock", "INTERNAL_ERROR", 500);

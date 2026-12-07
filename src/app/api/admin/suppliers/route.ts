@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, createdResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import {
   listSuppliers,
   createSupplier,
@@ -19,6 +20,7 @@ function jsonBody(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const ctx = await requireAdmin();
+    await requirePlanFeature(ctx.restaurantId, "purchasing");
     const params = request.nextUrl.searchParams;
     // Daftar pemasok menyertakan bahan baku yang ditautkan, sehingga halaman
     // Pembelian bisa menyaring pilihan bahan baku per pemasok.
@@ -42,6 +44,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ctx = await requireAdmin();
+    await requirePlanFeature(ctx.restaurantId, "purchasing");
     const body = await jsonBody(request);
     if (!body || typeof body !== "object") {
       return errorResponse("Invalid request body", "VALIDATION_ERROR", 400);

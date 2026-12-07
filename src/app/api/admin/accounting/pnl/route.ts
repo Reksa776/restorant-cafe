@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
     return successResponse(report, "Laba rugi");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error fetching P&L report:", error);
     return errorResponse("Failed to fetch P&L report", "INTERNAL_ERROR", 500);

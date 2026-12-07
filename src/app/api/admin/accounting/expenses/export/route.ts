@@ -8,6 +8,7 @@ import {
   authorizedBranches,
   assertBranchInScope,
 } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { exportExpenses } from "@/services/accounting/expense.service";
 
 // ============================================================
@@ -25,6 +26,7 @@ export async function GET(request: NextRequest) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireAdmin(branchId);
+    await requirePlanFeature(ctx.restaurantId, "accountingPl");
     const params = request.nextUrl.searchParams;
 
     let requestedBranch: string | undefined;

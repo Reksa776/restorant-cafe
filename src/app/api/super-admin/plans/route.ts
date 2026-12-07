@@ -20,6 +20,8 @@ const PlanSchema = z.object({
   monthlyPrice: z.number().int().min(0).max(1_000_000_000),
   yearlyPrice: z.number().int().min(0).max(1_000_000_000),
   maxOutlets: z.number().int().min(0).max(10_000).optional().nullable(),
+  addonBranchMonthly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
+  addonBranchYearly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
   maxStaff: z.number().int().min(0).max(10_000).optional().nullable(),
   features: z.array(FeatureSchema).min(1, "Isi minimal satu fasilitas paket"),
   isActive: z.boolean().optional(),
@@ -40,7 +42,7 @@ export async function GET() {
 /** POST /api/super-admin/plans — add a plan to the public price list. */
 export async function POST(request: NextRequest) {
   try {
-    await requireSuperAdmin();
+    const ctx = await requireSuperAdmin();
     const body = (await request.json().catch(() => null)) as unknown;
     const parsed = PlanSchema.safeParse(body);
     if (!parsed.success) {
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest) {
         parsed.error.issues[0]?.message ?? "Data paket tidak valid."
       );
     }
-    const plan = await createSaasPlan(parsed.data);
+    const plan = await createSaasPlan(parsed.data, ctx.userId);
     return NextResponse.json({
       success: true,
       message: `Paket ${plan.name} berhasil ditambahkan.`,

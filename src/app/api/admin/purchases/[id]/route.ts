@@ -6,6 +6,7 @@ import {
   branchHintFrom,
   authorizedBranches,
 } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import {
   getPurchase,
   updateDraftPurchase,
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest, { params }: Params) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireAdmin(branchId);
+    await requirePlanFeature(ctx.restaurantId, "purchasing");
     const { id } = await params;
 
     const purchase = await getPurchase(
@@ -44,6 +46,7 @@ export async function GET(request: NextRequest, { params }: Params) {
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     const ctx = await requireAdmin();
+    await requirePlanFeature(ctx.restaurantId, "purchasing");
     const { id } = await params;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 

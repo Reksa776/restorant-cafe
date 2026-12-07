@@ -43,9 +43,12 @@ export function errorResponse(
   message: string,
   error: string = "ERROR",
   status: number = 500,
-  issues?: Array<{ field: string; message: string }>
+  issues?: Array<{ field: string; message: string }>,
+  /** Machine-readable extras (e.g. `{ featureKey }` on FEATURE_LOCKED). */
+  extra?: Record<string, unknown>
 ) {
-  const body: ErrorResponse = {
+  const body: ErrorResponse & Record<string, unknown> = {
+    ...(extra ?? {}),
     success: false,
     message,
     error,

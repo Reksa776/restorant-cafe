@@ -37,7 +37,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     return successResponse(layout);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error fetching branch layout:", error);
     return errorResponse("Gagal memuat layout", "INTERNAL_ERROR", 500);
@@ -84,7 +84,7 @@ export async function PUT(request: NextRequest, { params }: Params) {
     return successResponse(layout, "Layout berhasil disimpan");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error saving branch layout:", error);
     return errorResponse("Gagal menyimpan layout", "INTERNAL_ERROR", 500);

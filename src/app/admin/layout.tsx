@@ -44,6 +44,7 @@ import {
   MessageCircle,
   GitBranch,
   UserCircle,
+  Lock,
 } from "lucide-react";
 import {
   buildSupportEmailUrl,
@@ -54,6 +55,8 @@ import { useHostScope } from "@/hooks/use-host-scope";
 import { Button } from "@/components/ui/button";
 import { performLogout } from "@/lib/logout-client";
 import { useUserRole, type StaffRole } from "@/hooks/use-user-role";
+import { useTenantFeatures } from "@/hooks/use-tenant-features";
+import type { PlanFeatureKey } from "@/lib/subscription";
 import { AdminBrandingProvider } from "@/hooks/use-admin-branding";
 import { useBranding } from "@/hooks/use-branding";
 import { BranchSelector } from "@/components/admin/branch-selector";
@@ -77,6 +80,8 @@ interface NavItem {
   href: string;
   icon: typeof LayoutDashboard;
   roles: StaffRole[];
+  /** Entitlement that must be on for this screen (menu lock + page gate). */
+  feature?: PlanFeatureKey;
   /**
    * Exact-match only. Required when one href is a prefix of another item's
    * href, so a sub-route does not activate two items at once:
@@ -119,13 +124,13 @@ const navigation: NavEntry[] = [
     icon: ClipboardList,
     children: [
       { name: "Ringkasan Hari Ini", href: "/admin/dashboard", icon: LayoutDashboard, roles: ["ADMIN"] },
-      { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["ADMIN", "CASHIER"], exact: true },
+      { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["ADMIN", "CASHIER"], exact: true, feature: "pos" },
       { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["ADMIN", "CASHIER", "KITCHEN"], exact: true },
-      { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["ADMIN", "CASHIER", "KITCHEN"], exact: true },
+      { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["ADMIN", "CASHIER", "KITCHEN"], exact: true, feature: "kitchenDisplay" },
       { name: "Meja & QR Meja", href: "/admin/tables", icon: TableProperties, roles: ["ADMIN", "CASHIER"], exact: true },
-      { name: "Denah Meja", href: "/admin/tables/layout", icon: LayoutGrid, roles: ["ADMIN", "CASHIER"] },
-      { name: "Reservasi Meja", href: "/admin/reservations", icon: CalendarDays, roles: ["ADMIN", "CASHIER"] },
-      { name: "Pelanggan", href: "/admin/customers", icon: Users, roles: ["ADMIN"] },
+      { name: "Denah Meja", href: "/admin/tables/layout", icon: LayoutGrid, roles: ["ADMIN", "CASHIER"], feature: "floorLayout" },
+      { name: "Reservasi Meja", href: "/admin/reservations", icon: CalendarDays, roles: ["ADMIN", "CASHIER"], feature: "reservations" },
+      { name: "Pelanggan", href: "/admin/customers", icon: Users, roles: ["ADMIN"], feature: "customers" },
       { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["ADMIN", "CASHIER"] },
     ],
   },
@@ -134,11 +139,11 @@ const navigation: NavEntry[] = [
     icon: UtensilsCrossed,
     children: [
       { name: "Daftar Menu", href: "/admin/menu", icon: UtensilsCrossed, roles: ["ADMIN"] },
-      { name: "Stok & Bahan Baku", href: "/admin/stock/ingredients", icon: Boxes, roles: ["ADMIN", "CASHIER"] },
-      { name: "Stok Produk", href: "/admin/stock/products", icon: Package, roles: ["ADMIN", "CASHIER"] },
-      { name: "Pembelian Bahan", href: "/admin/purchasing/purchases", icon: Container, roles: ["ADMIN"] },
-      { name: "Daftar Pemasok", href: "/admin/purchasing/suppliers", icon: Truck, roles: ["ADMIN"] },
-      { name: "Modal Bahan (HPP)", href: "/admin/costing", icon: Calculator, roles: ["ADMIN"] },
+      { name: "Stok & Bahan Baku", href: "/admin/stock/ingredients", icon: Boxes, roles: ["ADMIN", "CASHIER"], feature: "stockManagement" },
+      { name: "Stok Produk", href: "/admin/stock/products", icon: Package, roles: ["ADMIN", "CASHIER"], feature: "stockManagement" },
+      { name: "Pembelian Bahan", href: "/admin/purchasing/purchases", icon: Container, roles: ["ADMIN"], feature: "purchasing" },
+      { name: "Daftar Pemasok", href: "/admin/purchasing/suppliers", icon: Truck, roles: ["ADMIN"], feature: "purchasing" },
+      { name: "Modal Bahan (HPP)", href: "/admin/costing", icon: Calculator, roles: ["ADMIN"], feature: "recipeHpp" },
       { name: "Promosi & Diskon", href: "/admin/marketing", icon: Megaphone, roles: ["ADMIN"] },
     ],
   },
@@ -147,11 +152,11 @@ const navigation: NavEntry[] = [
     icon: Wallet,
     children: [
       { name: "Laporan Penjualan", href: "/admin/reports", icon: BarChart3, roles: ["ADMIN", "CASHIER"], exact: true },
-      { name: "Laporan Antar Cabang", href: "/admin/reports/multi-outlet", icon: GitBranch, roles: ["ADMIN"] },
+      { name: "Laporan Antar Cabang", href: "/admin/reports/multi-outlet", icon: GitBranch, roles: ["ADMIN"], feature: "multiOutletReport" },
       { name: "Produk Terlaris", href: "/admin/reports/products", icon: TrendingUp, roles: ["ADMIN", "CASHIER"] },
-      { name: "Laba Rugi", href: "/admin/accounting/pnl", icon: PieChart, roles: ["ADMIN"] },
+      { name: "Laba Rugi", href: "/admin/accounting/pnl", icon: PieChart, roles: ["ADMIN"], feature: "accountingPl" },
       { name: "Buku Kas", href: "/admin/accounting/cashbook", icon: BookOpen, roles: ["ADMIN"] },
-      { name: "Pengeluaran", href: "/admin/accounting/expenses", icon: Wallet, roles: ["ADMIN"] },
+      { name: "Pengeluaran", href: "/admin/accounting/expenses", icon: Wallet, roles: ["ADMIN"], feature: "accountingPl" },
       { name: "Pembayaran", href: "/admin/payments", icon: CreditCard, roles: ["ADMIN", "CASHIER"] },
       { name: "Riwayat Penjualan", href: "/admin/cashier/sales", icon: Receipt, roles: ["ADMIN", "CASHIER"] },
       { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["ADMIN", "CASHIER"] },
@@ -165,7 +170,7 @@ const navigation: NavEntry[] = [
       { name: "Profil Toko", href: "/admin/settings", icon: Store, roles: ["ADMIN"], exact: true },
       { name: "Karyawan & Akses", href: "/admin/users", icon: Users, roles: ["ADMIN"] },
       { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["ADMIN"] },
-      { name: "Notifikasi WhatsApp", href: "/admin/whatsapp", icon: MessageSquare, roles: ["ADMIN"] },
+      { name: "Notifikasi WhatsApp", href: "/admin/whatsapp", icon: MessageSquare, roles: ["ADMIN"], feature: "whatsappNotif" },
     ],
   },
   {
@@ -195,11 +200,11 @@ const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
       name: "Operasional Kasir",
       icon: ClipboardList,
       children: [
-        { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["CASHIER"], exact: true },
+        { name: "Kasir", href: "/admin/orders/new", icon: ShoppingCart, roles: ["CASHIER"], exact: true, feature: "pos" },
         { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["CASHIER"], exact: true },
-        { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["CASHIER"], exact: true },
+        { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["CASHIER"], exact: true, feature: "kitchenDisplay" },
         { name: "Denah Meja", href: "/admin/tables", icon: TableProperties, roles: ["CASHIER"], exact: true },
-        { name: "Kelola Reservasi", href: "/admin/reservations", icon: CalendarDays, roles: ["CASHIER"], exact: true },
+        { name: "Kelola Reservasi", href: "/admin/reservations", icon: CalendarDays, roles: ["CASHIER"], exact: true, feature: "reservations" },
       ],
     },
     {
@@ -215,7 +220,7 @@ const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
     },
   ],
   KITCHEN: [
-    { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["KITCHEN"] },
+    { name: "Layar Dapur", href: "/admin/kitchen", icon: ChefHat, roles: ["KITCHEN"], feature: "kitchenDisplay" },
     { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["KITCHEN"] },
     { name: "Daftar Pesanan", href: "/admin/orders", icon: Receipt, roles: ["KITCHEN"] },
   ],
@@ -302,7 +307,10 @@ function useAdminChromeBrand() {
     tagline: usePlatform
       ? platform.tagline || "Dashboard Pemilik Usaha"
       : "Ruang Kerja Toko",
-    logoUrl: usePlatform ? null : branding.logoUrl,
+    // Platform host -> platform logo; store host -> tenant logo. The two
+    // identities never share a slot, so a tenant logo can never overwrite the
+    // platform brand (and vice versa).
+    logoUrl: usePlatform ? platform.logoUrl : branding.logoUrl,
     /** Active store, shown as workspace context on the platform host. */
     storeName: branding.siteName,
   };
@@ -335,9 +343,11 @@ function AdminDocumentTitle() {
 function SidebarContent({
   user,
   onNavigate,
+  isFeatureEnabled,
 }: {
   user: SessionState;
   onNavigate?: () => void;
+  isFeatureEnabled: (key: PlanFeatureKey) => boolean;
 }) {
   const pathname = usePathname();
   const { role, session, isLoading: sessionLoading } = user;
@@ -425,20 +435,28 @@ function SidebarContent({
         {visibleNavigation.map((entry) => {
           if (!isNavGroup(entry)) {
             const active = isActive(entry);
+            const locked = entry.feature
+              ? !isFeatureEnabled(entry.feature)
+              : false;
             return (
               <Link
                 key={entry.href}
                 href={entry.href}
                 onClick={onNavigate}
+                title={locked ? `${entry.name} belum aktif di paket toko` : undefined}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
                     ? "bg-brand-secondary text-brand-primary shadow-[inset_2px_0_0_#B08D57]"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                  locked && "opacity-60"
                 )}
               >
                 <entry.icon className="h-5 w-5 shrink-0" />
-                {entry.name}
+                <span className="truncate">{entry.name}</span>
+                {locked ? (
+                  <Lock className="ml-auto h-3.5 w-3.5 shrink-0 text-amber-600" />
+                ) : null}
               </Link>
             );
           }
@@ -481,20 +499,32 @@ function SidebarContent({
                 <div className="mt-1 space-y-1">
                   {entry.children.map((child) => {
                     const active = isActive(child);
+                    const locked = child.feature
+                      ? !isFeatureEnabled(child.feature)
+                      : false;
                     return (
                       <Link
                         key={child.href}
                         href={child.href}
                         onClick={onNavigate}
+                        title={
+                          locked
+                            ? `${child.name} belum aktif di paket toko`
+                            : undefined
+                        }
                         className={cn(
                           "flex items-center gap-3 rounded-xl py-2 pl-9 pr-3 text-[13px] font-medium transition-colors",
                           active
                             ? "bg-brand-secondary text-brand-primary shadow-[inset_2px_0_0_#B08D57]"
-                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                          locked && "opacity-60"
                         )}
                       >
                         <child.icon className="h-4 w-4 shrink-0" />
-                        {child.name}
+                        <span className="truncate">{child.name}</span>
+                        {locked ? (
+                          <Lock className="ml-auto h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        ) : null}
                       </Link>
                     );
                   })}
@@ -664,12 +694,98 @@ function WorkspaceTopbar({ user }: { user: SessionState }) {
   );
 }
 
+/**
+ * Pages whose content is gated by an entitlement. Central route map instead of
+ * editing every client page: a direct URL to a locked feature renders the
+ * upgrade panel (not the feature, not a raw API 403). Server APIs remain the
+ * real enforcement boundary.
+ */
+const ROUTE_FEATURES: ReadonlyArray<{
+  prefix: string;
+  feature: PlanFeatureKey;
+}> = [
+  { prefix: "/admin/orders/new", feature: "pos" },
+  { prefix: "/admin/customers", feature: "customers" },
+  { prefix: "/admin/kitchen", feature: "kitchenDisplay" },
+  { prefix: "/admin/stock", feature: "stockManagement" },
+  { prefix: "/admin/purchasing", feature: "purchasing" },
+  { prefix: "/admin/costing", feature: "recipeHpp" },
+  { prefix: "/admin/tables/layout", feature: "floorLayout" },
+  { prefix: "/admin/reservations", feature: "reservations" },
+  { prefix: "/admin/reports/multi-outlet", feature: "multiOutletReport" },
+  { prefix: "/admin/accounting/pnl", feature: "accountingPl" },
+  { prefix: "/admin/accounting/expenses", feature: "accountingPl" },
+  { prefix: "/admin/whatsapp", feature: "whatsappNotif" },
+];
+
+function requiredFeatureForPath(pathname: string): PlanFeatureKey | null {
+  let match: { prefix: string; feature: PlanFeatureKey } | null = null;
+  for (const entry of ROUTE_FEATURES) {
+    if (
+      pathname === entry.prefix ||
+      pathname.startsWith(`${entry.prefix}/`)
+    ) {
+      if (!match || entry.prefix.length > match.prefix.length) match = entry;
+    }
+  }
+  return match?.feature ?? null;
+}
+
+function FeatureLockedPanel({
+  label,
+  reason,
+  canUpgrade,
+}: {
+  label: string;
+  reason: string | null;
+  canUpgrade: boolean;
+}) {
+  return (
+    <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50/70 p-6 text-center">
+      <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-amber-100">
+        <Lock className="h-5 w-5 text-amber-700" />
+      </div>
+      <h2 className="mt-3 text-base font-bold text-slate-900">
+        {label} belum aktif
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600">
+        {reason ??
+          "Fitur ini tidak termasuk paket toko Anda saat ini. Data toko tetap aman."}
+      </p>
+      {canUpgrade ? (
+        <Link
+          href="/admin/billing"
+          className="mt-4 inline-flex items-center justify-center rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Lihat Paket &amp; Tagihan
+        </Link>
+      ) : (
+        <p className="mt-4 text-xs text-slate-500">
+          Hubungi pemilik toko untuk mengaktifkan fitur ini.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const pathname = usePathname();
+  const tenantFeatures = useTenantFeatures();
+  const requiredFeature = requiredFeatureForPath(pathname);
+  const lockedFeature =
+    requiredFeature &&
+    !tenantFeatures.isLoading &&
+    !tenantFeatures.isFeatureEnabled(requiredFeature)
+      ? requiredFeature
+      : null;
+  const lockedFeatureState = lockedFeature
+    ? tenantFeatures.feature(lockedFeature)
+    : null;
   // ONE session fetch for the whole shell — shared by the desktop sidebar, the
   // mobile drawer and the topbar chip, and refreshed on `profile:updated`.
   const user = useUserRole();
@@ -700,7 +816,10 @@ export default function AdminLayout({
       <div className="flex min-h-screen bg-[#FAF7F2]">
       {/* Desktop sidebar — sama bahasanya dengan kartu di halaman isi. */}
       <aside className="fixed inset-y-0 left-0 z-50 hidden w-64 border-r border-[#E6DFD3] bg-[#FFFDF9] lg:block">
-        <SidebarContent user={user} />
+        <SidebarContent
+          user={user}
+          isFeatureEnabled={tenantFeatures.isFeatureEnabled}
+        />
       </aside>
 
       {/* Mobile top bar (< lg) */}
@@ -754,14 +873,26 @@ export default function AdminLayout({
         >
           <X className="h-5 w-5" />
         </Button>
-        <SidebarContent user={user} onNavigate={() => setSidebarOpen(false)} />
+        <SidebarContent
+          user={user}
+          onNavigate={() => setSidebarOpen(false)}
+          isFeatureEnabled={tenantFeatures.isFeatureEnabled}
+        />
       </aside>
 
       {/* Main content */}
       <main className="flex-1 lg:ml-64">
         <div className="mx-auto w-full max-w-[1440px] p-4 pt-20 sm:p-6 sm:pt-20 lg:p-8 lg:pt-6">
           <WorkspaceTopbar user={user} />
-          {children}
+          {lockedFeature ? (
+            <FeatureLockedPanel
+              label={lockedFeatureState?.label ?? "Fitur ini"}
+              reason={lockedFeatureState?.reason ?? null}
+              canUpgrade={user.role === "ADMIN"}
+            />
+          ) : (
+            children
+          )}
         </div>
       </main>
       </div>

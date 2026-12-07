@@ -5,6 +5,8 @@ import { ValidationError } from "@/lib/errors";
 import {
   addDays,
   daysRemaining,
+  isPlanFeatureKey,
+  planFeatureLabel,
   PLAN_CODES,
   type BillingCycleCode,
   type PlanCode,
@@ -17,6 +19,7 @@ import {
   type ResolvedPlan,
   type SaasPlanFeature,
 } from "@/services/saas/plan-catalog.service";
+import { logPlatformAudit } from "@/services/saas/platform-audit.service";
 
 // ============================================================
 // SUPER ADMIN — SAAS MANAGEMENT DATA LAYER
@@ -910,7 +913,14 @@ function normalizeFeatures(input: unknown): SaasPlanFeature[] {
         : slugifyFeature(label);
     while (usedKeys.has(key)) key = `${key}_2`;
     usedKeys.add(key);
-    out.push({ key, label, included: row.included !== false });
+    // Known entitlement keys always use the central label, so the plan row
+    // can never disagree with the guard/UI catalog. Unknown keys remain as
+    // display-only extras.
+    out.push({
+      key,
+      label: isPlanFeatureKey(key) ? planFeatureLabel(key) : label,
+      included: row.included !== false,
+    });
   }
   return out.slice(0, 30);
 }
@@ -921,7 +931,11 @@ export interface PlanInput {
   description?: string | null;
   monthlyPrice: number;
   yearlyPrice: number;
+  /** LEGACY. Ignored: every plan bundles exactly one branch. */
   maxOutlets?: number | null;
+  /** Rupiah per extra branch per cycle. null = use the built-in default. */
+  addonBranchMonthly?: number | null;
+  addonBranchYearly?: number | null;
   maxStaff?: number | null;
   features?: unknown;
   isActive?: boolean;
@@ -936,7 +950,7 @@ export async function listSaasPlans(): Promise<ResolvedPlan[]> {
   return rows.map((row) => toResolvedPlan(row));
 }
 
-export async function createSaasPlan(input: PlanInput) {
+export async function createSaasPlan(input: PlanInput, actorId?: string) {
   const code = input.code.trim().toUpperCase();
   if (!/^[A-Z0-9_]{2,24}$/.test(code)) {
     throw new ValidationError(
@@ -956,11 +970,37 @@ export async function createSaasPlan(input: PlanInput) {
         description: input.description?.trim() || null,
         monthlyPrice: roundRupiah(input.monthlyPrice),
         yearlyPrice: roundRupiah(input.yearlyPrice),
-        maxOutlets: input.maxOutlets ?? null,
+        // 1 bundled branch per plan, always. Add-ons are the only extra.
+        maxOutlets: 1,
+        includedBranches: 1,
+        addonBranchMonthly:
+          input.addonBranchMonthly === undefined
+            ? null
+            : roundRupiah(input.addonBranchMonthly ?? 0),
+        addonBranchYearly:
+          input.addonBranchYearly === undefined
+            ? null
+            : roundRupiah(input.addonBranchYearly ?? 0),
         maxStaff: input.maxStaff ?? null,
         features: features as unknown as Prisma.InputJsonValue,
         isActive: input.isActive !== false,
         sortOrder: input.sortOrder ?? 100,
+      },
+    });
+    await logPlatformAudit({
+      actorId,
+      action: "SAAS_PLAN_CREATED",
+      entityType: "SaaSPlan",
+      entityId: row.id,
+      details: {
+        code: row.code,
+        name: row.name,
+        monthlyPrice: row.monthlyPrice,
+        yearlyPrice: row.yearlyPrice,
+        includedBranches: 1,
+        addonBranchMonthly: row.addonBranchMonthly,
+        addonBranchYearly: row.addonBranchYearly,
+        features,
       },
     });
     return toResolvedPlan(row);
@@ -972,7 +1012,11 @@ export async function createSaasPlan(input: PlanInput) {
   }
 }
 
-export async function updateSaasPlan(id: string, input: Partial<PlanInput>) {
+export async function updateSaasPlan(
+  id: string,
+  input: Partial<PlanInput>,
+  actorId?: string
+) {
   const row = await prisma.saaSPlan.findUnique({ where: { id } });
   if (!row) throw new ValidationError("Paket tidak ditemukan.");
 
@@ -987,7 +1031,22 @@ export async function updateSaasPlan(id: string, input: Partial<PlanInput>) {
   if (input.yearlyPrice !== undefined) {
     data.yearlyPrice = roundRupiah(input.yearlyPrice);
   }
-  if (input.maxOutlets !== undefined) data.maxOutlets = input.maxOutlets;
+  // The request may still send maxOutlets (older clients); it is ignored and
+  // the plan stays at one bundled branch.
+  data.maxOutlets = 1;
+  data.includedBranches = 1;
+  if (input.addonBranchMonthly !== undefined) {
+    data.addonBranchMonthly =
+      input.addonBranchMonthly === null
+        ? null
+        : roundRupiah(input.addonBranchMonthly);
+  }
+  if (input.addonBranchYearly !== undefined) {
+    data.addonBranchYearly =
+      input.addonBranchYearly === null
+        ? null
+        : roundRupiah(input.addonBranchYearly);
+  }
   if (input.maxStaff !== undefined) data.maxStaff = input.maxStaff;
   if (input.isActive !== undefined) data.isActive = input.isActive;
   if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
@@ -1000,6 +1059,35 @@ export async function updateSaasPlan(id: string, input: Partial<PlanInput>) {
   }
 
   const updated = await prisma.saaSPlan.update({ where: { id }, data });
+  await logPlatformAudit({
+    actorId,
+    action: "SAAS_PLAN_UPDATED",
+    entityType: "SaaSPlan",
+    entityId: updated.id,
+    details: {
+      code: updated.code,
+      changed: Object.keys(data),
+      before: {
+        name: row.name,
+        monthlyPrice: row.monthlyPrice,
+        yearlyPrice: row.yearlyPrice,
+        addonBranchMonthly: row.addonBranchMonthly,
+        addonBranchYearly: row.addonBranchYearly,
+        maxStaff: row.maxStaff,
+        features: row.features,
+      },
+      after: {
+        name: updated.name,
+        monthlyPrice: updated.monthlyPrice,
+        yearlyPrice: updated.yearlyPrice,
+        addonBranchMonthly: updated.addonBranchMonthly,
+        addonBranchYearly: updated.addonBranchYearly,
+        maxStaff: updated.maxStaff,
+        features: updated.features,
+        includedBranches: updated.includedBranches,
+      },
+    },
+  });
   return toResolvedPlan(updated);
 }
 

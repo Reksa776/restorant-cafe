@@ -4,6 +4,7 @@ import { brandingUploadService } from "@/services/upload/branding-upload.service
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 // Guard helper to detect multipart requests (used for 400 on invalid content type)
 function isMultipartRequest(request: NextRequest): boolean {
@@ -27,6 +28,7 @@ function isMultipartRequest(request: NextRequest): boolean {
 export async function POST(request: NextRequest) {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "customBranding");
 
     // Reject non-multipart requests early with 400 (instead of 500)
     if (!isMultipartRequest(request)) {
@@ -66,6 +68,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE() {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "customBranding");
 
     const existing = await prisma.restaurantSettings.findUnique({
       where: { restaurantId },

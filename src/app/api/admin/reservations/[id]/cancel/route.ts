@@ -8,6 +8,7 @@ import {
   branchHintFrom,
   authorizedBranches,
 } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 /**
  * POST /api/admin/reservations/[id]/cancel
@@ -22,6 +23,7 @@ export async function POST(
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
+    await requirePlanFeature(ctx.restaurantId, "reservations");
     const { id } = await params;
 
     const body = await request.json().catch(() => null);

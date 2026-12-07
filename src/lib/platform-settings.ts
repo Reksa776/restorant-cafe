@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { platformLogoUrl } from "@/lib/platform-logo";
 import {
   DEFAULT_PUBLIC_PLATFORM_SETTINGS,
   DEFAULT_TRIAL_DAYS,
@@ -50,6 +51,8 @@ function cleanText(value: string | null | undefined): string | null {
 
 type PlatformRow = {
   appName: string | null;
+  logoUrl: string | null;
+  logoUpdatedAt: Date | null;
   tagline: string | null;
   supportWhatsapp: string | null;
   supportEmail: string | null;
@@ -64,8 +67,12 @@ function toPublicSettings(row: PlatformRow | null): PublicPlatformSettings {
   const tagline = cleanText(row?.tagline);
   const trialDays = row?.defaultTrialDays;
 
+  const logoVersion = row?.logoUpdatedAt ? row.logoUpdatedAt.getTime() : null;
+
   return {
     appName: appName ?? DEFAULT_PUBLIC_PLATFORM_SETTINGS.appName,
+    logoUrl: platformLogoUrl(row?.logoUrl, logoVersion),
+    logoVersion,
     // A saved row with an empty tagline means "hide the slogan" (Super Admin
     // cleared it); only a missing row — fresh install / failed read — falls
     // back to the default sentence.
@@ -100,6 +107,8 @@ export async function getPublicPlatformSettings(): Promise<PublicPlatformSetting
         where: { id: "platform" },
         select: {
           appName: true,
+          logoUrl: true,
+          logoUpdatedAt: true,
           tagline: true,
           supportWhatsapp: true,
           supportEmail: true,

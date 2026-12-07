@@ -3,12 +3,15 @@ import { PlanLimitError } from "@/lib/errors";
 import {
   STARTER_TRIAL_DAYS,
   addDays,
-  branchQuota,
   getPlan,
-  minimumPlanForFeature,
   type PlanFeatureKey,
 } from "@/lib/subscription";
 import { resolvePlanCatalog } from "@/services/saas/plan-catalog.service";
+import {
+  getTenantBranchQuota,
+  isFeatureEnabled,
+  requireFeature,
+} from "./feature-entitlement.service";
 import {
   evaluateSubscriptionUsability,
   resolveSubscriptionGraceDays,
@@ -136,26 +139,41 @@ export async function assertSubscriptionUsable(
 }
 
 /**
- * Branch quota: `1 + extraBranchesCount`. Add-on purchases are the only way to
- * raise it; the check counts ALL branch rows (active or not) because a
- * deactivated outlet still occupies a slot in the commercial quota.
+ * Branch quota: exactly ONE bundled branch + PAID add-ons.
+ *
+ * The plan's legacy `maxOutlets` is deliberately ignored — no tier grants
+ * free multi-branch. Only an add-on invoice that is already PAID raises the
+ * quota; a PENDING/FAILED/EXPIRED invoice does not. The check counts ALL
+ * branch rows (active or not) because a deactivated outlet still occupies a
+ * slot in the commercial quota.
  */
 export async function assertCanCreateBranch(
   restaurantId: string
 ): Promise<void> {
   const sub = await getOrCreateSubscription(restaurantId);
   await assertSubscriptionUsable(sub);
-  const limit = branchQuota(sub.extraBranchesCount);
-  const used = await prisma.branch.count({ where: { restaurantId } });
+  const quota = await getTenantBranchQuota(restaurantId, sub);
 
-  if (used >= limit) {
-    const plan = getPlan(sub.planCode);
+  if (quota.used >= quota.limit) {
+    const addonPrice = quota.addonBranchMonthly;
+    const priceLabel = new Intl.NumberFormat("id-ID").format(addonPrice);
     throw new PlanLimitError(
       "PLAN_LIMIT_REACHED",
-      `Kuota cabang paket ${plan.name} sudah penuh (${used} dari ${limit} cabang). ` +
-        (plan.canBuyBranchAddon
-          ? "Tambahkan Add-On Cabang di menu Paket & Tagihan untuk membuka cabang berikutnya."
-          : "Paket Anda hanya mencakup 1 cabang. Tingkatkan ke paket BASIC atau lebih tinggi di menu Paket & Tagihan untuk membuka cabang berikutnya.")
+      `Kuota cabang paket ${quota.planName} sudah penuh (${quota.used} dari ${quota.limit} cabang). ` +
+        `Setiap paket termasuk ${quota.includedBranches} cabang utama; cabang berikutnya memerlukan Add-On Cabang yang sudah lunas. ` +
+        (quota.canBuyAddon
+          ? `Beli Add-On Cabang (Rp${priceLabel}/bulan per cabang) di menu Paket & Tagihan.`
+          : "Upgrade ke paket BASIC atau lebih tinggi, lalu beli Add-On Cabang di menu Paket & Tagihan."),
+      {
+        code: "BRANCH_QUOTA_EXCEEDED",
+        includedBranches: quota.includedBranches,
+        activeAddons: quota.activeAddons,
+        used: quota.used,
+        limit: quota.limit,
+        canBuyAddon: quota.canBuyAddon,
+        addonBranchMonthly: quota.addonBranchMonthly,
+        addonBranchYearly: quota.addonBranchYearly,
+      }
     );
   }
 }
@@ -221,52 +239,27 @@ export async function assertCanCreateOrder(
 
 /**
  * Non-throwing feature check for OPTIONAL, best-effort paths (e.g. WhatsApp
- * notifications). Returns false when the feature is not included in the
- * tenant's plan, the subscription is expired/cancelled, or the lookup itself
- * fails — the caller then skips the optional work instead of failing the
- * business transaction it is attached to.
+ * notifications). Resolves the SAME entitlement as the throwing guard, so an
+ * override/plan edit takes effect here too. Returns false when the feature is
+ * off or the lookup fails — the caller skips the optional work.
  */
 export async function isPlanFeatureActive(
   restaurantId: string,
   feature: PlanFeatureKey
 ): Promise<boolean> {
-  try {
-    const sub = await getOrCreateSubscription(restaurantId);
-    if (sub.status === "EXPIRED" || sub.status === "CANCELLED") return false;
-    if (sub.currentPeriodEnd.getTime() <= Date.now()) return false;
-    const catalog = await resolvePlanCatalog();
-    const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
-    return plan.features[feature] === true;
-  } catch (error) {
-    console.error(
-      `[PlanGuard] Feature check failed for "${feature}" (restaurant ${restaurantId}); treating it as unavailable:`,
-      error instanceof Error ? error.message : error
-    );
-    return false;
-  }
+  return isFeatureEnabled(restaurantId, feature);
 }
 
 /**
- * Feature gate for Pro/Enterprise capabilities. Also rejects expired
- * subscriptions so a lapsed tenant cannot keep using paid features.
+ * Feature gate for every plan-gated capability.
+ *
+ * Delegates to the central resolver (subscription → override → DB plan) so a
+ * Super Admin plan edit or tenant override applies without a rebuild. RBAC is
+ * NOT handled here: routes must run their role guard first.
  */
 export async function requirePlanFeature(
   restaurantId: string,
   feature: PlanFeatureKey
 ): Promise<void> {
-  const sub = await getOrCreateSubscription(restaurantId);
-  await assertSubscriptionUsable(sub);
-
-  const catalog = await resolvePlanCatalog();
-  const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
-  if (plan.features[feature] === true) return;
-
-  const minimum = minimumPlanForFeature(feature);
-  throw new PlanLimitError(
-    "UPGRADE_REQUIRED",
-    minimum
-      ? `Fitur ini tersedia mulai paket ${getPlan(minimum).name} (paket aktif: ${plan.name}). ` +
-        "Upgrade di menu Paket & Billing."
-      : `Fitur ini tidak tersedia pada paket ${plan.name}.`
-  );
+  await requireFeature(restaurantId, feature);
 }

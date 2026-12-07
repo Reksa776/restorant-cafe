@@ -11,6 +11,7 @@ import {
   listStockMovements,
   type StockMovementType,
 } from "@/services/stock/stock.service";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 /**
  * GET /api/admin/stock-movements — ADMIN + KASIR (read-only ledger, D3),
@@ -20,6 +21,7 @@ export async function GET(request: NextRequest) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
+    await requirePlanFeature(ctx.restaurantId, "stockManagement");
     const params = request.nextUrl.searchParams;
 
     const type = params.get("type") as StockMovementType | null;
@@ -49,7 +51,7 @@ export async function GET(request: NextRequest) {
     return successResponse({ items: rows, total: rows.length }, "Riwayat stok");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error listing stock movements:", error);
     return errorResponse("Failed to list stock movements", "INTERNAL_ERROR", 500);

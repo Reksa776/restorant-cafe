@@ -55,6 +55,48 @@ interface Tenant {
   subscription: Subscription | null;
 }
 
+interface TenantFeatureDecision {
+  key: string;
+  label: string;
+  group: string;
+  enabled: boolean;
+  planIncluded: boolean;
+  overrideMode: "INHERIT" | "FORCE_ON" | "FORCE_OFF";
+  source: "PLAN" | "OVERRIDE" | "SUBSCRIPTION";
+  reason: string | null;
+  note: string | null;
+}
+
+interface TenantFeatureState {
+  subscription: {
+    planCode: string;
+    planName: string;
+    status: string;
+    usable: boolean;
+    extraBranchesCount: number;
+    branchLimit: number;
+  };
+  plan: {
+    code: string;
+    name: string;
+    includedBranches: number;
+    addonBranchMonthly: number;
+    addonBranchYearly: number;
+  };
+  branchQuota: {
+    includedBranches: number;
+    activeAddons: number;
+    limit: number;
+    used: number;
+    remaining: number;
+    canBuyAddon: boolean;
+    addonBranchMonthly: number;
+    addonBranchYearly: number;
+    subscriptionBlocked: boolean;
+  };
+  features: TenantFeatureDecision[];
+}
+
 interface TenantDetail {
   tenant: {
     id: string;
@@ -224,6 +266,12 @@ export default function SuperAdminTenantsPage() {
   const [tagsDraft, setTagsDraft] = useState<string[]>([]);
   const [savingMarketing, setSavingMarketing] = useState(false);
 
+  const [featureState, setFeatureState] = useState<TenantFeatureState | null>(
+    null
+  );
+  const [featureLoading, setFeatureLoading] = useState(false);
+  const [savingFeatureKey, setSavingFeatureKey] = useState<string | null>(null);
+
   const load = async (q: string) => {
     setLoading(true);
     setError(null);
@@ -291,10 +339,33 @@ export default function SuperAdminTenantsPage() {
     }
   };
 
+  const loadFeatureState = async (id: string) => {
+    setFeatureLoading(true);
+    try {
+      const response = await fetch(`/api/super-admin/tenants/${id}/features`, {
+        cache: "no-store",
+        credentials: "include",
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        data?: TenantFeatureState;
+      } | null;
+      if (response.ok && payload?.success && payload.data) {
+        setFeatureState(payload.data);
+      }
+    } catch {
+      // The detail panel still works without entitlement state; leave it empty.
+    } finally {
+      setFeatureLoading(false);
+    }
+  };
+
   const openDetail = (id: string) => {
     setSelectedId(id);
     setDetail(null);
+    setFeatureState(null);
     void loadDetail(id);
+    void loadFeatureState(id);
   };
 
   // Deep link dari Database Marketing: /super-admin/tenants?tenant=<id>.
@@ -351,6 +422,7 @@ export default function SuperAdminTenantsPage() {
       });
       toast.success("Paket & masa aktif toko diperbarui");
       await loadDetail(selectedId);
+      await loadFeatureState(selectedId);
       await load(appliedQuery);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan paket.");
@@ -414,6 +486,47 @@ export default function SuperAdminTenantsPage() {
       );
     } finally {
       setSavingMarketing(false);
+    }
+  };
+
+  const saveFeatureOverride = async (
+    featureKey: string,
+    mode: "INHERIT" | "FORCE_ON" | "FORCE_OFF"
+  ) => {
+    if (!selectedId || savingFeatureKey) return;
+    setSavingFeatureKey(featureKey);
+    try {
+      const response = await fetch(
+        `/api/super-admin/tenants/${selectedId}/features`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            featureKey,
+            mode,
+            note:
+              featureState?.features.find((item) => item.key === featureKey)
+                ?.note ?? null,
+          }),
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        data?: TenantFeatureState;
+        message?: string;
+      } | null;
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(payload?.message ?? "Gagal menyimpan pengaturan fitur.");
+      }
+      setFeatureState(payload.data);
+      toast.success("Pengaturan fitur toko disimpan");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal menyimpan pengaturan fitur."
+      );
+    } finally {
+      setSavingFeatureKey(null);
     }
   };
 
@@ -1158,6 +1271,135 @@ export default function SuperAdminTenantsPage() {
                     Simpan Paket
                   </Button>
                 </div>
+              </section>
+
+              <section className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-indigo-600" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Fitur &amp; Kuota Cabang
+                  </h3>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Atur hak fitur toko ini tanpa mengubah kode. &quot;Ikut paket&quot;
+                  memakai pengaturan paket; &quot;Paksa buka/kunci&quot; menimpa
+                  paket dan berlaku langsung.
+                </p>
+
+                {featureLoading && !featureState ? (
+                  <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Memuat status fitur…
+                  </div>
+                ) : featureState ? (
+                  <>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <div className="rounded-lg border border-indigo-100 bg-white p-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          Kuota cabang
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900">
+                          {featureState.branchQuota.used} terpakai /{" "}
+                          {featureState.branchQuota.limit}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {featureState.branchQuota.includedBranches} cabang dasar
+                          + {featureState.branchQuota.activeAddons} add-on lunas
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-indigo-100 bg-white p-2.5">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          Harga Add-On Cabang
+                        </p>
+                        <p className="mt-0.5 text-sm font-bold text-slate-900">
+                          {featureState.branchQuota.addonBranchMonthly > 0
+                            ? `${formatRupiah(
+                                featureState.branchQuota.addonBranchMonthly
+                              )}/bulan`
+                            : "Tidak dijual"}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {featureState.branchQuota.canBuyAddon
+                            ? "Bisa dibeli dari menu Paket & Tagihan toko."
+                            : "Paket ini belum bisa membeli add-on."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {featureState.branchQuota.subscriptionBlocked ? (
+                      <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+                        Langganan tidak aktif: fitur paket terkunci dan add-on
+                        cabang tidak dihitung. Override &quot;Paksa buka&quot; tetap
+                        berlaku.
+                      </p>
+                    ) : null}
+
+                    <div className="mt-3 space-y-1.5">
+                      {featureState.features.map((feature) => (
+                        <div
+                          key={feature.key}
+                          className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-800">
+                              {feature.label}
+                              <span
+                                className={
+                                  feature.enabled
+                                    ? "rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700"
+                                    : "rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold text-amber-700"
+                                }
+                              >
+                                {feature.enabled ? "Aktif" : "Terkunci"}
+                              </span>
+                              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
+                                {feature.source === "PLAN"
+                                  ? "sumber: paket"
+                                  : feature.source === "OVERRIDE"
+                                    ? "sumber: override"
+                                    : "sumber: langganan"}
+                              </span>
+                            </p>
+                            <p className="text-[10px] text-slate-500">
+                              {feature.group} · paket{" "}
+                              {feature.planIncluded ? "termasuk" : "tidak termasuk"}
+                              {feature.reason ? ` · ${feature.reason}` : ""}
+                            </p>
+                            {feature.note ? (
+                              <p className="text-[10px] italic text-slate-400">
+                                Catatan: {feature.note}
+                              </p>
+                            ) : null}
+                          </div>
+                          <select
+                            aria-label={`Override fitur ${feature.label}`}
+                            value={feature.overrideMode}
+                            disabled={savingFeatureKey === feature.key}
+                            onChange={(event) =>
+                              void saveFeatureOverride(
+                                feature.key,
+                                event.target.value as
+                                  | "INHERIT"
+                                  | "FORCE_ON"
+                                  | "FORCE_OFF"
+                              )
+                            }
+                            className="h-8 w-full shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-[11px] text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 sm:w-36"
+                          >
+                            <option value="INHERIT">Ikut paket</option>
+                            <option value="FORCE_ON">Paksa buka</option>
+                            <option value="FORCE_OFF">Paksa kunci</option>
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[11px] text-slate-500">
+                    Status fitur belum tersedia. Tutup dan buka ulang detail
+                    toko.
+                  </p>
+                )}
               </section>
             </div>
           ) : null}

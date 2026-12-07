@@ -1,12 +1,20 @@
 export class AppError extends Error {
   public readonly statusCode: number;
   public readonly code: string;
+  /** Extra machine-readable facts (e.g. `featureKey`, quota numbers). */
+  public readonly details?: Record<string, unknown>;
 
-  constructor(message: string, statusCode: number = 500, code: string = "INTERNAL_ERROR") {
+  constructor(
+    message: string,
+    statusCode: number = 500,
+    code: string = "INTERNAL_ERROR",
+    details?: Record<string, unknown>
+  ) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -131,10 +139,36 @@ export class DeliveryError extends AppError {
 export class PlanLimitError extends AppError {
   constructor(
     code: "PLAN_LIMIT_REACHED" | "UPGRADE_REQUIRED" = "PLAN_LIMIT_REACHED",
-    message: string = "Batas paket langganan tercapai"
+    message: string = "Batas paket langganan tercapai",
+    details?: Record<string, unknown>
   ) {
-    super(message, 403, code);
+    super(message, 403, code, details);
     this.name = "PlanLimitError";
+  }
+}
+
+/**
+ * A feature entitlement is off for this tenant (plan, override or an expired
+ * subscription). Distinct from RBAC: the role check has ALREADY passed when
+ * this is thrown, and opening a feature never grants a role extra access.
+ *
+ * `details.featureKey` is echoed to the client so the UI can link to the
+ * exact upgrade/override instead of showing a raw error.
+ */
+export class FeatureAccessError extends AppError {
+  public readonly featureKey: string;
+
+  constructor(
+    featureKey: string,
+    message: string = "Fitur ini tidak aktif untuk toko Anda",
+    details?: Record<string, unknown>
+  ) {
+    super(message, 403, "FEATURE_LOCKED", {
+      ...details,
+      featureKey,
+    });
+    this.name = "FeatureAccessError";
+    this.featureKey = featureKey;
   }
 }
 

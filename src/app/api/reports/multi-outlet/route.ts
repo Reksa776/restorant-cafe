@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
     return successResponse(report);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error fetching multi-outlet report:", error);
     return errorResponse("Failed to fetch multi-outlet report", "INTERNAL_ERROR", 500);

@@ -17,12 +17,17 @@ import { AppError } from "@/lib/errors";
 
 export type StorageDriver = "local" | "s3";
 
-export type StorageKind = "products" | "branding" | "avatars";
+export type StorageKind = "products" | "branding" | "avatars" | "platform";
 
 export interface StorageSaveInput {
   /** Tenant/user directory scope. Sanitized by the caller already. */
   scopeId: string;
   filename: string;
+  bytes: Buffer;
+  contentType: string;
+}
+
+export interface StorageReadResult {
   bytes: Buffer;
   contentType: string;
 }
@@ -35,6 +40,12 @@ export interface StorageAdapter {
     url: string | null | undefined,
     scopeId?: string
   ): Promise<boolean>;
+  /**
+   * Read an object previously stored by this adapter (used by the platform
+   * logo/favicon routes). Returns null for a missing/foreign object — callers
+   * fall back to the built-in icon instead of failing the request.
+   */
+  readByUrl(url: string | null | undefined): Promise<StorageReadResult | null>;
 }
 
 export interface StorageTarget {
@@ -60,6 +71,15 @@ export function storageTarget(kind: StorageKind): StorageTarget {
         process.env.BRANDING_UPLOAD_DIR?.trim() || "uploads/branding"
       ),
       urlPrefix: "/uploads/branding/",
+    };
+  }
+  if (kind === "platform") {
+    return {
+      kind,
+      rootDir: path.resolve(
+        process.env.PLATFORM_UPLOAD_DIR?.trim() || "uploads/platform"
+      ),
+      urlPrefix: "/uploads/platform/",
     };
   }
   return {
@@ -109,6 +129,40 @@ class LocalStorageAdapter implements StorageAdapter {
     }
 
     return { url: `${this.urlPrefix}${input.scopeId}/${input.filename}` };
+  }
+
+  private contentTypeFor(relative: string): string {
+    const ext = relative.slice(relative.lastIndexOf(".") + 1).toLowerCase();
+    const byExt: Record<string, string> = {
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+      ico: "image/x-icon",
+    };
+    return byExt[ext] ?? "application/octet-stream";
+  }
+
+  async readByUrl(
+    url: string | null | undefined
+  ): Promise<StorageReadResult | null> {
+    if (!url || !url.startsWith(this.urlPrefix)) return null;
+    const relative = url.slice(this.urlPrefix.length);
+    const absolute = path.resolve(this.rootDir, relative);
+    const rootWithSep = this.rootDir.endsWith(path.sep)
+      ? this.rootDir
+      : `${this.rootDir}${path.sep}`;
+    if (!absolute.startsWith(rootWithSep)) return null;
+    try {
+      const bytes = await fs.readFile(absolute);
+      return { bytes, contentType: this.contentTypeFor(relative) };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException)?.code;
+      if (code !== "ENOENT") {
+        console.warn(`Failed to read stored file ${url}:`, error);
+      }
+      return null;
+    }
   }
 
   async deleteByUrl(
@@ -196,7 +250,7 @@ function amzDate(now = new Date()): string {
 }
 
 function signedRequest(
-  method: "PUT" | "DELETE",
+  method: "GET" | "PUT" | "DELETE",
   objectUrl: URL,
   body: Buffer,
   contentType: string | null
@@ -322,6 +376,29 @@ class S3StorageAdapter implements StorageAdapter {
         : url.toString();
       return { url: publicUrl };
     });
+  }
+
+  async readByUrl(
+    url: string | null | undefined
+  ): Promise<StorageReadResult | null> {
+    if (!url) return null;
+    const key = this.keyFromUrl(url);
+    if (!key) return null;
+    try {
+      const objectUrl = this.objectUrl(key);
+      const { headers } = signedRequest("GET", objectUrl, Buffer.alloc(0), null);
+      const response = await fetch(objectUrl, { method: "GET", headers });
+      if (!response.ok) return null;
+      const bytes = Buffer.from(await response.arrayBuffer());
+      return {
+        bytes,
+        contentType:
+          response.headers.get("content-type") ?? "application/octet-stream",
+      };
+    } catch (error) {
+      console.warn(`S3 read failed for ${key}:`, error);
+      return null;
+    }
   }
 
   async deleteByUrl(

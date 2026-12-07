@@ -25,8 +25,10 @@ export interface HostBrand {
   name: string;
   /** Supporting sentence for metadata. */
   tagline: string;
-  /** Store logo when available (root domain has no logo). */
+  /** Logo to render: platform logo on the root domain, store logo on a tenant. */
   logoUrl: string | null;
+  /** Platform logo upload timestamp (ms) — favicon cache-buster on root. */
+  logoVersion: number | null;
 }
 
 export async function getHostBrand(): Promise<HostBrand> {
@@ -42,7 +44,8 @@ export async function getHostBrand(): Promise<HostBrand> {
       slug: null,
       name: settings.appName,
       tagline: settings.tagline,
-      logoUrl: null,
+      logoUrl: settings.logoUrl,
+      logoVersion: settings.logoVersion,
     };
   }
 
@@ -63,6 +66,7 @@ export async function getHostBrand(): Promise<HostBrand> {
         name: "Toko Tidak Ditemukan",
         tagline: "Alamat toko belum terdaftar atau sudah tidak aktif.",
         logoUrl: null,
+        logoVersion: null,
       };
     }
 
@@ -72,6 +76,7 @@ export async function getHostBrand(): Promise<HostBrand> {
       name: tenant.name,
       tagline: `Menu, pesanan, dan reservasi online ${tenant.name}.`,
       logoUrl: tenant.settings?.logoUrl ?? null,
+      logoVersion: null,
     };
   } catch (error) {
     console.error("getHostBrand fallback:", error);
@@ -81,6 +86,7 @@ export async function getHostBrand(): Promise<HostBrand> {
       name: slug,
       tagline: "Menu, pesanan, dan reservasi online.",
       logoUrl: null,
+      logoVersion: null,
     };
   }
 }

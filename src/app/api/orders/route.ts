@@ -4,6 +4,7 @@ import { CreateOrderSchema, GetOrdersSchema } from "@/services/order/order.types
 import { successResponse, createdResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles, branchHintFrom, authorizedBranches, assertBranchInScope, effectiveWriteBranchId, requireOpenShift } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
     return successResponse(result);
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error fetching orders:", error);
     return errorResponse("Failed to fetch orders", "INTERNAL_ERROR", 500);
@@ -43,6 +44,10 @@ export async function POST(request: NextRequest) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
+    // POS entitlement applies to the admin cashier flow only. Public ordering
+    // (/api/public/orders) and the kitchen status endpoints are separate, so
+    // turning POS off never stops customers or the kitchen.
+    await requirePlanFeature(ctx.restaurantId, "pos");
     const body = await request.json();
 
     // Explicit schema validation (H6) — quantity must be a positive integer,
@@ -70,7 +75,7 @@ export async function POST(request: NextRequest) {
     return createdResponse(order, "Order created successfully");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error creating order:", error);
     return errorResponse("Failed to create order", "INTERNAL_ERROR", 500);

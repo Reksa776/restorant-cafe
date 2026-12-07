@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Plus_Jakarta_Sans, Geist_Mono } from "next/font/goo
 import "./globals.css";
 import { Toaster } from "sonner";
 import { getHostBrand } from "@/lib/host-brand";
+import { platformFaviconUrl } from "@/lib/platform-logo";
 
 /**
  * Editorial typography pairing:
@@ -55,6 +56,13 @@ export async function generateMetadata(): Promise<Metadata> {
     description: brand.tagline
       ? `${brand.name} — ${brand.tagline}`
       : brand.name,
+    // Platform logo becomes the favicon on the platform root host. Tenant
+    // subdomains keep the default icon (never the platform logo). The `?v=`
+    // stamp changes on upload, so the browser picks up the new file without a
+    // rebuild. No logo -> undefined -> Next serves src/app/favicon.ico.
+    ...(brand.isRootDomain && brand.logoVersion
+      ? { icons: { icon: platformFaviconUrl(brand.logoVersion) } }
+      : {}),
   };
 }
 

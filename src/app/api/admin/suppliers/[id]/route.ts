@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import {
   updateSupplier,
   setSupplierActive,
@@ -27,6 +28,7 @@ type SupplierPatch = {
 export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     const ctx = await requireAdmin();
+    await requirePlanFeature(ctx.restaurantId, "purchasing");
     const { id } = await params;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 

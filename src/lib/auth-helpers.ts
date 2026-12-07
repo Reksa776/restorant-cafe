@@ -219,7 +219,12 @@ const ROLE_ALIASES: Record<string, StaffRole[]> = {
   KITCHEN: ["CASHIER"],
 };
 
-function roleIsAllowed(role: string, roles: StaffRole[]): boolean {
+/**
+ * Pure role check used by `requireRoles()`. Exported so RBAC can be tested
+ * independently of entitlement resolution: opening a feature never widens a
+ * role's permissions.
+ */
+export function roleIsAllowed(role: string, roles: StaffRole[]): boolean {
   if ((roles as string[]).includes(role)) return true;
   const aliases = ROLE_ALIASES[role];
   return Boolean(aliases?.some((alias) => roles.includes(alias)));

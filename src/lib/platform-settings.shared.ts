@@ -13,6 +13,14 @@
 export interface PublicPlatformSettings {
   /** Nama aplikasi (brand pusat). */
   appName: string;
+  /**
+   * Logo aplikasi platform yang siap dipakai (sudah memuat `?v=` cache-buster),
+   * atau null bila belum di-upload. Hanya ADA di host platform; subdomain toko
+   * tetap memakai logo tenant dari RestaurantSettings.
+   */
+  logoUrl: string | null;
+  /** Timestamp upload logo (ms) untuk cache-busting metadata/favicon. */
+  logoVersion: number | null;
   /** Slogan/subjudul pendukung. */
   tagline: string;
   /** Nomor WhatsApp bantuan apa adanya (null = belum diisi). */
@@ -40,6 +48,8 @@ export const DEFAULT_TRIAL_DAYS = 14;
  */
 export const DEFAULT_PUBLIC_PLATFORM_SETTINGS: PublicPlatformSettings = {
   appName: ENV_APP_NAME || "SAJI",
+  logoUrl: null,
+  logoVersion: null,
   tagline: DEFAULT_PLATFORM_TAGLINE,
   supportWhatsapp: null,
   supportEmail: null,

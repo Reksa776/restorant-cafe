@@ -3,6 +3,7 @@ import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireRoles, branchHintFrom, authorizedBranches, assertBranchInScope } from "@/lib/auth-helpers";
 import { listIngredientStock, listIngredientStockMovements } from "@/services/ingredient/ingredient-stock.service";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 /**
  * GET /api/admin/ingredients/stock — list ingredient stock (ADMIN + CASHIER).
@@ -19,6 +20,7 @@ export async function GET(request: NextRequest) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
+    await requirePlanFeature(ctx.restaurantId, "stockManagement");
     const params = request.nextUrl.searchParams;
 
     const view = params.get("view") ?? "stock";
@@ -54,7 +56,7 @@ export async function GET(request: NextRequest) {
     return successResponse({ items: stock, total: stock.length });
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error listing ingredient stock:", error);
     return errorResponse("Failed to list ingredient stock", "INTERNAL_ERROR", 500);

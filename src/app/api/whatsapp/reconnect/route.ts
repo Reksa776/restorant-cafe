@@ -1,11 +1,13 @@
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 
 export async function POST() {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "whatsappNotif");
 
     // Force reconnect — closes existing connection and reconnects from scratch
     const sessionInfo = await whatsappSessionManager.forceReconnect(

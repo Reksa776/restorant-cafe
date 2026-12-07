@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { normalizeProvider } from "@/services/delivery/delivery.service";
 import {
   platformBiteshipMessage,
@@ -108,10 +109,11 @@ async function buildDto(restaurantId: string) {
 export async function GET() {
   try {
     const { restaurantId } = await requireRoles(["ADMIN"]);
+    await requirePlanFeature(restaurantId, "delivery");
     return successResponse(await buildDto(restaurantId));
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error fetching delivery settings:", error);
     return errorResponse(
@@ -125,6 +127,7 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   try {
     const { restaurantId } = await requireRoles(["ADMIN"]);
+    await requirePlanFeature(restaurantId, "delivery");
 
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -230,7 +233,7 @@ export async function PATCH(request: NextRequest) {
     );
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error updating delivery settings:", error);
     return errorResponse(

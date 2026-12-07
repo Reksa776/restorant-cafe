@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
     return successResponse(result, "Daftar pembelian");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error listing purchases:", error);
     return errorResponse("Failed to list purchases", "INTERNAL_ERROR", 500);
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     return createdResponse(purchase, "Pembelian (draft) berhasil dibuat");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error creating purchase:", error);
     return errorResponse("Failed to create purchase", "INTERNAL_ERROR", 500);

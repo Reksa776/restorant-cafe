@@ -6,6 +6,7 @@ import {
   branchHintFrom,
   authorizedBranches,
 } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { cancelPurchase } from "@/services/purchase/purchase.service";
 
 type Params = { params: Promise<{ id: string }> };
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   try {
     const branchId = branchHintFrom(request);
     const ctx = await requireAdmin(branchId);
+    await requirePlanFeature(ctx.restaurantId, "purchasing");
     const { id } = await params;
 
     const result = await cancelPurchase(

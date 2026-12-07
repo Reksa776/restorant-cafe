@@ -62,9 +62,18 @@ export default function LandingFooter({
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full border border-[#C5A46D]/40 bg-[#231E1A] text-[#C5A46D]">
-                <UtensilsCrossed className="h-4 w-4" />
-              </span>
+              {settings.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={settings.logoUrl}
+                  alt={settings.appName}
+                  className="h-10 w-10 shrink-0 rounded-full border border-[#C5A46D]/40 bg-[#231E1A] object-contain p-1"
+                />
+              ) : (
+                <span className="grid h-10 w-10 place-items-center rounded-full border border-[#C5A46D]/40 bg-[#231E1A] text-[#C5A46D]">
+                  <UtensilsCrossed className="h-4 w-4" />
+                </span>
+              )}
               <span className="font-serif text-xl font-semibold text-[#FAF7F2]">
                 {settings.appName}
               </span>

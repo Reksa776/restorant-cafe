@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
     return successResponse(result, "Daftar pengeluaran");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error listing expenses:", error);
     return errorResponse("Failed to list expenses", "INTERNAL_ERROR", 500);
@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     return createdResponse(expense, "Pengeluaran berhasil dicatat");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error creating expense:", error);
     return errorResponse("Failed to create expense", "INTERNAL_ERROR", 500);

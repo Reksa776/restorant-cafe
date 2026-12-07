@@ -1,6 +1,7 @@
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 
 // ============================================================
@@ -21,6 +22,7 @@ import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 export async function GET() {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "whatsappNotif");
 
     await whatsappSessionManager.ensureSessionsRestored();
 

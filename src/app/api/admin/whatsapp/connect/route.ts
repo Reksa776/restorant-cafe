@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ConflictError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 
 // ============================================================
@@ -20,6 +21,7 @@ import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 export async function POST(request: NextRequest) {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "whatsappNotif");
 
     const body = (await request.json().catch(() => null)) as {
       resetSession?: unknown;

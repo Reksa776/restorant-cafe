@@ -1,6 +1,7 @@
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { requireAdmin } from "@/lib/auth-helpers";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 
 // ============================================================
@@ -13,6 +14,7 @@ import { whatsappSessionManager } from "@/services/whatsapp/session-manager";
 export async function POST() {
   try {
     const { restaurantId } = await requireAdmin();
+    await requirePlanFeature(restaurantId, "whatsappNotif");
 
     const currentStatus = await whatsappSessionManager.getStatus(restaurantId);
     if (currentStatus.status === "DISCONNECTED") {

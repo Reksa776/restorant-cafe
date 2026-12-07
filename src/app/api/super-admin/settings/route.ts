@@ -9,6 +9,7 @@ import {
 } from "@/lib/super-admin-data";
 import { requireSuperAdmin } from "@/lib/superadmin";
 import { invalidatePublicPlatformSettings } from "@/lib/platform-settings";
+import { platformLogoUrl } from "@/lib/platform-logo";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 import {
   buildBiteshipWebhookUrl,
@@ -111,6 +112,10 @@ async function buildResponse(userId: string, request: NextRequest) {
   return {
     settings: {
       appName: settings.appName,
+      // Serving URL (cache-busted) — the raw storage key never leaves the
+      // server, and the banner is stored as a URL, never as base64.
+      logoUrl: platformLogoUrl(settings.logoUrl, settings.logoUpdatedAt),
+      logoUpdatedAt: settings.logoUpdatedAt,
       tagline: settings.tagline,
       supportContact: settings.supportContact,
       supportWhatsapp: settings.supportWhatsapp,

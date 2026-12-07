@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  INCLUDED_BRANCHES,
   PLAN_CATALOG,
   PLAN_CODES,
   PLAN_FEATURES,
   PLAN_ORDER,
+  isPlanFeatureKey,
   type BillingCycleCode,
   type PlanCode,
   type PlanDefinition,
@@ -24,13 +26,14 @@ import {
 // overwrites a price/limit the platform owner has edited.
 // ============================================================
 
-/** Branch limit of each default plan (null = unlimited). */
-const DEFAULT_MAX_OUTLETS: Record<string, number | null> = {
-  STARTER: 1,
-  BASIC: 3,
-  PRO: 10,
-  ENTERPRISE: null,
-};
+/**
+ * Every plan bundles exactly one branch. The legacy `maxOutlets` column is
+ * kept only for display compatibility and is seeded to the same value; branch
+ * quota ALWAYS comes from `1 + paid add-ons`, never from a plan "outlet" cap.
+ */
+function defaultMaxOutlets(): number {
+  return INCLUDED_BRANCHES;
+}
 
 export interface SaasPlanFeature {
   key: string;
@@ -41,6 +44,9 @@ export interface SaasPlanFeature {
 export interface ResolvedPlan extends PlanDefinition {
   id: string;
   description: string | null;
+  /** Bundled branches — always 1. */
+  includedBranches: number;
+  /** LEGACY outlet cap; mirrors `includedBranches`. Never used for quota. */
   maxOutlets: number | null;
   isActive: boolean;
   sortOrder: number;
@@ -58,6 +64,27 @@ function defaultFeatureList(code: string): SaasPlanFeature[] {
     label,
     included: plan ? plan.features[key] === true : false,
   }));
+}
+
+/**
+ * Merge a stored feature list with the central catalog.
+ *
+ * A key the row predates (deploy adds new keys over time) inherits the
+ * built-in default for that plan code, so an existing tenant is never silently
+ * locked out of a newly-catalogued core feature. Keys the Super Admin has
+ * explicitly flipped are preserved. Non-catalog labels stay as display-only
+ * extras and never grant entitlements.
+ */
+function mergeFeatureList(
+  code: string,
+  parsed: SaasPlanFeature[]
+): SaasPlanFeature[] {
+  const defaults = defaultFeatureList(code);
+  if (parsed.length === 0) return defaults;
+  const stored = new Map(parsed.map((feature) => [feature.key, feature]));
+  const merged = defaults.map((feature) => stored.get(feature.key) ?? feature);
+  const extras = parsed.filter((feature) => !isPlanFeatureKey(feature.key));
+  return [...merged, ...extras];
 }
 
 function parseFeatureList(value: Prisma.JsonValue | null): SaasPlanFeature[] {
@@ -112,7 +139,10 @@ export async function ensureDefaultPlans(): Promise<void> {
       description: plan.tagline,
       monthlyPrice: plan.monthlyPrice,
       yearlyPrice: plan.yearlyPrice,
-      maxOutlets: DEFAULT_MAX_OUTLETS[code] ?? 1,
+      maxOutlets: defaultMaxOutlets(),
+      includedBranches: INCLUDED_BRANCHES,
+      addonBranchMonthly: plan.addonBranchMonthly,
+      addonBranchYearly: plan.addonBranchYearly,
       maxStaff: plan.maxStaff,
       features: featureList as unknown as Prisma.InputJsonValue,
       isActive: true,
@@ -149,19 +179,21 @@ export function toResolvedPlan(row: {
   monthlyPrice: number;
   yearlyPrice: number;
   maxOutlets: number | null;
+  includedBranches?: number | null;
+  addonBranchMonthly?: number | null;
+  addonBranchYearly?: number | null;
   maxStaff: number | null;
   features: Prisma.JsonValue;
   isActive: boolean;
   sortOrder: number;
 }): ResolvedPlan {
   const fallback = PLAN_CATALOG[row.code as PlanCode];
-  const parsedFeatures = parseFeatureList(row.features);
   // An unreadable/empty feature list must never silently revoke every
   // entitlement: fall back to the static defaults for that code instead.
-  const featureList =
-    parsedFeatures.length > 0
-      ? parsedFeatures
-      : defaultFeatureList(row.code);
+  const featureList = mergeFeatureList(
+    row.code,
+    parseFeatureList(row.features)
+  );
   const features = featureRecord(featureList);
   const highlights = highlightsFromFeatures(featureList);
   return {
@@ -170,8 +202,12 @@ export function toResolvedPlan(row: {
     tagline: row.description ?? fallback?.tagline ?? "",
     monthlyPrice: row.monthlyPrice,
     yearlyPrice: row.yearlyPrice,
-    addonBranchMonthly: fallback?.addonBranchMonthly ?? 0,
-    addonBranchYearly: fallback?.addonBranchYearly ?? 0,
+    // DB values win; NULL falls back to the built-in default. The amount is
+    // still ALWAYS resolved server-side, never taken from the client.
+    addonBranchMonthly:
+      row.addonBranchMonthly ?? fallback?.addonBranchMonthly ?? 0,
+    addonBranchYearly:
+      row.addonBranchYearly ?? fallback?.addonBranchYearly ?? 0,
     canBuyBranchAddon: fallback?.canBuyBranchAddon ?? false,
     maxTransactionsPerMonth: fallback?.maxTransactionsPerMonth ?? null,
     maxStaff: row.maxStaff,
@@ -180,7 +216,8 @@ export function toResolvedPlan(row: {
       highlights.length > 0 ? highlights : (fallback?.highlights ?? []),
     id: row.id,
     description: row.description,
-    maxOutlets: row.maxOutlets,
+    includedBranches: INCLUDED_BRANCHES,
+    maxOutlets: INCLUDED_BRANCHES,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
     featureList,
@@ -202,7 +239,8 @@ export async function resolvePlanCatalog(): Promise<Record<string, ResolvedPlan>
       ...plan,
       id: `default-${code}`,
       description: plan.tagline,
-      maxOutlets: DEFAULT_MAX_OUTLETS[code] ?? 1,
+      includedBranches: INCLUDED_BRANCHES,
+      maxOutlets: defaultMaxOutlets(),
       isActive: true,
       sortOrder: PLAN_ORDER.indexOf(code) * 10,
       featureList: defaultFeatureList(code),
@@ -276,7 +314,7 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
         tagline: plan.tagline,
         monthlyPrice: plan.monthlyPrice,
         yearlyPrice: plan.yearlyPrice,
-        maxOutlets: DEFAULT_MAX_OUTLETS[code] ?? 1,
+        maxOutlets: defaultMaxOutlets(),
         maxStaff: plan.maxStaff,
         maxTransactionsPerMonth: plan.maxTransactionsPerMonth,
         highlights: plan.highlights,

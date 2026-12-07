@@ -7,6 +7,7 @@ import {
   authorizedBranches,
 } from "@/lib/auth-helpers";
 import { deliveryService } from "@/services/delivery/delivery.service";
+import { requirePlanFeature } from "@/services/billing/plan-guard.service";
 
 // ============================================================
 // POST /api/admin/orders/[id]/track-courier
@@ -26,6 +27,7 @@ export async function POST(
     const branchId = branchHintFrom(request);
     const ctx = await requireRoles(["ADMIN", "CASHIER"], branchId);
     const { id } = await params;
+    await requirePlanFeature(ctx.restaurantId, "delivery");
 
     const shipment = await deliveryService.refreshShipmentTracking(
       id,
@@ -36,7 +38,7 @@ export async function POST(
     return successResponse(shipment, "Status kurir berhasil diperbarui");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(error.message, error.code, error.statusCode, undefined, error.details);
     }
     console.error("Error tracking courier:", error);
     return errorResponse(
