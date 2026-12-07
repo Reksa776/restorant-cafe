@@ -133,25 +133,29 @@ function SidebarContent({
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-4">
         {logoUrl ? (
+          // Transparent wordmark: the app name is part of the image, so the
+          // text lockup below must not repeat it. No card/border/background.
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={logoUrl}
             alt={appName}
-            className="h-9 w-9 shrink-0 rounded-full bg-[#231E1A] object-contain p-1 ring-1 ring-[#C5A46D]/40"
+            className="h-8 w-auto max-w-[11rem] shrink-0 object-contain"
           />
         ) : (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#C5A46D] ring-1 ring-[#C5A46D]/40">
-            <ShieldCheck className="h-5 w-5" />
-          </span>
+          <>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#C5A46D] ring-1 ring-[#C5A46D]/40">
+              <ShieldCheck className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate font-serif text-lg font-semibold tracking-[-0.01em] text-slate-900">
+                {appName}
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#B08D57]">
+                Pengelola Aplikasi
+              </p>
+            </div>
+          </>
         )}
-        <div className="min-w-0 leading-tight">
-          <p className="truncate font-serif text-lg font-semibold tracking-[-0.01em] text-slate-900">
-            {appName}
-          </p>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#B08D57]">
-            Pengelola Aplikasi
-          </p>
-        </div>
       </div>
 
       <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
@@ -252,16 +256,19 @@ export default function SuperAdminShell({
         </Button>
         <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-slate-900">
           {logoUrl ? (
+            // Wordmark only — no duplicate app name next to it.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={logoUrl}
               alt={appName}
-              className="h-5 w-5 shrink-0 rounded object-contain"
+              className="h-7 w-auto max-w-[9rem] shrink-0 object-contain"
             />
           ) : (
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[#B08D57]" />
+            <>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#B08D57]" />
+              <span className="truncate">{appName}</span>
+            </>
           )}
-          <span className="truncate">{appName}</span>
           <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#B08D57]">
             · Pengelola
           </span>

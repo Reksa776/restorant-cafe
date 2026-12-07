@@ -41,6 +41,9 @@ export default function LandingFooter({
   settings: PublicPlatformSettings;
 }) {
   const trialDays = settings.defaultTrialDays;
+  // Transparent wordmark: the brand name lives inside the image, so no text
+  // is rendered next to it. Keep icon + appName as the no-logo fallback.
+  const hasLogo = Boolean(settings.logoUrl);
   const whatsappUrl = buildWhatsappUrl(
     settings.supportWhatsapp,
     `Halo Admin ${settings.appName}, saya butuh bantuan.`
@@ -62,21 +65,25 @@ export default function LandingFooter({
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
             <div className="flex items-center gap-3">
-              {settings.logoUrl ? (
+              {hasLogo ? (
+                // Transparent wordmark on the footer's own background — no
+                // card, border or padding that would break the transparency.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={settings.logoUrl}
+                  src={settings.logoUrl ?? undefined}
                   alt={settings.appName}
-                  className="h-10 w-10 shrink-0 rounded-full border border-[#C5A46D]/40 bg-[#231E1A] object-contain p-1"
+                  className="h-9 w-auto max-w-[11rem] shrink-0 object-contain sm:max-w-[13rem]"
                 />
               ) : (
-                <span className="grid h-10 w-10 place-items-center rounded-full border border-[#C5A46D]/40 bg-[#231E1A] text-[#C5A46D]">
-                  <UtensilsCrossed className="h-4 w-4" />
-                </span>
+                <>
+                  <span className="grid h-10 w-10 place-items-center rounded-full border border-[#C5A46D]/40 bg-[#231E1A] text-[#C5A46D]">
+                    <UtensilsCrossed className="h-4 w-4" />
+                  </span>
+                  <span className="font-serif text-xl font-semibold text-[#FAF7F2]">
+                    {settings.appName}
+                  </span>
+                </>
               )}
-              <span className="font-serif text-xl font-semibold text-[#FAF7F2]">
-                {settings.appName}
-              </span>
             </div>
             {settings.tagline || trialDays > 0 ? (
               <p className="mt-4 max-w-sm whitespace-normal break-words text-sm leading-[1.85]">

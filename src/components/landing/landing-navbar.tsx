@@ -26,28 +26,39 @@ export default function LandingNavbar({
   const trialDays = settings.defaultTrialDays;
   const ctaLabel =
     trialDays > 0 ? `Coba Gratis ${trialDays} Hari` : "Daftar Gratis";
+  // The uploaded logo is expected to be a transparent WORDMARK: the brand name
+  // is already inside the image, so the text beside it must not be rendered a
+  // second time. Without a logo the icon + appName lockup stays as fallback.
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E6DFD3]/80 bg-[#FAF7F2]/85 backdrop-blur-md">
       <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-        <Link href="/" className="flex min-w-0 items-center gap-3">
+        <Link
+          href="/"
+          aria-label={settings.appName}
+          className="flex min-w-0 items-center gap-3"
+        >
           {settings.logoUrl ? (
-            // Platform logo uploaded in /super-admin/settings. Plain <img>:
-            // the URL is a dynamic route whose bytes may come from S3.
+            // Platform wordmark uploaded in /super-admin/settings. Plain <img>:
+            // the URL is a dynamic route whose bytes may come from S3. No
+            // background/padding: a transparent PNG/WebP must blend into the
+            // header exactly as exported.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={settings.logoUrl}
               alt={settings.appName}
-              className="h-9 w-9 shrink-0 rounded-full bg-[#231E1A] object-contain p-1"
+              className="h-9 w-auto max-w-[10rem] shrink-0 object-contain sm:max-w-[13rem]"
             />
           ) : (
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#F4EFE6]">
-              <UtensilsCrossed className="h-4 w-4" />
-            </span>
+            <>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#231E1A] text-[#F4EFE6]">
+                <UtensilsCrossed className="h-4 w-4" />
+              </span>
+              <span className="truncate font-serif text-xl font-semibold tracking-[-0.01em] text-[#1F1B18]">
+                {settings.appName}
+              </span>
+            </>
           )}
-          <span className="truncate font-serif text-xl font-semibold tracking-[-0.01em] text-[#1F1B18]">
-            {settings.appName}
-          </span>
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">

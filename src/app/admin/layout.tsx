@@ -226,20 +226,37 @@ const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
   ],
 };
 
+/**
+ * Tracks a logo whose URL failed to load, scoped to that URL. When the brand
+ * changes (upload, removal, or platform/tenant switch) the failure is dropped
+ * automatically, so the fallback never sticks to a later image.
+ */
+function useBrokenLogo(url?: string | null) {
+  const [brokenFor, setBrokenFor] = useState<string | null>(null);
+  const broken = Boolean(url) && brokenFor === url;
+  return [broken, () => setBrokenFor(url ?? null)] as const;
+}
+
 /** Brand logo with graceful fallback — same behavior as the customer header. */
-function AdminBrandLogo({ url, alt }: { url?: string | null; alt: string }) {
-  const [broken, setBroken] = useState(false);
+function AdminBrandLogo({
+  url,
+  alt,
+  className = "h-7 w-7 rounded object-contain",
+  broken,
+  onError,
+}: {
+  url?: string | null;
+  alt: string;
+  className?: string;
+  broken: boolean;
+  onError: () => void;
+}) {
   if (!url || broken) {
     return <span className="text-xl">🍽️</span>;
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={url}
-      alt={alt}
-      className="h-7 w-7 rounded object-contain"
-      onError={() => setBroken(true)}
-    />
+    <img src={url} alt={alt} className={className} onError={onError} />
   );
 }
 
@@ -353,6 +370,12 @@ function SidebarContent({
   const { role, session, isLoading: sessionLoading } = user;
   const chrome = useAdminChromeBrand();
   const platform = usePublicPlatformSettings();
+  const [logoBroken, markLogoBroken] = useBrokenLogo(chrome.logoUrl);
+  // Platform wordmark: the brand name is already inside the image, so the
+  // appName/tagline text is hidden — but ONLY on the platform host and only
+  // when the logo loaded. Tenant subdomains keep logo + store name unchanged.
+  const platformWordmark =
+    chrome.usePlatform && Boolean(chrome.logoUrl) && !logoBroken;
 
   const isStaff = role === "CASHIER" || role === "KITCHEN";
   // Central SaaS brand + help card are for the OWNER only. Kasir/Dapur keep
@@ -410,18 +433,31 @@ function SidebarContent({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Brand of THIS host: platform appName + tagline on the root domain,
-          the owner's store name on <slug>.ROOT_DOMAIN. */}
+      {/* Brand of THIS host: platform wordmark on the root domain, the
+          owner's logo + store name on <slug>.ROOT_DOMAIN. Text is omitted
+          when the platform wordmark already contains the brand name. */}
       <div className="flex min-h-16 items-center justify-start gap-2 border-b border-[#EFE8DC] px-4 py-3">
-        <AdminBrandLogo url={chrome.logoUrl} alt={chrome.name} />
-        <div className="min-w-0">
-          <span className="block truncate font-serif text-2xl font-semibold tracking-[-0.01em] text-brand-primary">
-            {chrome.name}
-          </span>
-          <span className="block truncate text-[10px] font-medium text-slate-400">
-            {chrome.tagline}
-          </span>
-        </div>
+        <AdminBrandLogo
+          url={chrome.logoUrl}
+          alt={chrome.name}
+          broken={logoBroken}
+          onError={markLogoBroken}
+          className={
+            platformWordmark
+              ? "h-8 w-auto max-w-[11rem] object-contain"
+              : "h-7 w-7 rounded object-contain"
+          }
+        />
+        {platformWordmark ? null : (
+          <div className="min-w-0">
+            <span className="block truncate font-serif text-2xl font-semibold tracking-[-0.01em] text-brand-primary">
+              {chrome.name}
+            </span>
+            <span className="block truncate text-[10px] font-medium text-slate-400">
+              {chrome.tagline}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Navigation — only this area scrolls; brand header and the
@@ -643,17 +679,32 @@ function RealtimeStatusPill() {
 /** Mobile top bar brand: same host-aware identity as the sidebar. */
 function MobileBrand() {
   const chrome = useAdminChromeBrand();
+  const [logoBroken, markLogoBroken] = useBrokenLogo(chrome.logoUrl);
+  const platformWordmark =
+    chrome.usePlatform && Boolean(chrome.logoUrl) && !logoBroken;
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
-      <AdminBrandLogo url={chrome.logoUrl} alt={chrome.name} />
-      <span className="min-w-0">
-        <span className="block truncate font-serif text-xl font-semibold text-brand-primary">
-          {chrome.name}
+      <AdminBrandLogo
+        url={chrome.logoUrl}
+        alt={chrome.name}
+        broken={logoBroken}
+        onError={markLogoBroken}
+        className={
+          platformWordmark
+            ? "h-8 w-auto max-w-[9rem] object-contain"
+            : "h-7 w-7 rounded object-contain"
+        }
+      />
+      {platformWordmark ? null : (
+        <span className="min-w-0">
+          <span className="block truncate font-serif text-xl font-semibold text-brand-primary">
+            {chrome.name}
+          </span>
+          <span className="block truncate text-[10px] font-medium text-slate-400">
+            {chrome.tagline}
+          </span>
         </span>
-        <span className="block truncate text-[10px] font-medium text-slate-400">
-          {chrome.tagline}
-        </span>
-      </span>
+      )}
     </span>
   );
 }

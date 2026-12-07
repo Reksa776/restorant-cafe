@@ -86,6 +86,11 @@ export default function SuperAdminSettingsPage() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [removingLogo, setRemovingLogo] = useState(false);
+  // Preview stage tone only — never stored; helps judge a transparent wordmark
+  // against the light header/settings and the dark footer.
+  const [logoPreviewTone, setLogoPreviewTone] = useState<"light" | "dark">(
+    "light"
+  );
   const [tagline, setTagline] = useState("");
   const [supportWhatsapp, setSupportWhatsapp] = useState("");
   const [supportEmail, setSupportEmail] = useState("");
@@ -508,72 +513,121 @@ export default function SuperAdminSettingsPage() {
             <SectionTitle
               icon={ImageIcon}
               title="Logo Aplikasi"
-              description="Dipakai di landing page, dashboard, dan favicon. PNG/WebP, maksimal 2 MB."
+              description="Wordmark transparan untuk landing page & dashboard; favicon sebaiknya ikon ringkas. PNG/WebP, maksimal 2 MB."
             />
 
-            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
+            <div className="mt-4 space-y-3">
+              {/* Checkerboard stage: transparency is visible at a glance, so a
+                  white/light wordmark does not disappear on a plain white box. */}
+              <div
+                className="flex h-28 w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 px-6"
+                style={{
+                  backgroundColor:
+                    logoPreviewTone === "dark" ? "#231E1A" : "#FDFBF7",
+                  backgroundImage:
+                    logoPreviewTone === "dark"
+                      ? "linear-gradient(45deg, rgba(250,247,242,0.10) 25%, transparent 25%), linear-gradient(-45deg, rgba(250,247,242,0.10) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(250,247,242,0.10) 75%), linear-gradient(-45deg, transparent 75%, rgba(250,247,242,0.10) 75%)"
+                      : "linear-gradient(45deg, rgba(100,116,139,0.14) 25%, transparent 25%), linear-gradient(-45deg, rgba(100,116,139,0.14) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(100,116,139,0.14) 75%), linear-gradient(-45deg, transparent 75%, rgba(100,116,139,0.14) 75%)",
+                  backgroundSize: "16px 16px",
+                  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0px",
+                }}
+              >
                 {logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={logoUrl}
-                    alt={appName || "Logo aplikasi"}
-                    className="h-full w-full object-contain p-2"
+                    alt={appName || "Pratinjau logo aplikasi"}
+                    className="max-h-14 w-auto max-w-full object-contain"
                   />
                 ) : (
-                  <ImageIcon className="h-7 w-7 text-slate-400" />
+                  <span className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                    <ImageIcon className="h-4 w-4" />
+                    Belum ada logo — tampilan memakai ikon + nama aplikasi
+                  </span>
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${
-                      uploadingLogo ? "pointer-events-none opacity-60" : ""
-                    }`}
-                  >
-                    {uploadingLogo ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <ImageIcon className="h-4 w-4" />
-                    )}
-                    {logoUrl ? "Ganti Logo" : "Unggah Logo"}
-                    <input
-                      type="file"
-                      accept="image/png,image/webp"
-                      className="sr-only"
-                      disabled={uploadingLogo}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.target.value = "";
-                        if (file) void uploadLogo(file);
-                      }}
-                    />
-                  </label>
-                  {logoUrl ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                      onClick={() => void deleteLogo()}
-                      disabled={removingLogo}
-                    >
-                      {removingLogo ? (
-                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="mr-1.5 h-4 w-4" />
-                      )}
-                      Hapus Logo
-                    </Button>
-                  ) : null}
-                </div>
-                <p className="text-[11px] leading-relaxed text-slate-500">
-                  Hanya PNG atau WebP. SVG ditolak demi keamanan. Setelah
-                  dihapus, aplikasi kembali memakai brand teks/ikon bawaan.
-                  File disimpan lewat storage aplikasi (local atau S3), bukan
-                  base64 di database.
-                </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-slate-500">
+                  Latar pratinjau:
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={logoPreviewTone === "light"}
+                  onClick={() => setLogoPreviewTone("light")}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    logoPreviewTone === "light"
+                      ? "border-slate-300 bg-slate-100 text-slate-900"
+                      : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                  }`}
+                >
+                  Terang
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={logoPreviewTone === "dark"}
+                  onClick={() => setLogoPreviewTone("dark")}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    logoPreviewTone === "dark"
+                      ? "border-slate-700 bg-[#231E1A] text-[#FAF7F2]"
+                      : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                  }`}
+                >
+                  Gelap
+                </button>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 ${
+                    uploadingLogo ? "pointer-events-none opacity-60" : ""
+                  }`}
+                >
+                  {uploadingLogo ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ImageIcon className="h-4 w-4" />
+                  )}
+                  {logoUrl ? "Ganti Logo" : "Unggah Logo"}
+                  <input
+                    type="file"
+                    accept="image/png,image/webp"
+                    className="sr-only"
+                    disabled={uploadingLogo}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (file) void uploadLogo(file);
+                    }}
+                  />
+                </label>
+                {logoUrl ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    onClick={() => void deleteLogo()}
+                    disabled={removingLogo}
+                  >
+                    {removingLogo ? (
+                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="mr-1.5 h-4 w-4" />
+                    )}
+                    Hapus Logo
+                  </Button>
+                ) : null}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                Unggah PNG/WebP transparan berisi <strong>wordmark</strong>{" "}
+                (nama brand sudah ada di dalam gambar). Saat logo terpasang,
+                teks nama aplikasi di sampingnya tidak ditampilkan lagi agar
+                brand tidak dobel. Bila logo dihapus, tampilan kembali memakai
+                ikon + nama bawaan. Favicon idealnya memakai ikon ringkas yang
+                tetap terbaca di ukuran kecil — bukan wordmark lebar. SVG
+                ditolak demi keamanan; file disimpan lewat storage aplikasi
+                (local atau S3), bukan base64 di database.
+              </p>
             </div>
           </section>
 
