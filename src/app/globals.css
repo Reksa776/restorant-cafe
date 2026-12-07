@@ -25,7 +25,7 @@
 @import "shadcn/tailwind.css";
 
 @source "../../src";
-@source not "../../src/app/favicon.ico";
+@source not "../../public/favicon.ico";
 
 @custom-variant dark (&:is(.dark *));
 

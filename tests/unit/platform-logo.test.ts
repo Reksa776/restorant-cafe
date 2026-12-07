@@ -1,9 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_PLATFORM_FAVICON,
   PLATFORM_LOGO_MAX_BYTES,
   platformFaviconUrl,
   platformLogoUrl,
+  resolvePlatformFavicon,
   sniffPlatformLogoMime,
   validatePlatformLogo,
 } from "@/lib/platform-logo";
@@ -89,5 +91,21 @@ describe("platform logo validation", () => {
     assert.equal(platformLogoUrl("/uploads/platform/app/a.png", 123), "/api/platform/logo?v=123");
     assert.equal(platformFaviconUrl(456), "/api/platform/favicon?v=456");
     assert.equal(platformFaviconUrl(null), "/api/platform/favicon?v=0");
+  });
+
+  it("uses the versioned route only on the root host with an uploaded logo", () => {
+    assert.equal(
+      resolvePlatformFavicon(true, 1700000000000),
+      "/api/platform/favicon?v=1700000000000"
+    );
+    // A newer upload stamp produces a different href, so the browser refetches.
+    assert.notEqual(
+      resolvePlatformFavicon(true, 1700000000001),
+      resolvePlatformFavicon(true, 1700000000000)
+    );
+    // No logo yet, and every store subdomain, keep the committed default.
+    assert.equal(resolvePlatformFavicon(true, null), DEFAULT_PLATFORM_FAVICON);
+    assert.equal(resolvePlatformFavicon(false, 1700000000000), DEFAULT_PLATFORM_FAVICON);
+    assert.equal(resolvePlatformFavicon(false, null), DEFAULT_PLATFORM_FAVICON);
   });
 });

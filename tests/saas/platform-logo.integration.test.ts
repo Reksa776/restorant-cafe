@@ -6,6 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { GET as faviconGET } from "@/app/api/platform/favicon/route";
+import { getPublicPlatformSettings } from "@/lib/platform-settings";
+import {
+  DEFAULT_PLATFORM_FAVICON,
+  resolvePlatformFavicon,
+} from "@/lib/platform-logo";
 import {
   getPlatformLogoState,
   removePlatformLogo,
@@ -123,12 +128,67 @@ describe("platform logo", () => {
     assert.equal((audit.details as { mime?: string }).mime, "image/png");
   });
 
-  it("serves the uploaded logo as the favicon (200, image/png)", async () => {
-    const response = await faviconGET();
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get("content-type"), "image/png");
-    const bytes = Buffer.from(await response.arrayBuffer());
-    assert.deepEqual(bytes, Buffer.from(PNG));
+  it("bumps the versioned favicon href on every upload", async () => {
+    const first = await uploadPlatformLogo(
+      SUPER_ADMIN,
+      new File([PNG], "logo.png", { type: "image/png" })
+    );
+    const second = await uploadPlatformLogo(
+      SUPER_ADMIN,
+      new File([PNG], "logo.png", { type: "image/png" })
+    );
+
+    assert.ok(first.updatedAt && second.updatedAt);
+    // Even two uploads inside one millisecond get a strictly newer stamp.
+    assert.ok(
+      second.updatedAt.getTime() > first.updatedAt.getTime(),
+      "logoUpdatedAt must strictly increase so ?v= always changes"
+    );
+
+    // The root-domain head link is derived from the public projection; before
+    // the first upload it pointed at the committed default icon.
+    const settings = await getPublicPlatformSettings();
+    const beforeUpload = resolvePlatformFavicon(true, null);
+    const href = resolvePlatformFavicon(true, settings.logoVersion);
+    assert.equal(settings.logoVersion, second.updatedAt.getTime());
+    assert.equal(href, `/api/platform/favicon?v=${second.updatedAt.getTime()}`);
+    assert.notEqual(href, beforeUpload);
+    assert.notEqual(href, `/api/platform/favicon?v=${first.updatedAt.getTime()}`);
+
+    // Tenant subdomains never inherit the platform favicon.
+    assert.equal(
+      resolvePlatformFavicon(false, settings.logoVersion),
+      DEFAULT_PLATFORM_FAVICON
+    );
+  });
+
+  it("serves the uploaded logo bytes as the favicon, versioned and unversioned", async () => {
+    const versioned = await faviconGET(
+      new Request("http://localhost/api/platform/favicon?v=123")
+    );
+    assert.equal(versioned.status, 200);
+    assert.equal(versioned.headers.get("content-type"), "image/png");
+    assert.equal(
+      versioned.headers.get("cache-control"),
+      "public, max-age=31536000, immutable"
+    );
+    assert.deepEqual(
+      Buffer.from(await versioned.arrayBuffer()),
+      Buffer.from(PNG)
+    );
+
+    // An unversioned hit must revalidate, never stick to stale bytes.
+    const unversioned = await faviconGET();
+    assert.equal(unversioned.status, 200);
+    assert.equal(unversioned.headers.get("content-type"), "image/png");
+    assert.equal(
+      unversioned.headers.get("cache-control"),
+      "no-cache, must-revalidate"
+    );
+    assert.deepEqual(
+      Buffer.from(await unversioned.arrayBuffer()),
+      Buffer.from(PNG)
+    );
   });
 
   it("removes the logo, deletes the file and audits the removal", async () => {
@@ -157,9 +217,12 @@ describe("platform logo", () => {
   });
 
   it("falls back to the default icon with HTTP 200 (image/x-icon)", async () => {
-    const response = await faviconGET();
+    const response = await faviconGET(
+      new Request("http://localhost/api/platform/favicon?v=999")
+    );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "image/x-icon");
+    assert.equal(resolvePlatformFavicon(true, null), DEFAULT_PLATFORM_FAVICON);
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.ok(bytes.byteLength > 0);
   });

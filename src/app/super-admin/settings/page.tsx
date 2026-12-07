@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Building2,
   CheckCircle2,
@@ -78,6 +79,7 @@ function SectionTitle({
 }
 
 export default function SuperAdminSettingsPage() {
+  const router = useRouter();
   const [data, setData] = useState<SettingsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -280,6 +282,9 @@ export default function SuperAdminSettingsPage() {
       );
       // Refresh the client mirror so the sidebar/landing logo updates now.
       refreshPublicPlatformSettings();
+      // Re-render the root layout so the <link rel="icon"> in <head> switches
+      // to /api/platform/favicon?v=<new stamp> immediately.
+      router.refresh();
       toast.success(payload.message ?? "Logo aplikasi diperbarui");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal mengunggah logo.");
@@ -317,6 +322,8 @@ export default function SuperAdminSettingsPage() {
           : prev
       );
       refreshPublicPlatformSettings();
+      // Drop the versioned favicon link so the default icon comes back.
+      router.refresh();
       toast.success(payload.message ?? "Logo aplikasi dihapus");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal menghapus logo.");

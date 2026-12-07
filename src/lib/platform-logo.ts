@@ -121,3 +121,27 @@ export function platformFaviconUrl(
         : 0;
   return `/api/platform/favicon?v=${stamp}`;
 }
+
+/**
+ * Static default icon served from `public/favicon.ico`. It is deliberately NOT
+ * `src/app/favicon.ico`: a file-convention favicon is prepended by Next.js to
+ * every icon list, which would keep overriding the uploaded platform logo.
+ */
+export const DEFAULT_PLATFORM_FAVICON = "/favicon.ico";
+
+/**
+ * `<link rel="icon">` target for the current host:
+ *   - platform root domain WITH an uploaded logo → versioned dynamic route;
+ *   - store subdomain or no logo             → committed default icon.
+ *
+ * The tenant branch never receives the platform logo, so a kafe subdomain can
+ * never inherit the app brand favicon.
+ */
+export function resolvePlatformFavicon(
+  isRootDomain: boolean,
+  logoVersion: number | null | undefined
+): string {
+  return isRootDomain && logoVersion
+    ? platformFaviconUrl(logoVersion)
+    : DEFAULT_PLATFORM_FAVICON;
+}

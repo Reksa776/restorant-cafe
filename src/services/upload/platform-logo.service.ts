@@ -104,8 +104,13 @@ export async function uploadPlatformLogo(
     contentType: mime,
   });
 
-  const now = new Date();
   const previous = await readState();
+  // Strictly increasing stamp: two uploads inside the same millisecond must
+  // still produce a different `?v=`, otherwise an immutable favicon URL would
+  // keep serving the previous logo.
+  const now = new Date(
+    Math.max(Date.now(), (previous.updatedAt?.getTime() ?? 0) + 1)
+  );
 
   try {
     await updatePlatformSettings({ logoUrl: url, logoUpdatedAt: now });
