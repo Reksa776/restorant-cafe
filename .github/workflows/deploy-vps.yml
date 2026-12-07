@@ -35,6 +35,25 @@ jobs:
     name: Build → verify → rsync → atomic swap → PM2 reload
     runs-on: ubuntu-latest
 
+    # Disposable database for the accounting + SaaS integration suites. It is
+    # mapped to 3308 because tests/setup.ts rejects 3306/3307 and protected
+    # database names; the credentials are test-only.
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: restaurant_app_test_v3
+          MARIADB_USER: restaurant_test_v3
+          MARIADB_PASSWORD: testpass
+        ports:
+          - 3308:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       APP_DIR: /home/${{ secrets.VPS_USER }}/restorant-cafe
@@ -73,6 +92,36 @@ jobs:
 
       - name: Generate Prisma client
         run: npx prisma generate
+
+      # Quality gates — a red typecheck/lint/test stops the release BEFORE the
+      # build and before the VPS is touched.
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Apply test database migrations
+        env:
+          DATABASE_URL: mysql://restaurant_test_v3:testpass@127.0.0.1:3308/restaurant_app_test_v3
+        run: npx prisma migrate deploy
+
+      - name: Accounting integration tests
+        env:
+          NODE_ENV: test
+          TEST_DATABASE_URL: mysql://restaurant_test_v3:testpass@127.0.0.1:3308/restaurant_app_test_v3
+          DATABASE_URL: mysql://restaurant_test_v3:testpass@127.0.0.1:3308/restaurant_app_test_v3
+        run: npm run test:accounting
+
+      - name: SaaS readiness integration tests
+        env:
+          NODE_ENV: test
+          TEST_DATABASE_URL: mysql://restaurant_test_v3:testpass@127.0.0.1:3308/restaurant_app_test_v3
+          DATABASE_URL: mysql://restaurant_test_v3:testpass@127.0.0.1:3308/restaurant_app_test_v3
+        run: npm run test:saas
 
       - name: Build
         run: npm run build
@@ -220,12 +269,13 @@ jobs:
           pm2 startOrReload ecosystem.config.cjs --update-env
           pm2 save
 
-          # Gate #3 — prove the new process is actually serving on :3001
-          # (the nginx upstream). Node 24's fetch is used so this does not
-          # depend on curl being installed on the VPS.
+          # Gate #3 — prove the new process is actually serving on :3001 AND
+          # that its database connection is healthy. `/api/health` returns 503
+          # when the DB is unreachable, so a booted-but-broken app fails here.
+          # Node 24's fetch is used so this does not depend on curl.
           HEALTHY=0
           for attempt in $(seq 1 20); do
-            if node -e 'fetch("http://127.0.0.1:3001/", { redirect: "manual" }).then(() => process.exit(0)).catch(() => process.exit(1))'; then
+            if node -e 'fetch("http://127.0.0.1:3001/api/health").then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'; then
               HEALTHY=1
               break
             fi

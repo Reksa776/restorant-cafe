@@ -21,7 +21,7 @@ export async function GET(
   try {
     // Rate limited per IP — the payment page polls every 4 s (≈15/min),
     // so a 120/min window leaves generous headroom while blocking abuse.
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-payment-status", request),
       120,
       60_000

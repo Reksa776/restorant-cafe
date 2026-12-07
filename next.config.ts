@@ -58,15 +58,13 @@ const nextConfig: NextConfig = {
   //     pulling the whole barrel of these large libraries into the graph.
   //   workerThreads: false / cpus: 1    — one build worker; no fan-out of
   //     N parallel compilers each holding its own heap on a 1–2 vCPU box.
-  //   typescript.ignoreBuildErrors       — type checking moved to the
-  //     separate `npm run typecheck` gate (see package.json). `next build`
-  //     then only compiles bundles, so the 1.28 GB heap cap is enough.
   //
-  // The heap cap itself comes from NODE_OPTIONS in the `build` script and in
-  // the Dockerfile builder stage — not from here.
+  // TypeScript errors are NOT ignored: `npm run build` fails when types are
+  // broken, and the CI workflow also runs `npm run typecheck` + `npm run lint`
+  // before it builds. The heap cap itself comes from NODE_OPTIONS in the
+  // `build` script and in the Dockerfile builder stage — not from here.
   // ============================================================
   productionBrowserSourceMaps: false,
-  typescript: { ignoreBuildErrors: true },
 
   // Images are served EXACTLY as uploaded (tenant logos, menu photos and the
   // generated QR codes are already sized by their uploader / renderer). The

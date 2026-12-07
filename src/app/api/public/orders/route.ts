@@ -20,7 +20,7 @@ import { resolveRequestTenant } from "@/lib/tenant";
 export async function POST(request: NextRequest) {
   try {
     // Anti-abuse: bound order creation per client (M2).
-    assertRateLimit(rateLimitKey("public-order-create", request), 30, 60_000);
+    await assertRateLimit(rateLimitKey("public-order-create", request), 30, 60_000);
 
     // A malformed body must never surface as an opaque 500.
     let rawBody: unknown;

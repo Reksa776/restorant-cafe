@@ -9,8 +9,8 @@ import { getPlatformBiteshipConfig } from "@/lib/shipping/biteship";
 // POST /api/webhooks/biteship
 //
 // Biteship Order Status webhook (dashboard → Webhook Settings):
-//   Events  : order.status (order.waybill_id / order.price are acknowledged
-//             but need no status change)
+//   Events  : order.status (lifecycle), order.price (actual courier fee),
+//             order.waybill_id (acknowledged; no lifecycle change)
 //   Headers : X-Biteship-Signature = <Headers Signature Secret>
 //
 // Payload (https://biteship.com/en/docs/api/webhook/overview):
@@ -41,6 +41,18 @@ function pickString(source: RawBody, keys: string[]): string | undefined {
   return undefined;
 }
 
+function pickNumber(source: RawBody, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string" && value.trim()) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return undefined;
+}
+
 /** Constant-time comparison of the shared secret. */
 function secretMatches(provided: string, expected: string): boolean {
   const a = Buffer.from(provided);
@@ -59,6 +71,13 @@ export async function POST(request: NextRequest) {
     const rawBody: unknown = await request.json().catch(() => null);
     const body = asRecord(rawBody);
 
+    // Biteship sends an empty body (or `{}`) when an admin saves/verifies the
+    // webhook URL. Acknowledge it without touching the DB and without
+    // requiring the signature: there is no event to authenticate yet.
+    if (Object.keys(body).length === 0) {
+      return successResponse({ verified: true }, "Webhook Biteship aktif");
+    }
+
     const platform = await getPlatformBiteshipConfig();
     const secret = (platform.webhookSecret || "").trim();
     if (!secret) {
@@ -69,18 +88,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const provided =
-      request.headers.get("x-biteship-signature") ||
-      request.nextUrl.searchParams.get("secret") ||
-      "";
+    // Real events MUST be authenticated. Biteship sends the configured
+    // signature secret in the `X-Biteship-Signature` header; the old
+    // `?secret=` query fallback is intentionally removed.
+    const provided = request.headers.get("x-biteship-signature") || "";
     if (!secretMatches(provided, secret)) {
       return errorResponse("Signature webhook tidak valid", "UNAUTHORIZED", 401);
     }
 
     const event = pickString(body, ["event"]) || "order.status";
+    if (event === "order.price") {
+      const externalShipmentId = pickString(body, ["order_id", "id"]);
+      const nestedOrder = asRecord(body.order);
+      const actualFee =
+        pickNumber(body, ["price", "order_price", "actual_price", "fee"]) ??
+        pickNumber(nestedOrder, ["price", "order_price", "actual_price"]);
+      if (!externalShipmentId || actualFee === undefined) {
+        throw new ValidationError(
+          "order_id dan price wajib ada pada webhook order.price"
+        );
+      }
+      await deliveryService.applyProviderPriceUpdate({
+        externalShipmentId,
+        actualFee,
+        raw: rawBody,
+      });
+      return successResponse(
+        { updated: true, event },
+        "Ongkir aktual diperbarui"
+      );
+    }
+
     if (event !== "order.status") {
-      // order.waybill_id / order.price carry no lifecycle transition here;
-      // order.status already syncs waybill + driver details.
+      // order.waybill_id carries no lifecycle transition here; order.status
+      // already syncs waybill + driver details.
       return successResponse(
         { ignored: true, event },
         "Event diterima tanpa perubahan status"

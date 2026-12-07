@@ -27,7 +27,7 @@ const DEFAULT_LIMIT = 8;
 
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-menu-best-sellers", request),
       240,
       60_000

@@ -5,7 +5,12 @@ const FAQS = [
   {
     question: "Apakah bisa dipakai di HP atau tablet?",
     answer:
-      "Bisa. Halaman pemilik usaha, kasir, dan halaman pelanggan dibuat pas untuk HP maupun tablet. Pelanggan juga tidak perlu memasang aplikasi — cukup pindai QR meja atau buka link toko dari browser.",
+      "Bisa melalui browser di HP maupun tablet; tidak perlu memasang aplikasi native. Pelanggan cukup memindai QR meja atau membuka link toko dari browser.",
+  },
+  {
+    question: "Apakah ini marketplace atau penampungan dana?",
+    answer:
+      "Bukan. Ini layanan SaaS operasional resto/kafe: pemilik usaha membayar biaya langganan kepada pengelola platform untuk akses aplikasi. Pembayaran pesanan pelanggan adalah transaksi merchant yang diproses melalui payment gateway dan diselesaikan ke merchant melalui mekanisme payout, bukan dana antar-pengguna.",
   },
   {
     question: "Bagaimana cara kerja pembayaran QRIS?",

@@ -1,18 +1,16 @@
 import { RateLimitError } from "@/lib/errors";
+import { withRedis } from "@/lib/redis";
 
 // ============================================================
-// Lightweight in-memory rate limiter.
+// RATE LIMITER
 //
-// Intended for PUBLIC/unauthenticated endpoints that are otherwise
-// trivial to abuse (order lookup, order/payment creation, menu/table
-// lookups). Production runs a SINGLE Next.js instance under PM2
-// (`next start`), so a process-local window is an adequate guard:
-// it needs no external Redis and is fail-safe (an overloaded table
-// fails OPEN rather than blocking legitimate customers).
+// Redis-backed when REDIS_URL is configured (multi-process safe), with an
+// explicit process-local fallback for single-node/dev deployments. The
+// fallback is fail-safe: an overloaded table fails OPEN rather than blocking
+// legitimate customers.
 //
-// NOTE: if the app is ever scaled to multiple Node processes, this
-// module must be replaced by a shared store (Redis). For the current
-// single-instance deployment it is intentionally dependency-free.
+// Redis path: one atomic Lua script does INCR + PEXPIRE, so a burst can never
+// create a key without a TTL.
 // ============================================================
 
 interface Bucket {
@@ -22,11 +20,16 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 
-// Cap the table so a distributed/forged set of IPs cannot grow memory
-// without bound. When the cap is reached we sweep expired entries and,
-// if still over, fail OPEN (never block the whole app).
 const MAX_BUCKETS = 20_000;
 const SWEEP_INTERVAL_MS = 60_000;
+
+const INCR_WITH_TTL = `
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+end
+return current
+`;
 
 let lastSweepAt = Date.now();
 
@@ -38,20 +41,11 @@ function sweepExpired(now: number): void {
   }
 }
 
-/**
- * Throws RateLimitError (HTTP 429) when `key` exceeds `limit` requests
- * within `windowMs`. Otherwise records/updates the bucket and returns.
- */
-export function assertRateLimit(
-  key: string,
-  limit: number,
-  windowMs: number
-): void {
+function assertInMemory(key: string, limit: number, windowMs: number): void {
   const now = Date.now();
   sweepExpired(now);
 
   if (buckets.size >= MAX_BUCKETS) {
-    // Fail open under pathological memory pressure.
     return;
   }
 
@@ -65,6 +59,33 @@ export function assertRateLimit(
   if (bucket.count > limit) {
     throw new RateLimitError();
   }
+}
+
+/**
+ * Throws RateLimitError (HTTP 429) when `key` exceeds `limit` requests within
+ * `windowMs`. Redis is used when available; otherwise the process-local table.
+ */
+export async function assertRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<void> {
+  const redisCount = await withRedis((redis) =>
+    redis.eval(INCR_WITH_TTL, 1, `ratelimit:${key}`, String(windowMs))
+  );
+
+  if (typeof redisCount === "number" || typeof redisCount === "string") {
+    if (Number(redisCount) > limit) throw new RateLimitError();
+    return;
+  }
+
+  assertInMemory(key, limit, windowMs);
+}
+
+/** Test helper — resets the in-memory fallback only. */
+export function resetRateLimitForTests(): void {
+  buckets.clear();
+  lastSweepAt = 0;
 }
 
 /**

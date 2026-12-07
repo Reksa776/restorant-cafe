@@ -9,6 +9,8 @@ import {
 import {
   BUSINESS_ADDRESS,
   BUSINESS_LEGAL_NAME,
+  BUSINESS_SUPPORT_EMAIL,
+  BUSINESS_SUPPORT_WHATSAPP,
   LEGAL_LAST_UPDATED,
   LEGAL_LINKS,
 } from "@/lib/legal";
@@ -75,19 +77,25 @@ export default function LegalArticle({
   intro,
   sections,
   settings,
+  currentHref,
 }: {
   eyebrow: string;
   title: string;
   intro: string;
   sections: LegalSection[];
   settings: PublicPlatformSettings;
+  /** Canonical route of this document, used to omit its own related link. */
+  currentHref: string;
 }) {
   const emailUrl = buildSupportEmailUrl(settings.supportEmail);
   const whatsappUrl = buildWhatsappUrl(
     settings.supportWhatsapp,
     `Halo ${settings.appName}, saya ingin bertanya tentang ${title}.`
   );
-  const related = LEGAL_LINKS.filter((doc) => doc.label !== title);
+  const displayEmail = settings.supportEmail ?? BUSINESS_SUPPORT_EMAIL;
+  const displayWhatsapp =
+    settings.supportWhatsapp ?? BUSINESS_SUPPORT_WHATSAPP;
+  const related = LEGAL_LINKS.filter((doc) => doc.href !== currentHref);
 
   return (
     <article>
@@ -212,8 +220,8 @@ export default function LegalArticle({
                     {settings.supportEmail}
                   </a>
                 ) : (
-                  <p className="mt-1.5 text-[13px] text-[#8B8175]">
-                    Belum tersedia — gunakan WhatsApp resmi di bawah.
+                  <p className="mt-1.5 font-mono text-[12px] text-[#E8E0D5]">
+                    {displayEmail}
                   </p>
                 )}
               </div>
@@ -233,8 +241,8 @@ export default function LegalArticle({
                     {settings.supportWhatsapp}
                   </a>
                 ) : (
-                  <p className="mt-1.5 text-[13px] text-[#8B8175]">
-                    Belum tersedia — gunakan email bantuan di atas.
+                  <p className="mt-1.5 font-mono text-[12px] text-[#E8E0D5]">
+                    {displayWhatsapp}
                   </p>
                 )}
               </div>

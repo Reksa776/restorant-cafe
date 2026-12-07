@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { successResponse, errorResponse } from "@/lib/api-response";
@@ -13,8 +14,9 @@ import { deliveryService } from "@/services/delivery/delivery.service";
 //   - Biteship's native shape  { order_id, status, courier: { ... } }
 //
 // SECURITY: a per-deployment `DELIVERY_WEBHOOK_SECRET` (header
-// `x-webhook-secret` or `?secret=`) is required for real providers. When it
-// is not configured, only MOCK shipments may be updated — so an anonymous
+// `x-webhook-secret`, header-only) is required for real providers. In
+// production the route is closed when the secret is missing; outside
+// production only MOCK shipments may be updated without it — so an anonymous
 // caller can never mark a real Biteship order as delivered.
 // ============================================================
 
@@ -45,6 +47,12 @@ function pickString(source: RawBody, keys: string[]): string | undefined {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return undefined;
+}
+
+function secretMatches(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export async function POST(request: NextRequest) {
@@ -103,12 +111,20 @@ export async function POST(request: NextRequest) {
 
     const provider = (data.provider || "").toUpperCase() || null;
     const secret = (process.env.DELIVERY_WEBHOOK_SECRET || "").trim();
-    const providedSecret =
-      request.headers.get("x-webhook-secret") ||
-      request.nextUrl.searchParams.get("secret");
 
+    // Production has NO unauthenticated path, including MOCK. Deployments must
+    // configure DELIVERY_WEBHOOK_SECRET before this legacy route can update
+    // anything. Outside production, only MOCK remains available without it.
+    if (!secret && process.env.NODE_ENV === "production") {
+      throw new AppError(
+        "Route webhook legacy dinonaktifkan di production karena DELIVERY_WEBHOOK_SECRET belum dikonfigurasi.",
+        503,
+        "WEBHOOK_NOT_CONFIGURED"
+      );
+    }
     if (secret) {
-      if (providedSecret !== secret) {
+      const providedSecret = request.headers.get("x-webhook-secret") || "";
+      if (!secretMatches(providedSecret, secret)) {
         throw new AppError("Invalid webhook secret", 401, "UNAUTHORIZED");
       }
     } else if (provider && provider !== "MOCK") {

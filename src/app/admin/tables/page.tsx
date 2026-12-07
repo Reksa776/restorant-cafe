@@ -353,6 +353,25 @@ export default function TablesPage() {
             <EmptyStateCard
               title="Belum ada meja"
               description="Tambahkan meja pertama, lalu bagikan QR-nya agar pelanggan bisa memesan langsung dari meja."
+              action={
+                <Button
+                  onClick={() => {
+                    setEditingTable(null);
+                    setForm({
+                      number: "",
+                      name: "",
+                      capacity: "4",
+                      branchId:
+                        branchId ??
+                        (branches.length === 1 ? branches[0].id : ""),
+                    });
+                    setIsDialogOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4 mr-1.5" />
+                  Buat Meja Pertama
+                </Button>
+              }
             />
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

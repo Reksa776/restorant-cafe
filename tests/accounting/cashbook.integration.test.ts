@@ -350,7 +350,7 @@ describe("STEP 2B.1 — Cashbook integration (real MariaDB, isolated test DB)", 
     assert.equal(entry.source, "PAYMENT");
     assert.equal(entry.type, "IN");
     assert.equal(entry.method, "KASIR");
-    assert.equal(entry.methodLabel, "Tunai (KASIR)");
+    assert.equal(entry.methodLabel, "Tunai dari Kasir");
     assert.equal(entry.status, "PAID");
     assert.equal(entry.amount, 100000);
     assert.equal(entry.signedAmount, 100000);

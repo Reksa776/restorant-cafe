@@ -16,8 +16,19 @@ import { decryptSecret } from "@/lib/secret-box";
 // bentuk asli; panel hanya menerima `****1234`.
 // ============================================================
 
-const BITESHIP_BASE_URL = "https://api.biteship.com";
+const DEFAULT_BITESHIP_BASE_URL = "https://api.biteship.com";
 const REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * Biteship uses the same host for sandbox and production; the API key
+ * (`biteship_test.*`) selects the environment. The override exists so tests
+ * can point the provider at a local fake server, and so an operator can route
+ * through an approved egress proxy without editing code.
+ */
+export function getBiteshipBaseUrl(): string {
+  const configured = (process.env.BITESHIP_BASE_URL || "").trim();
+  return (configured || DEFAULT_BITESHIP_BASE_URL).replace(/\/+$/, "");
+}
 
 export const PLATFORM_BITESHIP_DISABLED_MESSAGE =
   "Layanan pengiriman instan (Biteship) belum diaktifkan oleh Super Admin. Hubungi pengelola platform untuk mengaktifkannya.";
@@ -185,7 +196,7 @@ export async function testBiteshipConnection(
 
   let response: Response;
   try {
-    response = await fetch(`${BITESHIP_BASE_URL}/v1/couriers`, {
+    response = await fetch(`${getBiteshipBaseUrl()}/v1/couriers`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",

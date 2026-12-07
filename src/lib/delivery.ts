@@ -99,6 +99,11 @@ export const SHIPMENT_STATUS_LABELS: Record<string, string> = {
   DELIVERED: "Terkirim",
   CANCELLED: "Dibatalkan",
   FAILED: "Gagal Memanggil Driver",
+  CANCEL_FAILED: "Gagal Membatalkan Kurir",
+  ON_HOLD: "Ditahan Kurir",
+  RETURNING: "Dikembalikan ke Outlet",
+  RETURNED: "Sudah Dikembalikan",
+  DISPOSED: "Dibuang Kurir",
 };
 
 export function shipmentStatusLabel(status: string | null | undefined): string {

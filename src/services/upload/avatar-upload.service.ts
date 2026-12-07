@@ -1,4 +1,3 @@
-import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
 import { AppError, ValidationError } from "@/lib/errors";
@@ -6,12 +5,15 @@ import {
   AVATAR_EXT_BY_MIME,
   AVATAR_MAX_BYTES,
   AVATAR_MAX_MB,
-  AVATAR_UPLOAD_URL_PREFIX,
   isAllowedAvatarMime,
-  isValidAvatarUrl,
   type AvatarMime,
 } from "@/lib/avatar";
 import { sniffProductImageMime } from "@/lib/product-image";
+import {
+  createStorageAdapter,
+  storageTarget,
+  type StorageAdapter,
+} from "@/services/storage/storage";
 
 // ============================================================
 // Penyimpanan foto profil di filesystem lokal.
@@ -40,6 +42,12 @@ function resolveAvatarUploadRoot(): string {
 }
 
 export const AVATAR_UPLOAD_ROOT = resolveAvatarUploadRoot();
+
+let avatarStorage: StorageAdapter | null = null;
+function getAvatarStorage(): StorageAdapter {
+  avatarStorage ??= createStorageAdapter(storageTarget("avatars"));
+  return avatarStorage;
+}
 
 export class AvatarUploadService {
   /**
@@ -85,31 +93,16 @@ export class AvatarUploadService {
 
     const ext = AVATAR_EXT_BY_MIME[mime as AvatarMime];
     const filename = `${crypto.randomUUID()}.${ext}`;
-    const absoluteDir = path.join(
-      /* turbopackIgnore: true */ AVATAR_UPLOAD_ROOT,
-      userId
-    );
 
-    try {
-      await fs.mkdir(absoluteDir, { recursive: true });
-      // FileHandle dipakai agar Turbopack tidak menganggap path dinamis
-      // (userId/UUID) sebagai file glob saat build.
-      const handle = await fs.open(
-        path.join(/* turbopackIgnore: true */ absoluteDir, filename),
-        "wx"
-      );
-      try {
-        await handle.writeFile(bytes);
-      } finally {
-        await handle.close();
-      }
-    } catch (error) {
-      console.error("Failed to save uploaded avatar:", error);
-      throw new AppError("Gagal menyimpan foto profil", 500, "UPLOAD_FAILED");
-    }
+    const { url } = await getAvatarStorage().save({
+      scopeId: userId,
+      filename,
+      bytes,
+      contentType: mime,
+    });
 
     return {
-      url: `${AVATAR_UPLOAD_URL_PREFIX}${userId}/${filename}`,
+      url,
       mime,
       size: bytes.byteLength,
     };
@@ -124,31 +117,8 @@ export class AvatarUploadService {
     url: string | null | undefined,
     userId: string
   ): Promise<boolean> {
-    if (!url || !isValidAvatarUrl(url, userId)) {
-      return false;
-    }
-
-    const relativePart = url.slice(AVATAR_UPLOAD_URL_PREFIX.length);
-    const absolute = path.resolve(AVATAR_UPLOAD_ROOT, relativePart);
-    const rootWithSep = AVATAR_UPLOAD_ROOT.endsWith(path.sep)
-      ? AVATAR_UPLOAD_ROOT
-      : `${AVATAR_UPLOAD_ROOT}${path.sep}`;
-
-    if (absolute !== AVATAR_UPLOAD_ROOT && !absolute.startsWith(rootWithSep)) {
-      console.warn(`Refusing to delete avatar outside upload root: ${url}`);
-      return false;
-    }
-
-    try {
-      await fs.unlink(absolute);
-      return true;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException)?.code;
-      if (code !== "ENOENT") {
-        console.warn(`Failed to delete old avatar ${url}:`, error);
-      }
-      return false;
-    }
+    // Adapter enforces the owner's path/key prefix; best-effort only.
+    return getAvatarStorage().deleteByUrl(url, userId);
   }
 }
 

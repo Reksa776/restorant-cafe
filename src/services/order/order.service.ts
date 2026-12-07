@@ -1864,7 +1864,8 @@ export class OrderService {
     input: UpdateOrderStatusInput,
     restaurantId: string,
     changedBy?: string,
-    branchFilters?: string[] | null
+    branchFilters?: string[] | null,
+    options?: { allowDeliveredCompletion?: boolean }
   ): Promise<{ order: Record<string, unknown>; whatsappTriggered: boolean }> {
     const order = await prisma.order.findFirst({
       where: {
@@ -1885,15 +1886,41 @@ export class OrderService {
       throw new NotFoundError("Order not found");
     }
 
-    // Validate status transition
+    // Validate status transition. Courier proof-of-delivery may complete a
+    // DELIVERY order before staff flip it to READY (e.g. it is still
+    // PROCESSING); this is opt-in per call and never widens manual transitions.
+    const deliveredCompletionOverride =
+      options?.allowDeliveredCompletion === true &&
+      input.status === "COMPLETED" &&
+      order.orderType === "DELIVERY" &&
+      order.status !== "COMPLETED" &&
+      order.status !== "CANCELLED";
     const allowedTransitions = VALID_STATUS_TRANSITIONS[order.status] || [];
-    if (!allowedTransitions.includes(input.status)) {
+    if (
+      !allowedTransitions.includes(input.status) &&
+      !deliveredCompletionOverride
+    ) {
       throw new ConflictError(
         `Status pesanan tidak dapat diubah dari ${order.status} ke ${input.status}. ` +
           (allowedTransitions.length > 0
             ? `Transisi yang diizinkan: ${allowedTransitions.join(", ")}.`
             : `Status ${order.status} sudah final dan tidak dapat diubah lagi.`)
       );
+    }
+
+    // A courier that is already moving requires an explicit confirmation path
+    // (approval/refund flow). Direct status updates only cancel before pickup.
+    if (input.status === "CANCELLED") {
+      const { deliveryService } = await import(
+        "@/services/delivery/delivery.service"
+      );
+      await deliveryService.assertOrderShipmentCancellable({
+        orderId: id,
+        restaurantId,
+        confirmInProgress: false,
+        userId: changedBy ?? null,
+        reason: input.notes ?? null,
+      });
     }
 
     let whatsappTriggered = false;
@@ -2024,6 +2051,16 @@ export class OrderService {
         !stockAlreadyDeducted &&
         order.status === "READY" &&
         input.status === "COMPLETED" &&
+        order.branchId
+      ) {
+        legacyReadyNeedsStockDeduction = true;
+      }
+      // A webhook-completed delivery from a pre-READY status still needs the
+      // legacy fallback deduction when the order predates the stock hold.
+      if (
+        !stockAlreadyDeducted &&
+        deliveredCompletionOverride &&
+        order.status !== "READY" &&
         order.branchId
       ) {
         legacyReadyNeedsStockDeduction = true;
@@ -2318,6 +2355,33 @@ export class OrderService {
           source: "DIRECT_STATUS_UPDATE",
         },
       });
+
+      // Cancel the provider booking after the order mutation commits. A
+      // provider failure is recorded on the shipment as CANCEL_FAILED and must
+      // not roll back the order cancellation.
+      try {
+        const { deliveryService } = await import(
+          "@/services/delivery/delivery.service"
+        );
+        const cancellation = await deliveryService.cancelOrderShipment({
+          orderId: id,
+          restaurantId,
+          confirmInProgress: false,
+          userId: changedBy ?? null,
+          reason: input.notes ?? null,
+          source: "ORDER_STATUS_CANCELLED",
+        });
+        if (cancellation.outcome === "CANCEL_FAILED") {
+          console.error(
+            `[Order] Courier cancel failed for ${order.orderNumber}: ${cancellation.message}`
+          );
+        }
+      } catch (error) {
+        console.error(
+          `[Order] Courier cancel failed for ${order.orderNumber}:`,
+          error
+        );
+      }
     }
 
     // ============================================================

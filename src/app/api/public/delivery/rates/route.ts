@@ -48,7 +48,7 @@ const RatesSchema = z
 export async function POST(request: NextRequest) {
   try {
     // Quotes are cheap but public — bound them per client.
-    assertRateLimit(rateLimitKey("public-delivery-rates", request), 40, 60_000);
+    await assertRateLimit(rateLimitKey("public-delivery-rates", request), 40, 60_000);
 
     const tenant = await requireRequestTenant(request);
 

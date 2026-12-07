@@ -20,7 +20,7 @@ import { customerAccountService } from "@/services/customer-auth/customer-accoun
 
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("customer-account-promos", request),
       60,
       60_000

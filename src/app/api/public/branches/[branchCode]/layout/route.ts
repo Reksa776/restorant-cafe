@@ -32,7 +32,7 @@ type Params = { params: Promise<{ branchCode: string }> };
  */
 export async function GET(request: NextRequest, { params }: Params) {
   try {
-    assertRateLimit(rateLimitKey("public-branch-layout", request), 240, 60_000);
+    await assertRateLimit(rateLimitKey("public-branch-layout", request), 240, 60_000);
 
     const { branchCode } = await params;
     const code = branchCode.trim().toUpperCase();

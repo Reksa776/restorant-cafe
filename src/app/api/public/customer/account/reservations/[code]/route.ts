@@ -20,7 +20,7 @@ export async function GET(
   { params }: { params: Promise<{ code: string }> }
 ) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("customer-account-reservation-detail", request),
       120,
       60_000

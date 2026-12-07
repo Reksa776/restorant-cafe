@@ -49,6 +49,8 @@ interface RestaurantProfile {
   slug: string;
   name: string;
   address: string | null;
+  /** Jam operasional bebas, mis. "Senin–Minggu, 08.00–22.00". */
+  openingHours: string | null;
   phone: string | null;
   email: string | null;
   storeUrl?: string;
@@ -382,6 +384,7 @@ export default function SettingsPage() {
       const res = await api.patch("/admin/restaurant", {
         name: profile.name.trim(),
         address: profile.address?.trim() || null,
+        openingHours: profile.openingHours?.trim() || null,
         phone: profile.phone?.trim() || null,
         email: profile.email?.trim() || null,
       });
@@ -661,6 +664,25 @@ export default function SettingsPage() {
                 placeholder="Jl. Contoh No. 123, Jakarta"
                 disabled={!profile}
               />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="profile-opening-hours">Jam Buka</Label>
+              <Input
+                id="profile-opening-hours"
+                value={profile?.openingHours ?? ""}
+                onChange={(e) =>
+                  setProfile((prev) =>
+                    prev ? { ...prev, openingHours: e.target.value } : prev
+                  )
+                }
+                maxLength={191}
+                placeholder="Senin–Minggu, 08.00–22.00"
+                disabled={!profile}
+              />
+              <p className="text-[11px] text-slate-500">
+                Tampil sebagai informasi jam operasional. Mengisi kolom ini juga
+                menyelesaikan langkah “Isi jam buka” di checklist aktivasi.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="profile-phone">No. Telepon</Label>

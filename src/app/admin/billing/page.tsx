@@ -189,8 +189,8 @@ export default function BillingPage() {
   const { subscription, usage } = data;
   const currentPlan = data.catalog.find((p) => p.code === subscription.planCode);
   const isMock = data.paymentMode === "MOCK";
-  const canConfirmMock =
-    isMock || process.env.NODE_ENV !== "production";
+  // The SERVER decides this (flag + gateway environment + role policy).
+  const canConfirmMock = data.simulation.tenantCanConfirm;
   const addonUnitPrice =
     cycle === "YEARLY"
       ? (currentPlan?.addonBranchYearly ?? 0)
@@ -265,10 +265,37 @@ export default function BillingPage() {
             {usage.staff.limit ? ` / ${usage.staff.limit}` : " (unlimited)"}
           </p>
 
+          {subscription.inGrace && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Masa aktif paket sudah berakhir, tetapi Anda masih dalam masa
+              tenggang {subscription.gracePeriodDays} hari sampai{" "}
+              <strong>{formatDate(subscription.graceEndsAt)}</strong>. Setelah
+              itu paket otomatis turun ke Starter (data tidak dihapus).
+            </p>
+          )}
+
+          {subscription.status === "EXPIRED" && (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+              Masa langganan telah berakhir. Akun dibatasi ke paket Starter;
+              seluruh data transaksi, stok, dan laporan tetap tersimpan aman.
+              Pilih paket di bawah untuk mengaktifkan kembali fitur berbayar.
+            </p>
+          )}
+
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <strong>Jadwal perubahan paket:</strong> upgrade aktif segera setelah
+            invoice lunas. Tidak ada proration otomatis. Downgrade ke paket
+            Starter hanya terjadi setelah masa aktif + masa tenggang berakhir
+            tanpa pembayaran.
+          </p>
+
           {isMock && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               Mode simulasi pembayaran aktif (kredensial iPaymu SaaS belum
-              diset). Invoice bisa diselesaikan dengan tombol “Simulasi Lunas”.
+              diset).{" "}
+              {data.simulation.enabled
+                ? "Invoice simulasi dapat diselesaikan dengan tombol “Simulasi Lunas” pada staging."
+                : "Settlement simulasi dinonaktifkan karena SAAS_ALLOW_MOCK_BILLING bukan true."}
             </p>
           )}
         </CardContent>
@@ -547,7 +574,9 @@ export default function BillingPage() {
                                 Lanjut Bayar
                               </a>
                             )}
-                            {invoice.status === "PENDING" && canConfirmMock && (
+                            {invoice.status === "PENDING" &&
+                              canConfirmMock &&
+                              !!invoice.externalRef?.startsWith("MOCK-") && (
                               <button
                                 type="button"
                                 onClick={() => handleConfirmMock(invoice)}

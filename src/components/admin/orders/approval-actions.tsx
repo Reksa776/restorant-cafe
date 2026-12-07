@@ -57,6 +57,7 @@ export function ApprovalActions({
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
+  const [confirmCourierCancel, setConfirmCourierCancel] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Paid orders use the standalone refund workflow. Cancellation only applies
@@ -72,6 +73,7 @@ export function ApprovalActions({
     setAmount("");
     setReason("");
     setAdminPassword("");
+    setConfirmCourierCancel(false);
   };
 
   const submit = async () => {
@@ -96,8 +98,21 @@ export function ApprovalActions({
         // Admin executing directly from the order detail: request + approve
         // with the password in one go.
         if (isAdmin && adminPassword) {
-          await shiftService.decideRefund(request.id, true, adminPassword, reason.trim());
-          toast.success("Refund disetujui dan diproses");
+          const result = await shiftService.decideRefund(
+            request.id,
+            true,
+            adminPassword,
+            reason.trim(),
+            confirmCourierCancel
+          );
+          if (result?.courierCancellation?.outcome === "CANCEL_FAILED") {
+            toast.error(
+              result.courierCancellation.message ||
+                "Refund diproses, tetapi pembatalan kurir gagal. Tindak lanjuti manual."
+            );
+          } else {
+            toast.success("Refund disetujui dan diproses");
+          }
         } else {
           toast.success("Permintaan refund dikirim ke admin");
         }
@@ -119,13 +134,21 @@ export function ApprovalActions({
           reason.trim()
         );
         if (isAdmin && adminPassword) {
-          await shiftService.decideCancellation(
+          const result = await shiftService.decideCancellation(
             request.id,
             true,
             adminPassword,
-            reason.trim()
+            reason.trim(),
+            confirmCourierCancel
           );
-          toast.success("Pembatalan disetujui dan diproses");
+          if (result?.courierCancellation?.outcome === "CANCEL_FAILED") {
+            toast.error(
+              result.courierCancellation.message ||
+                "Pembatalan diproses, tetapi pembatalan kurir gagal. Tindak lanjuti manual."
+            );
+          } else {
+            toast.success("Pembatalan disetujui dan diproses");
+          }
         } else {
           toast.success("Permintaan pembatalan dikirim ke admin");
         }
@@ -235,6 +258,21 @@ export function ApprovalActions({
                   placeholder="Wajib untuk memproses"
                 />
               </div>
+            )}
+            {showPasswordField && (
+              <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={confirmCourierCancel}
+                  onChange={(e) => setConfirmCourierCancel(e.target.checked)}
+                />
+                <span>
+                  Kurir sudah pickup / dalam perjalanan. Saya mengonfirmasi
+                  pembatalan kurir (bila refund/cancel ini membatalkan pesanan)
+                  dan memahami paket mungkin perlu ditangani manual.
+                </span>
+              </label>
             )}
           </div>
           <DialogFooter>

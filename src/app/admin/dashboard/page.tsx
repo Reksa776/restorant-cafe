@@ -12,6 +12,7 @@ import { useUserRole } from "@/hooks/use-user-role";
 import { useBranding } from "@/hooks/use-branding";
 import { OrderScanner } from "@/components/admin/order-scanner";
 import { DashboardAnalytics } from "@/components/admin/analytics/dashboard-analytics";
+import { ActivationChecklist } from "@/components/admin/activation-checklist";
 import {
   ShoppingCart,
   Clock,
@@ -177,6 +178,10 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      {/* Onboarding checklist — owner only, auto-hides when all steps are done
+          or the tenant has dismissed it (progress is read from the DB). */}
+      <ActivationChecklist />
 
       {statsError ? (
         <ErrorCard error={statsError} onRetry={loadStats} />

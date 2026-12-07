@@ -1,6 +1,8 @@
 import {
   makeWASocket,
-  useMultiFileAuthState,
+  // Baileys exports this as a plain async helper, not a React hook. The alias
+  // keeps eslint-plugin-react-hooks from treating the `use` prefix as a hook.
+  useMultiFileAuthState as loadMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
@@ -335,7 +337,7 @@ export class BaileysProviderImpl implements WhatsAppProvider {
         fs.mkdirSync(sessionPath, { recursive: true });
       }
 
-      const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+      const { state, saveCreds } = await loadMultiFileAuthState(sessionPath);
       const version = await this.resolveWaVersion();
 
       const generation = ++this.socketGeneration;

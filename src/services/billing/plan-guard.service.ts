@@ -9,6 +9,11 @@ import {
   type PlanFeatureKey,
 } from "@/lib/subscription";
 import { resolvePlanCatalog } from "@/services/saas/plan-catalog.service";
+import {
+  evaluateSubscriptionUsability,
+  resolveSubscriptionGraceDays,
+  type SubscriptionUsabilityReason,
+} from "@/lib/subscription-policy";
 
 // ============================================================
 // PLAN / QUOTA GUARDS (server-side enforcement)
@@ -87,15 +92,23 @@ export async function getOrCreateSubscription(
   }
 }
 
-/** Reject expired/cancelled subscriptions (and lazily persist EXPIRED). */
-async function assertSubscriptionUsable(sub: SubscriptionRow): Promise<void> {
-  if (sub.status === "EXPIRED" || sub.status === "CANCELLED") {
-    throw new PlanLimitError(
-      "UPGRADE_REQUIRED",
-      "Masa langganan tidak aktif. Perpanjang paket di menu Paket & Billing."
-    );
-  }
-  if (sub.currentPeriodEnd.getTime() <= Date.now()) {
+export {
+  evaluateSubscriptionUsability,
+  resolveSubscriptionGraceDays,
+  type SubscriptionUsabilityReason,
+};
+
+/**
+ * Reject expired/cancelled subscriptions (and lazily persist EXPIRED).
+ * During the short grace window the subscription remains usable and is
+ * marked PAST_DUE so the billing UI can show the renewal prompt.
+ */
+export async function assertSubscriptionUsable(
+  sub: SubscriptionRow
+): Promise<void> {
+  const usability = evaluateSubscriptionUsability(sub);
+
+  if (!usability.usable) {
     await prisma.restaurantSubscription
       .update({
         where: { restaurantId: sub.restaurantId },
@@ -106,8 +119,19 @@ async function assertSubscriptionUsable(sub: SubscriptionRow): Promise<void> {
       });
     throw new PlanLimitError(
       "UPGRADE_REQUIRED",
-      "Masa langganan telah berakhir. Perpanjang paket di menu Paket & Billing."
+      "Masa langganan telah berakhir. Data Anda tetap aman — perpanjang paket di menu Paket & Billing."
     );
+  }
+
+  if (usability.inGrace && (sub.status === "ACTIVE" || sub.status === "TRIAL")) {
+    await prisma.restaurantSubscription
+      .update({
+        where: { restaurantId: sub.restaurantId },
+        data: { status: "PAST_DUE" },
+      })
+      .catch(() => {
+        // Best-effort only; access is still allowed during grace.
+      });
   }
 }
 
@@ -120,6 +144,7 @@ export async function assertCanCreateBranch(
   restaurantId: string
 ): Promise<void> {
   const sub = await getOrCreateSubscription(restaurantId);
+  await assertSubscriptionUsable(sub);
   const limit = branchQuota(sub.extraBranchesCount);
   const used = await prisma.branch.count({ where: { restaurantId } });
 
@@ -143,6 +168,7 @@ export async function assertCanCreateStaff(
   restaurantId: string
 ): Promise<void> {
   const sub = await getOrCreateSubscription(restaurantId);
+  await assertSubscriptionUsable(sub);
   const catalog = await resolvePlanCatalog();
   const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
   if (plan.maxStaff === null) return;

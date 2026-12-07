@@ -44,9 +44,10 @@ import {
   ingredientService,
   type Ingredient as IngredientOption,
 } from "@/services/ingredient.service";
-import { Plus, Pencil, Trash2, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, MoveUp, MoveDown, Star, Store, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, MoveUp, MoveDown, Star, Store, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { BranchAvailabilityDialog } from "@/components/admin/branch-availability-dialog";
+import { MenuImportDialog } from "@/components/admin/menu-import-dialog";
 import { useRealtimeListener } from "@/components/admin/realtime-provider";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import {
@@ -120,6 +121,10 @@ export default function MenuPage() {
   const [menuSearch, setMenuSearch] = useState("");
   const [menuCategory, setMenuCategory] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
+
+  // CSV import (one dialog for the whole page; the empty states and the
+  // header both open it, so a brand-new tenant never has to hunt for it).
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
 
   // Category form state
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
@@ -790,6 +795,36 @@ export default function MenuPage() {
         eyebrow="Katalog"
         title="Menu"
         description="Semua makanan dan minuman yang bisa dipesan pelanggan, lengkap dengan kategori dan ketersediaannya."
+        actions={
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              variant="outline"
+              onClick={() => setIsImportDialogOpen(true)}
+              className="w-full sm:w-auto"
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Import CSV
+            </Button>
+            <Button
+              onClick={() => {
+                setEditingProduct(null);
+                setProductForm({
+                  name: "",
+                  description: "",
+                  price: "",
+                  categoryId: categories[0]?.id || "",
+                });
+                setProductImage({ kind: "empty" });
+                resetRecipeState();
+                setIsProductDialogOpen(true);
+              }}
+              className="w-full sm:w-auto"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Tambah Menu
+            </Button>
+          </div>
+        }
       />
 
       <SummaryStatGrid>
@@ -894,7 +929,28 @@ export default function MenuPage() {
                 ) : categories.length === 0 ? (
                   <EmptyStateCard
                     title="Belum ada kategori"
-                    description="Buat kategori pertama agar daftar menu pelanggan lebih rapi dan mudah dicari."
+                    description="Buat kategori pertama agar daftar menu pelanggan lebih rapi dan mudah dicari. Bisa juga langsung lewat import CSV — kategori baru dibuat otomatis."
+                    action={
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Button
+                          onClick={() => {
+                            setEditingCategory(null);
+                            setCategoryForm({ name: "", description: "" });
+                            setIsCategoryDialogOpen(true);
+                          }}
+                        >
+                          <Plus className="h-4 w-4 mr-1.5" />
+                          Tambah Kategori Pertama
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => setIsImportDialogOpen(true)}
+                        >
+                          <Upload className="h-4 w-4 mr-1.5" />
+                          Import CSV
+                        </Button>
+                      </div>
+                    }
                   />
                 ) : (
                   <div className="space-y-2">
@@ -960,7 +1016,35 @@ export default function MenuPage() {
                 ) : products.length === 0 ? (
                   <EmptyStateCard
                     title="Belum ada produk"
-                    description="Tambahkan produk pertama, atur harganya, lalu tentukan ketersediaannya per cabang."
+                    description="Tambahkan produk pertama secara manual, atau unggah daftar menu sekaligus dari file CSV."
+                    action={
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Button
+                          onClick={() => {
+                            setEditingProduct(null);
+                            setProductForm({
+                              name: "",
+                              description: "",
+                              price: "",
+                              categoryId: categories[0]?.id || "",
+                            });
+                            setProductImage({ kind: "empty" });
+                            resetRecipeState();
+                            setIsProductDialogOpen(true);
+                          }}
+                        >
+                          <Plus className="h-4 w-4 mr-1.5" />
+                          Tambah Produk Manual
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => setIsImportDialogOpen(true)}
+                        >
+                          <Upload className="h-4 w-4 mr-1.5" />
+                          Import CSV
+                        </Button>
+                      </div>
+                    }
                   />
                 ) : (
                   <div className="space-y-2">
@@ -1493,6 +1577,13 @@ export default function MenuPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* CSV bulk import — preview + explicit batch/valid-only choice */}
+      <MenuImportDialog
+        open={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        onImported={() => loadData(true)}
+      />
 
       {/* Per-branch availability / price override dialog */}
       <BranchAvailabilityDialog

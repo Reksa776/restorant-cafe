@@ -28,7 +28,7 @@ export async function POST(
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-payment-switch-cashier", request),
       10,
       60_000

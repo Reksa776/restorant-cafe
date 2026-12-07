@@ -1,6 +1,6 @@
-import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
+import { guardCronRequest } from "@/lib/cron-auth";
 import {
   STALE_UNPAID_ORDER_MINUTES,
   expireStaleUnpaidOrders,
@@ -30,13 +30,6 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function secretsMatch(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
 function parseMinutes(raw: string | null): number {
   const parsed = Number.parseInt(raw ?? "", 10);
   if (!Number.isFinite(parsed)) return STALE_UNPAID_ORDER_MINUTES;
@@ -44,20 +37,8 @@ function parseMinutes(raw: string | null): number {
 }
 
 export async function POST(request: NextRequest) {
-  const secret = (process.env.CRON_SECRET || "").trim();
-
-  if (!secret) {
-    return errorResponse(
-      "CRON_SECRET belum dikonfigurasi — endpoint cron dinonaktifkan.",
-      "SERVICE_UNAVAILABLE",
-      503
-    );
-  }
-
-  const provided = (request.headers.get("x-cron-secret") || "").trim();
-  if (!secretsMatch(provided, secret)) {
-    return errorResponse("Unauthorized", "UNAUTHORIZED", 401);
-  }
+  const denied = guardCronRequest(request);
+  if (denied) return denied;
 
   try {
     const olderThanMinutes = parseMinutes(

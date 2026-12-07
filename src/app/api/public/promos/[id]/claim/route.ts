@@ -27,7 +27,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    assertRateLimit(rateLimitKey("promo-claim", request), 30, 60_000);
+    await assertRateLimit(rateLimitKey("promo-claim", request), 30, 60_000);
 
     const session = getCustomerSessionFromRequest(request);
     const { id: promoId } = await params;

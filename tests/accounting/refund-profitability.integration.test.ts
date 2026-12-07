@@ -298,7 +298,7 @@ async function mkApprovedRefundViaService(
   });
   const decided = await approvalService.decideRefund({
     restaurantId,
-    adminId: USER_A,
+    adminId: USER_B,
     refundId: refund.id,
     approve: true,
   });
@@ -451,7 +451,7 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
 
     const decided = await approvalService.decideRefund({
       restaurantId: REST_A,
-      adminId: USER_A,
+      adminId: USER_B,
       refundId: pending.id,
       approve: true,
     });
@@ -459,7 +459,7 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
     assert.equal(decided.status, "APPROVED");
     assert.ok(decided.approvedAt instanceof Date);
     assert.ok(decided.decidedAt instanceof Date);
-    assert.equal(decided.approvedByAdminId, USER_A);
+    assert.equal(decided.approvedByAdminId, USER_B);
     assert.equal(decided.rejectedByAdminId, null);
 
     // The live stamps above were produced by the real service; pin the approval
@@ -729,7 +729,7 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
       () =>
         approvalService.decideRefund({
           restaurantId: REST_A,
-          adminId: USER_A,
+          adminId: USER_B,
           refundId: decided.id,
           approve: true,
         }),
@@ -739,7 +739,7 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
       () =>
         approvalService.decideRefund({
           restaurantId: REST_A,
-          adminId: USER_A,
+          adminId: USER_B,
           refundId: decided.id,
           approve: false,
         }),
@@ -800,13 +800,13 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
     const results = await Promise.allSettled([
       approvalService.decideRefund({
         restaurantId: REST_A,
-        adminId: USER_A,
+        adminId: USER_B,
         refundId: pending.id,
         approve: true,
       }),
       approvalService.decideRefund({
         restaurantId: REST_A,
-        adminId: USER_A,
+        adminId: USER_B,
         refundId: pending.id,
         approve: true,
       }),
@@ -908,7 +908,7 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
     });
     const rejected = await approvalService.decideRefund({
       restaurantId: REST_A,
-      adminId: USER_A,
+      adminId: USER_B,
       refundId: rejectedRequest.id,
       approve: false,
       decisionNote: `${RUN} declined`,
@@ -1860,7 +1860,7 @@ describe("STEP 2B.3 — Refund & Profitability integration (real MariaDB, isolat
       () =>
         approvalService.decideRefund({
           restaurantId: REST_A,
-          adminId: USER_A,
+          adminId: USER_B,
           refundId: pending.id,
           approve: true,
           branchFilters: [BR_A1],

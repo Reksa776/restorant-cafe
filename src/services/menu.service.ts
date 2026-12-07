@@ -4,6 +4,7 @@
 // (LOW-1)
 // ============================================================
 import api from "@/lib/axios";
+import type { MenuImportMode } from "@/lib/menu-csv";
 
 export interface Category {
   id: string;
@@ -124,7 +125,24 @@ export interface RecipeInputItem {
   unit: string;
 }
 
+export interface MenuImportResult {
+  mode: MenuImportMode;
+  imported: number;
+  categoriesCreated: number;
+  skipped: Array<{ line: number; message: string }>;
+  totalRows: number;
+}
+
 export const menuService = {
+  // Bulk import (CSV) — server re-validates and writes atomically per tenant.
+  async importMenuCsv(data: {
+    csv: string;
+    mode: MenuImportMode;
+  }): Promise<MenuImportResult> {
+    const response = await api.post("/admin/menu/import", data);
+    return response.data.data;
+  },
+
   // Categories
   async getCategories(): Promise<Category[]> {
     const response = await api.get("/menu/categories");

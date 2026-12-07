@@ -22,7 +22,7 @@ export async function POST(
   { params }: { params: Promise<{ code: string }> }
 ) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("customer-account-reservation-cancel", request),
       30,
       60_000

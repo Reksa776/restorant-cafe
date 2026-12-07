@@ -35,6 +35,8 @@ const UpdateRestaurantSchema = z.object({
     .min(2, "Nama restoran minimal 2 karakter")
     .max(120, "Nama restoran maksimal 120 karakter"),
   address: optionalText(300),
+  // Jam operasional bebas — dipakai checklist onboarding "jam buka terisi".
+  openingHours: optionalText(191),
   phone: optionalText(30),
   email: z
     .union([z.string().trim().email("Email tidak valid").max(190), z.literal(""), z.null()])
@@ -47,6 +49,7 @@ const profileSelect = {
   slug: true,
   name: true,
   address: true,
+  openingHours: true,
   phone: true,
   email: true,
 } as const;
@@ -118,6 +121,9 @@ export async function PATCH(request: NextRequest) {
       data: {
         name: parsed.data.name,
         ...(parsed.data.address !== undefined ? { address: parsed.data.address } : {}),
+        ...(parsed.data.openingHours !== undefined
+          ? { openingHours: parsed.data.openingHours }
+          : {}),
         ...(parsed.data.phone !== undefined ? { phone: parsed.data.phone } : {}),
         ...(parsed.data.email !== undefined ? { email: parsed.data.email } : {}),
       },

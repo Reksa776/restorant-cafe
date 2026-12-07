@@ -1,6 +1,10 @@
-import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
+import {
+  createStorageAdapter,
+  storageTarget,
+  type StorageAdapter,
+} from "@/services/storage/storage";
 import { AppError, ValidationError } from "@/lib/errors";
 import {
   PRODUCT_IMAGE_EXT_BY_MIME,
@@ -59,8 +63,10 @@ export const PRODUCT_UPLOAD_ROOT = resolveProductUploadRoot();
 
 export const PRODUCT_UPLOAD_URL_PREFIX = "/uploads/products/";
 
-function isManagedLocalUrl(url: string): boolean {
-  return url.startsWith(PRODUCT_UPLOAD_URL_PREFIX);
+let productStorage: StorageAdapter | null = null;
+function getProductStorage(): StorageAdapter {
+  productStorage ??= createStorageAdapter(storageTarget("products"));
+  return productStorage;
 }
 
 export class ProductImageUploadService {
@@ -112,32 +118,16 @@ export class ProductImageUploadService {
     // 4. Generate a safe, unique filename.
     const ext = PRODUCT_IMAGE_EXT_BY_MIME[mime as ProductImageMime];
     const filename = `${crypto.randomUUID()}.${ext}`;
-    const absoluteDir = path.join(
-      /* turbopackIgnore: true */ PRODUCT_UPLOAD_ROOT,
-      restaurantId
-    );
 
-    try {
-      await fs.mkdir(absoluteDir, { recursive: true });
-      // Use a FileHandle for the runtime-generated filename. Turbopack treats
-      // fs.writeFile(dynamicPath, ...) as a build-time file glob and can scan
-      // the entire repository when tenant IDs/UUIDs are part of the path.
-      const handle = await fs.open(
-        path.join(/* turbopackIgnore: true */ absoluteDir, filename),
-        "wx"
-      );
-      try {
-        await handle.writeFile(bytes);
-      } finally {
-        await handle.close();
-      }
-    } catch (error) {
-      console.error("Failed to save uploaded image:", error);
-      throw new AppError("Upload failed", 500, "UPLOAD_FAILED");
-    }
+    const { url } = await getProductStorage().save({
+      scopeId: restaurantId,
+      filename,
+      bytes,
+      contentType: mime,
+    });
 
     return {
-      url: `${PRODUCT_UPLOAD_URL_PREFIX}${restaurantId}/${filename}`,
+      url,
       mime,
       size: bytes.byteLength,
     };
@@ -148,36 +138,14 @@ export class ProductImageUploadService {
    * our managed upload root are ever touched — external URLs (remote
    * hosting) are never deleted. Path-traversal is guarded twice.
    */
-  async deleteByUrl(url: string | null | undefined): Promise<boolean> {
-    if (!url || !isManagedLocalUrl(url)) {
-      return false;
-    }
-
-    // Resolve the relative part against the upload root and confirm the
-    // result still lives inside it before unlinking.
-    const relativePart = url.slice(PRODUCT_UPLOAD_URL_PREFIX.length);
-    const absolute = path.resolve(PRODUCT_UPLOAD_ROOT, relativePart);
-    const rootWithSep = PRODUCT_UPLOAD_ROOT.endsWith(path.sep)
-      ? PRODUCT_UPLOAD_ROOT
-      : `${PRODUCT_UPLOAD_ROOT}${path.sep}`;
-
-    if (absolute !== PRODUCT_UPLOAD_ROOT && !absolute.startsWith(rootWithSep)) {
-      console.warn(`Refusing to delete image outside upload root: ${url}`);
-      return false;
-    }
-
-    try {
-      await fs.unlink(absolute);
-      return true;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException)?.code;
-      if (code !== "ENOENT") {
-        // Log but never fail the business write — an orphaned file is
-        // acceptable, a broken product update is not.
-        console.warn(`Failed to delete old product image ${url}:`, error);
-      }
-      return false;
-    }
+  async deleteByUrl(
+    url: string | null | undefined,
+    restaurantId: string
+  ): Promise<boolean> {
+    // The storage adapter confines local deletes to the upload root and S3
+    // deletes to this tenant's key prefix; an orphaned file never fails the
+    // business write.
+    return getProductStorage().deleteByUrl(url, restaurantId);
   }
 }
 

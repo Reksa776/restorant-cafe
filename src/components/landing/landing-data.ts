@@ -28,7 +28,7 @@ const rawRootDomain = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "")
   .replace(/^[a-z]+:\/\//i, "")
   .replace(/\/+$/, "");
 /** Root domain used in the hero's example storefront address. */
-export const ROOT_DOMAIN = rawRootDomain || "domainlo.com";
+export const ROOT_DOMAIN = rawRootDomain || "tersaji.id";
 
 /** Example tenant address shown above the fold. */
 export const EXAMPLE_STOREFRONT = `kopisenja.${ROOT_DOMAIN}`;
@@ -84,7 +84,7 @@ export const LANDING_FEATURES: LandingFeature[] = [
   {
     title: "Website Pemesanan Toko",
     description:
-      "Resto Anda punya alamat online sendiri, misalnya kopisenja.domainlo.com, siap dibagikan ke pelanggan tanpa biaya hosting tambahan.",
+      "Resto Anda punya alamat online sendiri, misalnya kopisenja.tersaji.id, siap dibagikan ke pelanggan tanpa biaya hosting tambahan.",
     icon: Store,
   },
   {

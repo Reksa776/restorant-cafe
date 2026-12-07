@@ -110,6 +110,7 @@ export default function RefundsPage() {
   } | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [decisionNote, setDecisionNote] = useState("");
+  const [confirmCourierCancel, setConfirmCourierCancel] = useState(false);
   const [deciding, setDeciding] = useState(false);
 
   // ===== Data kasir =====
@@ -228,20 +229,29 @@ export default function RefundsPage() {
     if (!decision || !adminPassword) return;
     setDeciding(true);
     try {
-      await shiftService.decideRefund(
+      const result = await shiftService.decideRefund(
         decision.refundId,
         decision.approve,
         adminPassword,
-        decisionNote.trim() || undefined
+        decisionNote.trim() || undefined,
+        confirmCourierCancel
       );
-      toast.success(
-        decision.approve
-          ? "Dana berhasil dikembalikan ke pelanggan"
-          : "Pengajuan pengembalian dana ditolak"
-      );
+      if (result?.courierCancellation?.outcome === "CANCEL_FAILED") {
+        toast.error(
+          result.courierCancellation.message ||
+            "Refund diproses, tetapi pembatalan kurir gagal. Tindak lanjuti manual di dashboard Biteship."
+        );
+      } else {
+        toast.success(
+          decision.approve
+            ? "Dana berhasil dikembalikan ke pelanggan"
+            : "Pengajuan pengembalian dana ditolak"
+        );
+      }
       setDecision(null);
       setAdminPassword("");
       setDecisionNote("");
+      setConfirmCourierCancel(false);
       await loadReport(true);
     } catch (error) {
       const message = (error as { response?: { data?: { message?: string } } })
@@ -670,6 +680,7 @@ export default function RefundsPage() {
             setDecision(null);
             setAdminPassword("");
             setDecisionNote("");
+            setConfirmCourierCancel(false);
           }
         }}
       >
@@ -710,6 +721,22 @@ export default function RefundsPage() {
                 placeholder="Contoh: barang sudah dikembalikan"
               />
             </div>
+            {decision?.approve && (
+              <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={confirmCourierCancel}
+                  onChange={(event) =>
+                    setConfirmCourierCancel(event.target.checked)
+                  }
+                />
+                <span>
+                  Kurir sudah pickup / dalam perjalanan. Saya mengonfirmasi
+                  pembatalan kurir bila refund ini menutup seluruh pesanan.
+                </span>
+              </label>
+            )}
             <DialogFooter>
               <Button
                 type="button"

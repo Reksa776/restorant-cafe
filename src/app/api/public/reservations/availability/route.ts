@@ -14,7 +14,7 @@ import { resolvePublicReservationRestaurant } from "../_resolve-public-context";
  */
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-reservation-availability", request),
       240,
       60_000

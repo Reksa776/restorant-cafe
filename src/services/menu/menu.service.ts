@@ -451,16 +451,16 @@ export class MenuService {
       },
     });
 
-    // Replace or removal → drop the previous locally stored file (best-effort,
-    // only for files under OUR upload root AND this restaurant's folder;
-    // remote URLs and other tenants' assets are never touched).
-    const ownPrefix = `/uploads/products/${restaurantId}/`;
+    // Replace or removal → drop the previous stored file (best-effort). The
+    // storage adapter only deletes files under this tenant's folder/key.
     if (
       nextImageUrl !== undefined &&
-      nextImageUrl !== product.imageUrl &&
-      product.imageUrl?.startsWith(ownPrefix)
+      nextImageUrl !== product.imageUrl
     ) {
-      await productImageUploadService.deleteByUrl(product.imageUrl);
+      await productImageUploadService.deleteByUrl(
+        product.imageUrl,
+        restaurantId
+      );
     }
 
     emitRealtime(
@@ -493,13 +493,10 @@ export class MenuService {
       data: { isActive: false },
     });
 
-    // Remove the associated runtime image file (M7). Best-effort: the delete
-    // service confines the path under OUR upload root + this restaurant's
-    // folder and never fails the business write when the file is missing.
-    const ownPrefix = `/uploads/products/${restaurantId}/`;
-    if (product.imageUrl?.startsWith(ownPrefix)) {
-      await productImageUploadService.deleteByUrl(product.imageUrl);
-    }
+    // Remove the associated runtime image file (M7). Best-effort: the storage
+    // adapter confines the delete to this tenant's folder/key and never fails
+    // the business write when the file is missing.
+    await productImageUploadService.deleteByUrl(product.imageUrl, restaurantId);
 
     emitRealtime(
       restaurantId,

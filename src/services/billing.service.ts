@@ -15,6 +15,7 @@ export type { BillingCycleCode, InvoiceType, PlanCode, PlanDefinition };
 export interface BillingInvoice {
   id: string;
   invoiceNumber: string;
+  restaurantId?: string;
   type: InvoiceType | string;
   targetPlanCode: PlanCode;
   billingCycle: BillingCycleCode;
@@ -22,6 +23,7 @@ export interface BillingInvoice {
   amount: number;
   status: "PENDING" | "PAID" | "EXPIRED" | "FAILED" | string;
   paymentUrl: string | null;
+  externalRef?: string | null;
   paidAt: string | null;
   createdAt: string;
 }
@@ -36,6 +38,10 @@ export interface BillingOverview {
     currentPeriodStart: string;
     currentPeriodEnd: string;
     daysRemaining: number;
+    gracePeriodDays: number;
+    graceEndsAt: string;
+    inGrace: boolean;
+    usable: boolean;
   };
   usage: {
     branches: { used: number; limit: number; extra: number };
@@ -48,6 +54,11 @@ export interface BillingOverview {
   };
   catalog: PlanDefinition[];
   paymentMode: "MOCK" | "IPAYMU";
+  simulation: {
+    enabled: boolean;
+    productionGateway: boolean;
+    tenantCanConfirm: boolean;
+  };
   invoices: BillingInvoice[];
 }
 

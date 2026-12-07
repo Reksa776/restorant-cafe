@@ -5,6 +5,12 @@ import {
   PlanLimitError,
   ValidationError,
 } from "@/lib/errors";
+import { auditService } from "@/services/audit/audit.service";
+import { sendInvoiceReceipt } from "@/services/email/billing-email.service";
+import {
+  extractWebhookAmount,
+  paidAmountMatches,
+} from "@/lib/saas-billing-policy";
 import {
   MAX_ADDON_BRANCHES_PER_INVOICE,
   PLAN_ORDER,
@@ -19,8 +25,17 @@ import {
   priceFromCatalog,
   resolvePlanCatalog,
 } from "@/services/saas/plan-catalog.service";
-import { getOrCreateSubscription } from "./plan-guard.service";
-import { createSaasPayment, isSaasPaymentMockMode } from "./saas-payment";
+import {
+  evaluateSubscriptionUsability,
+  getOrCreateSubscription,
+  resolveSubscriptionGraceDays,
+} from "./plan-guard.service";
+import {
+  createSaasPayment,
+  isMockBillingExplicitlyAllowed,
+  isProductionIpaymu,
+  isSaasPaymentMockMode,
+} from "./saas-payment";
 
 // ============================================================
 // SAAS BILLING SERVICE
@@ -58,6 +73,7 @@ function toInvoiceDto(invoice: InvoiceRow) {
   return {
     id: invoice.id,
     invoiceNumber: invoice.invoiceNumber,
+    restaurantId: invoice.restaurantId,
     type: invoice.type,
     targetPlanCode: invoice.targetPlanCode,
     billingCycle: invoice.billingCycle,
@@ -65,10 +81,13 @@ function toInvoiceDto(invoice: InvoiceRow) {
     amount: invoice.amount,
     status: invoice.status,
     paymentUrl: invoice.paymentUrl,
+    externalRef: invoice.externalRef,
     paidAt: invoice.paidAt,
     createdAt: invoice.createdAt,
   };
 }
+
+export { extractWebhookAmount, paidAmountMatches };
 
 function startOfMonth(now: Date = new Date()): Date {
   const start = new Date(now);
@@ -119,6 +138,8 @@ export class BillingService {
     ]);
     const plan = catalog[sub.planCode] ?? getPlan(sub.planCode);
     const monthStart = startOfMonth();
+    const graceDays = resolveSubscriptionGraceDays();
+    const usability = evaluateSubscriptionUsability(sub, new Date(), graceDays);
 
     const [branchesUsed, staffUsed, transactionsUsed, invoices] =
       await Promise.all([
@@ -148,6 +169,10 @@ export class BillingService {
         currentPeriodStart: sub.currentPeriodStart,
         currentPeriodEnd: sub.currentPeriodEnd,
         daysRemaining: daysRemaining(sub.currentPeriodEnd),
+        gracePeriodDays: graceDays,
+        graceEndsAt: usability.graceEndsAt,
+        inGrace: usability.inGrace,
+        usable: usability.usable,
       },
       usage: {
         branches: {
@@ -166,6 +191,15 @@ export class BillingService {
       // /super-admin/pricing/plans (static defaults as a fallback).
       catalog: PLAN_ORDER.map((code) => catalog[code]).filter(Boolean),
       paymentMode: isSaasPaymentMockMode() ? "MOCK" : "IPAYMU",
+      // The server decides whether the tenant UI may show "Simulasi Lunas".
+      // In a live production gateway only a platform owner can simulate, so a
+      // tenant admin never gets the button.
+      simulation: {
+        enabled: isMockBillingExplicitlyAllowed(),
+        productionGateway: isProductionIpaymu(),
+        tenantCanConfirm:
+          isMockBillingExplicitlyAllowed() && !isProductionIpaymu(),
+      },
       invoices: invoices.map((invoice) =>
         toInvoiceDto(invoice as unknown as InvoiceRow)
       ),
@@ -303,6 +337,17 @@ export class BillingService {
     }
   }
 
+  /** Platform-scoped invoice lookup (super-admin simulation only). */
+  async getInvoiceById(invoiceId: string) {
+    const invoice = await prisma.saasInvoice.findUnique({
+      where: { id: invoiceId },
+    });
+    if (!invoice) {
+      throw new NotFoundError("Invoice tidak ditemukan");
+    }
+    return toInvoiceDto(invoice as unknown as InvoiceRow);
+  }
+
   /** Tenant-scoped invoice lookup (used by the confirm-mock endpoint). */
   async getInvoiceForRestaurant(invoiceId: string, restaurantId: string) {
     const invoice = await prisma.saasInvoice.findFirst({
@@ -320,7 +365,9 @@ export class BillingService {
    * webhook deliveries can never double-increment branch add-ons.
    */
   async confirmInvoicePaid(invoiceId: string) {
-    return prisma.$transaction(async (tx) => {
+    let becamePaid = false;
+
+    const result = await prisma.$transaction(async (tx) => {
       const invoice = await tx.saasInvoice.findUnique({
         where: { id: invoiceId },
       });
@@ -371,8 +418,20 @@ export class BillingService {
         });
       }
 
+      becamePaid = true;
       return toInvoiceDto(paid as unknown as InvoiceRow);
     });
+
+    // Receipt is best-effort and runs AFTER the state transaction, so a mail
+    // failure can never roll back a confirmed payment. A replayed webhook is
+    // idempotent and does not send a second receipt.
+    if (becamePaid) {
+      await sendInvoiceReceipt(invoiceId).catch((error) => {
+        console.error("Failed to send invoice receipt:", error);
+      });
+    }
+
+    return result;
   }
 
   /**
@@ -383,6 +442,9 @@ export class BillingService {
     invoiceNumber?: string | null;
     externalRef?: string | null;
     status?: string | null;
+    /** Amount extracted from the raw callback; null/undefined = unverified. */
+    amount?: number | null;
+    rawPayload?: Record<string, unknown>;
   }) {
     const normalizedStatus = (payload.status || "").trim().toUpperCase();
     const successStatuses = [
@@ -410,7 +472,14 @@ export class BillingService {
 
     const invoice = await prisma.saasInvoice.findFirst({
       where: { OR: filters },
-      select: { id: true, externalRef: true },
+      select: {
+        id: true,
+        invoiceNumber: true,
+        restaurantId: true,
+        amount: true,
+        status: true,
+        externalRef: true,
+      },
     });
     if (!invoice) {
       throw new NotFoundError("Invoice tidak ditemukan");
@@ -419,6 +488,31 @@ export class BillingService {
       // Simulated invoices must be settled through the authenticated
       // confirm-mock endpoint, never by an anonymous webhook caller.
       throw new NotFoundError("Invoice tidak ditemukan");
+    }
+
+    // The status alone is not proof of payment: a forged/replayed callback
+    // could claim SUCCESS for an invoice of any amount. The callback amount
+    // must equal the invoice amount stored in the DB. An already-PAID invoice
+    // is idempotent and is returned without re-applying entitlement below.
+    if (invoice.status !== "PAID") {
+      const received = payload.amount ?? null;
+      if (received === null || !paidAmountMatches(invoice.amount, received)) {
+        await auditService.log({
+          restaurantId: invoice.restaurantId,
+          action: "SAAS_WEBHOOK_AMOUNT_MISMATCH",
+          entityType: "SaasInvoice",
+          entityId: invoice.id,
+          details: {
+            invoiceNumber: invoice.invoiceNumber,
+            expectedAmount: invoice.amount,
+            receivedAmount: received,
+            webhookStatus: normalizedStatus || null,
+          },
+        });
+        throw new ValidationError(
+          "Nominal pembayaran tidak cocok dengan invoice. Pembayaran tidak diterima."
+        );
+      }
     }
 
     return this.confirmInvoicePaid(invoice.id);

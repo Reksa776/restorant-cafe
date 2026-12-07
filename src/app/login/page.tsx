@@ -654,6 +654,15 @@ function OwnerPortal({
               />
             </div>
 
+            <p className="mt-3 text-center text-xs text-slate-500">
+              <Link
+                href="/forgot-password"
+                className="font-semibold text-[#8A5A19] hover:underline"
+              >
+                Lupa password? Kirim link reset ke email
+              </Link>
+            </p>
+
             <div className="mt-5">
               <StaffLinkCard rootDomain={ROOT_DOMAIN} />
             </div>
@@ -967,8 +976,14 @@ function StorePortal({
             </div>
 
             <p className="mt-5 text-[11px] leading-relaxed text-slate-400">
-              Lupa password? Hubungi pemilik usaha Anda untuk mengatur ulang
-              akun.
+              Lupa password?{" "}
+              <Link
+                href="/forgot-password"
+                className="font-semibold text-slate-600 hover:underline"
+              >
+                Kirim link reset ke email
+              </Link>{" "}
+              atau hubungi pemilik usaha Anda.
             </p>
           </section>
         </div>

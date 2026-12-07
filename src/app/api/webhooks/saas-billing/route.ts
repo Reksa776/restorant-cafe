@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
-import { billingService } from "@/services/billing/billing.service";
+import {
+  billingService,
+  extractWebhookAmount,
+} from "@/services/billing/billing.service";
 import {
   isSaasPaymentMockMode,
   verifySaasWebhookSignature,
@@ -74,6 +77,8 @@ export async function POST(request: NextRequest) {
       invoiceNumber,
       externalRef,
       status,
+      amount: extractWebhookAmount(payload),
+      rawPayload: payload,
     });
 
     if (!invoice) {

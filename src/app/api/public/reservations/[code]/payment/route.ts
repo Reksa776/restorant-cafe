@@ -162,7 +162,7 @@ export async function POST(
   try {
     // Anti-abuse: bound payment-intent creation per client (mirrors the
     // existing public payment-create route).
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-reservation-payment-create", request),
       30,
       60_000
@@ -300,7 +300,7 @@ export async function GET(
   try {
     // The customer polls every ~4s — a generous window leaves headroom while
     // still bounding abuse (mirrors the existing payment-status poll route).
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-reservation-payment-status", request),
       120,
       60_000

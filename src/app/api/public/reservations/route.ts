@@ -15,7 +15,7 @@ import { toPublicReservationDto } from "./_public-dto";
  */
 export async function POST(request: NextRequest) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-reservation-create", request),
       30,
       60_000

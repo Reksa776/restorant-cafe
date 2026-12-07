@@ -235,10 +235,15 @@ model User {
   // Starts at 1 so a JWT with a MISSING version claim can never match a real
   // row (see `auth.config.ts`).
   sessionVersion Int      @default(1)
+  /// Set when the owner clicks the verification link. NULL = not verified
+  /// yet; legacy accounts are exempt from enforcement (see email-flows).
+  emailVerifiedAt DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   restaurant               Restaurant?               @relation(fields: [restaurantId], references: [id])
+  emailVerificationTokens  EmailVerificationToken[]
+  passwordResetTokens      PasswordResetToken[]
   orderHistory             OrderStatusHistory[]
   cashierShifts            CashierShift[]
   auditLogs                AuditLog[]
@@ -258,6 +263,40 @@ model User {
   attendances              Attendance[]
 
   @@map("user")
+}
+
+/// Single-use, hashed email-verification token. Raw tokens are only ever sent
+/// in the email; the DB stores SHA-256(token) so a DB dump cannot be replayed.
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("emailverificationtoken")
+}
+
+/// Single-use, hashed self-service password-reset token. Consuming a token
+/// also increments User.sessionVersion, revoking every existing session.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("passwordresettoken")
 }
 
 /// Platform-wide SaaS settings (ONE row, id = "platform"). Managed from
@@ -438,6 +477,12 @@ model Restaurant {
   businessType String?
   /// Sumber tahu aplikasi / kode promo yang dipakai saat mendaftar.
   referralSource String?
+  /// Jam operasional bebas (mis. "Senin–Minggu, 08.00–22.00"). Dipakai
+  /// checklist onboarding "jam buka terisi". NULL = belum diisi.
+  openingHours String?
+  /// Kapan pemilik menutup checklist aktivasi untuk tenant ini. NULL = belum
+  /// di-dismiss. Disimpan per tenant agar tidak bergantung pada localStorage.
+  onboardingDismissedAt DateTime?
   /// Catatan follow-up tim marketing (CRM internal, tidak tampil ke pemilik).
   marketingNotes String? @db.Text
   /// Label segmen marketing (array JSON string), mis. ["VIP"].
@@ -1287,7 +1332,15 @@ model OrderShipment {
   externalShipmentId String?
   waybillId          String?
   status             String   @default("PENDING")
+  /// Ongkir estimasi yang sudah ditagih ke pelanggan (tidak diubah oleh webhook).
   fee                Int      @default(0)
+  /// Ongkir aktual dari event Biteship `order.price` (NULL = belum ada koreksi).
+  actualFee          Int?
+  /// actualFee - fee. Positif = merchant menanggung selisih; negatif = lebih bayar.
+  feeDifference      Int?
+  /// Alasan kegagalan cancel kurir; ditampilkan ke kasir/admin untuk tindak lanjut.
+  cancellationError  String?  @db.Text
+  priceUpdatedAt     DateTime?
   driverName         String?
   driverPhone        String?
   driverPlate        String?

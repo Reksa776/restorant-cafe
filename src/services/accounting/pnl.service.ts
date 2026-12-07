@@ -85,13 +85,12 @@ export async function getPnlReport(
   //    Period bounds are aligned to the report range using the SAME local-day
   //    semantics the expense module uses (spentAt is a calendar day). This does
   //    NOT change any existing date basis.
+  // Scoping comes ONLY from `branchFilters` (server-resolved from the
+  // authenticated user's authorized branches). `q.branchId` is a UI hint that
+  // is echoed in `filters` but never narrows revenue, COGS or expenses.
   const expenseWhere = {
     restaurantId,
-    ...(q.branchId
-      ? { branchId: q.branchId }
-      : branchFilters?.length
-        ? { branchId: { in: branchFilters } }
-        : {}),
+    ...(branchFilters?.length ? { branchId: { in: branchFilters } } : {}),
     spentAt: { gte: startOfLocalDay(range.start), lte: endOfLocalDay(range.end) },
   };
 

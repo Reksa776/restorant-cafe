@@ -8,7 +8,8 @@ import {
 import {
   BUSINESS_ADDRESS,
   BUSINESS_LEGAL_NAME,
-  BUSINESS_PHONE,
+  BUSINESS_SUPPORT_EMAIL,
+  BUSINESS_SUPPORT_WHATSAPP,
   LEGAL_LINKS,
 } from "@/lib/legal";
 import { DEMO_STORE_PATH, EXAMPLE_STOREFRONT, ROOT_DOMAIN } from "./landing-data";
@@ -45,6 +46,11 @@ export default function LandingFooter({
     `Halo Admin ${settings.appName}, saya butuh bantuan.`
   );
   const emailUrl = buildSupportEmailUrl(settings.supportEmail);
+  // Never invent a contact. A saved PlatformSetting wins; otherwise show the
+  // centralized KYC placeholder so the operator can see what must be filled.
+  const displayEmail = settings.supportEmail ?? BUSINESS_SUPPORT_EMAIL;
+  const displayWhatsapp =
+    settings.supportWhatsapp ?? BUSINESS_SUPPORT_WHATSAPP;
 
   return (
     <footer className="relative overflow-hidden bg-[#1F1B18] text-[#B3A79A]">
@@ -187,7 +193,9 @@ export default function LandingFooter({
                   {settings.supportEmail}
                 </a>
               ) : (
-                <span>Belum tersedia</span>
+                <span className="font-mono text-[11px] text-[#E8E0D5]">
+                  {displayEmail}
+                </span>
               )}
               <span className="mt-1 block text-[#8B8175]">
                 Dibalas pada hari kerja 09.00–17.00 WIB.
@@ -211,7 +219,9 @@ export default function LandingFooter({
                   {settings.supportWhatsapp}
                 </a>
               ) : (
-                <span className="text-[#E8E0D5]">{BUSINESS_PHONE}</span>
+                <span className="font-mono text-[11px] text-[#E8E0D5]">
+                  {displayWhatsapp}
+                </span>
               )}
               <span className="mt-1 block text-[#8B8175]">
                 Layanan pelanggan &amp; verifikasi pembayaran.

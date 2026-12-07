@@ -148,13 +148,48 @@ export async function PATCH(request: NextRequest) {
 
     const nextEnabled = input.deliveryEnabled ?? existing?.deliveryEnabled ?? false;
 
-    // A tenant may only switch on a service the platform actually provides.
+    // A tenant may only switch on a service the platform actually provides,
+    // and every active branch must have a complete pickup origin. Quotes are
+    // server-side, so an incomplete branch would otherwise fail only at
+    // checkout after the customer filled the cart.
     if (nextEnabled) {
       const platform = await resolveBiteshipApiKey();
       if (!platform.enabled) {
         throw new ValidationError(
           platformBiteshipMessage(platform.reason) ??
             "Layanan pengiriman instan platform belum siap."
+        );
+      }
+
+      const branches = await prisma.branch.findMany({
+        where: { restaurantId, isActive: true },
+        select: {
+          name: true,
+          address: true,
+          phone: true,
+          postalCode: true,
+          contactPhone: true,
+          latitude: true,
+          longitude: true,
+        },
+        orderBy: { name: "asc" },
+      });
+      if (branches.length === 0) {
+        throw new ValidationError(
+          "Tambahkan minimal satu cabang aktif sebelum mengaktifkan delivery."
+        );
+      }
+      const incomplete = branches
+        .map((branch) => ({
+          name: branch.name,
+          missing: missingPickupFields({ ...branch, id: "" }),
+        }))
+        .filter((row) => row.missing.length > 0);
+      if (incomplete.length > 0) {
+        throw new ValidationError(
+          `Lengkapi titik jemput cabang sebelum mengaktifkan delivery: ${incomplete
+            .map((row) => `${row.name} (${row.missing.join(", ")})`)
+            .join("; ")}.`
         );
       }
     }

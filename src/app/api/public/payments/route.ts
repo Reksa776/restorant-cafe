@@ -14,7 +14,7 @@ import { requireRequestTenant } from "@/lib/tenant";
 export async function POST(request: NextRequest) {
   try {
     // Anti-abuse: bound payment-intent creation per client (M2).
-    assertRateLimit(rateLimitKey("public-payment-create", request), 30, 60_000);
+    await assertRateLimit(rateLimitKey("public-payment-create", request), 30, 60_000);
 
     const body = await request.json();
 

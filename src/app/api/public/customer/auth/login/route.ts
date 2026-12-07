@@ -16,7 +16,7 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
-    assertRateLimit(rateLimitKey("customer-login", request), 20, 60_000);
+    await assertRateLimit(rateLimitKey("customer-login", request), 20, 60_000);
 
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {

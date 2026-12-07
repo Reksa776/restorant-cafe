@@ -102,7 +102,7 @@ function presentTable(
 
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(rateLimitKey("public-table-lookup", request), 120, 60_000);
+    await assertRateLimit(rateLimitKey("public-table-lookup", request), 120, 60_000);
 
     const { searchParams } = new URL(request.url);
     const numberStr = searchParams.get("number");

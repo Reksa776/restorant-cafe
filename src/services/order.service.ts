@@ -52,6 +52,9 @@ export interface Order {
     serviceType: string;
     status: string;
     fee: number;
+    actualFee?: number | null;
+    feeDifference?: number | null;
+    cancellationError?: string | null;
     waybillId: string | null;
     externalShipmentId: string | null;
     driverName: string | null;

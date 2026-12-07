@@ -7,11 +7,14 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/lib/errors";
+import { emitRealtime } from "@/lib/realtime/bus";
+import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import {
   PLATFORM_BITESHIP_DISABLED_MESSAGE,
   PLATFORM_BITESHIP_NOT_CONFIGURED_MESSAGE,
   resolveBiteshipApiKey,
 } from "@/lib/shipping/biteship";
+import { auditService } from "@/services/audit/audit.service";
 import { BiteshipDeliveryProvider } from "./biteship.provider";
 import { MockDeliveryProvider } from "./mock-delivery.provider";
 import type {
@@ -52,19 +55,102 @@ const DEFAULT_COURIER = "grab";
 const DEFAULT_SERVICE = "instant";
 const DEFAULT_ITEM_WEIGHT_GRAM = 250;
 
+/** A crash after the lock/claim must not lock a booking forever. */
+export const ALLOCATING_STALE_MS = 2 * 60_000;
+
+/** Statuses that mean a courier is actively moving (or about to). */
 const ACTIVE_SHIPMENT_STATUSES = [
   "ALLOCATING",
   "PICKING_UP",
   "IN_DELIVERY",
+  "ON_HOLD",
+  "RETURNING",
   "DELIVERED",
+  // A failed cancel may still have a live provider booking; never auto-book a
+  // second driver until staff resolve it.
+  "CANCEL_FAILED",
 ] as const;
 
-/** Provider codes are stored uppercase; unknown values fall back to MOCK. */
+/** A cancel needs explicit confirmation once the courier may already move. */
+const COURIER_IN_PROGRESS_STATUSES = new Set([
+  "PICKING_UP",
+  "PICKED",
+  "PICKED_UP",
+  "IN_DELIVERY",
+]);
+
+const CANCELLABLE_SHIPMENT_STATUSES = new Set([
+  "PENDING",
+  "ALLOCATING",
+  "PICKING_UP",
+  "IN_DELIVERY",
+  "ON_HOLD",
+  "RETURNING",
+  "FAILED",
+  "CANCEL_FAILED",
+]);
+
+/**
+ * Order of forward progress. A late `picking_up` after `in_delivery` must not
+ * regress the shipment. `ON_HOLD` shares the IN_DELIVERY rank so a hold that is
+ * released can resume; terminal failure statuses are handled separately.
+ */
+const SHIPMENT_STATUS_RANK: Record<string, number> = {
+  PENDING: 0,
+  ALLOCATING: 1,
+  PICKING_UP: 2,
+  IN_DELIVERY: 3,
+  ON_HOLD: 3,
+  RETURNING: 4,
+  RETURNED: 5,
+  DELIVERED: 9,
+  CANCELLED: 9,
+  FAILED: 9,
+  CANCEL_FAILED: 9,
+  DISPOSED: 9,
+};
+
+const TERMINAL_SHIPMENT_STATUSES = new Set([
+  "DELIVERED",
+  "CANCELLED",
+  "RETURNED",
+  "DISPOSED",
+]);
+
+/**
+ * Provider codes are stored uppercase. Unknown/empty values are RESOLVED as an
+ * error at execution time (never silently MOCK); `normalizeProvider` remains a
+ * display/legacy helper for the admin settings DTO only.
+ */
 export function normalizeProvider(value: string | null | undefined): DeliveryProviderCode {
   const upper = (value || "").trim().toUpperCase();
   return (DELIVERY_PROVIDERS as readonly string[]).includes(upper)
     ? (upper as DeliveryProviderCode)
     : "MOCK";
+}
+
+/** Strict provider resolution used by quote/dispatch/tracking execution. */
+export function resolveDeliveryProvider(
+  value: string | null | undefined
+): DeliveryProviderCode {
+  const upper = (value || "").trim().toUpperCase();
+  if (upper === "BITESHIP" || upper === "GRABEXPRESS") {
+    return upper;
+  }
+  if (upper === "MOCK") {
+    const allowedInProduction =
+      process.env.NODE_ENV !== "production" ||
+      (process.env.DELIVERY_ALLOW_MOCK || "").trim().toLowerCase() === "true";
+    if (!allowedInProduction) {
+      throw new ValidationError(
+        "Provider pengiriman MOCK tidak diizinkan di production. Pilih BITESHIP/GRABEXPRESS atau set DELIVERY_ALLOW_MOCK=true hanya untuk demo internal."
+      );
+    }
+    return "MOCK";
+  }
+  throw new ValidationError(
+    "Provider pengiriman belum dikonfigurasi dengan benar. Pilih BITESHIP atau GRABEXPRESS di pengaturan pengiriman."
+  );
 }
 
 /** Never expose the full secret: "****1234" (last four characters). */
@@ -103,15 +189,15 @@ const MOCK_PROVIDER: DeliveryProviderCode = "MOCK";
  * Biteship webhook must update either tenant.
  */
 function providerFamily(code: string | null | undefined): string {
-  return normalizeProvider(code) === "MOCK" ? "MOCK" : "BITESHIP";
+  return (code || "").trim().toUpperCase() === "MOCK" ? "MOCK" : "BITESHIP";
 }
 
 /**
  * Normalize courier/aggregator status strings into the OrderShipment
- * lifecycle. Unknown intermediate values are treated as IN_DELIVERY (never
- * PENDING — a provider update always means the booking progressed).
+ * lifecycle. Unknown values return null (and are ignored by the webhook
+ * handler) so a provider-specific status is never mislabeled as IN_DELIVERY.
  */
-export function normalizeShipmentStatus(raw: string): string {
+export function normalizeShipmentStatus(raw: string): string | null {
   const status = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
   if (["delivered", "completed", "done", "finished"].includes(status)) {
     return "DELIVERED";
@@ -126,9 +212,16 @@ export function normalizeShipmentStatus(raw: string): string {
   ) {
     return "FAILED";
   }
+  if (status === "disposed") return "DISPOSED";
+  if (status === "returned") return "RETURNED";
+  if (status === "return_in_transit" || status === "returning") {
+    return "RETURNING";
+  }
+  if (status === "on_hold" || status === "hold") return "ON_HOLD";
   if (
     [
       "in_delivery",
+      "in_transit",
       "dropping_off",
       "on_delivery",
       "on_the_way",
@@ -144,10 +237,12 @@ export function normalizeShipmentStatus(raw: string): string {
       "picking_up",
       "picking",
       "confirmed",
+      "scheduled",
       "allocated",
       "allocating",
       "finding_driver",
       "searching_driver",
+      "placed",
     ].includes(status)
   ) {
     return status === "allocated" || status === "allocating"
@@ -155,7 +250,26 @@ export function normalizeShipmentStatus(raw: string): string {
       : "PICKING_UP";
   }
   if (status === "pending") return "PENDING";
-  return "IN_DELIVERY";
+  // Unknown provider status must never be reported as "on the way" (the old
+  // IN_DELIVERY fallback did exactly that, including for returned/disposed).
+  return null;
+}
+
+/** True when an incoming webhook should update the stored shipment status. */
+export function shouldApplyShipmentStatus(
+  current: string,
+  next: string
+): boolean {
+  if (current === next) return false;
+  if (current === "DELIVERED" || current === "CANCELLED") return false;
+  if (current === "RETURNED" || current === "DISPOSED") return false;
+  if (current === "FAILED" || current === "CANCEL_FAILED") {
+    return next === "CANCELLED" || next === "DELIVERED";
+  }
+  if (TERMINAL_SHIPMENT_STATUSES.has(next)) return true;
+  const currentRank = SHIPMENT_STATUS_RANK[current] ?? 0;
+  const nextRank = SHIPMENT_STATUS_RANK[next] ?? 0;
+  return nextRank >= currentRank;
 }
 
 export interface DeliveryWebhookUpdate {
@@ -171,13 +285,26 @@ export interface DeliveryWebhookUpdate {
   raw?: unknown;
 }
 
+export type CourierCancellationOutcome =
+  | "NO_SHIPMENT"
+  | "NOT_ACTIVE"
+  | "ALREADY_DELIVERED"
+  | "CANCELLED"
+  | "CANCEL_FAILED";
+
+export interface CourierCancellationResult {
+  outcome: CourierCancellationOutcome;
+  shipmentId: string | null;
+  message: string | null;
+}
+
 export class DeliveryService {
   /** Build the provider client for ONE tenant's stored configuration. */
   private buildProvider(
     providerCode: string,
     apiKey: string | null
   ): DeliveryProviderClient {
-    const provider = normalizeProvider(providerCode);
+    const provider = providerCode.trim().toUpperCase();
     if (provider === "BITESHIP") {
       return new BiteshipDeliveryProvider(apiKey, { code: "BITESHIP" });
     }
@@ -220,6 +347,10 @@ export class DeliveryService {
         "Layanan pengiriman belum diaktifkan untuk restoran ini."
       );
     }
+    // Fail fast on an empty/unknown/MOCK-in-production provider. This is the
+    // single gate used by quotes and order creation; never silently simulate a
+    // real delivery because a DB value is missing.
+    resolveDeliveryProvider(settings.deliveryProvider);
     return settings;
   }
 
@@ -233,9 +364,20 @@ export class DeliveryService {
     latitude: number | null;
     longitude: number | null;
   }): DeliveryOrigin {
+    const missing: string[] = [];
+    if (!branch.address?.trim()) missing.push("alamat");
+    if (!branch.postalCode?.trim()) missing.push("kode pos");
     if (branch.latitude === null || branch.longitude === null) {
+      missing.push("koordinat (latitude/longitude)");
+    }
+    if (!branch.contactPhone?.trim() && !branch.phone?.trim()) {
+      missing.push("nomor telepon penjemputan");
+    }
+    if (missing.length > 0) {
       throw new ValidationError(
-        `Cabang ${branch.name} belum memiliki koordinat (latitude/longitude). Lengkapi di Pengaturan → Cabang.`
+        `Titik jemput cabang ${branch.name} belum lengkap: ${missing.join(
+          ", "
+        )}. Lengkapi di Pengaturan → Cabang sebelum memakai delivery.`
       );
     }
     return {
@@ -247,8 +389,8 @@ export class DeliveryService {
       // The driver calls the pickup number: dedicated courier phone first,
       // then the branch's main phone.
       contactPhone: branch.contactPhone || branch.phone || null,
-      latitude: branch.latitude,
-      longitude: branch.longitude,
+      latitude: branch.latitude!,
+      longitude: branch.longitude!,
     };
   }
 
@@ -321,7 +463,7 @@ export class DeliveryService {
     }
 
     const origin = this.buildOrigin(branch);
-    const providerCode = normalizeProvider(settings.deliveryProvider);
+    const providerCode = resolveDeliveryProvider(settings.deliveryProvider);
     const provider = this.buildProvider(
       providerCode,
       await this.resolveApiKeyFor(providerCode)
@@ -360,7 +502,7 @@ export class DeliveryService {
     }
 
     const origin = this.buildOrigin(branch);
-    const providerCode = normalizeProvider(settings.deliveryProvider);
+    const providerCode = resolveDeliveryProvider(settings.deliveryProvider);
     const provider = this.buildProvider(
       providerCode,
       await this.resolveApiKeyFor(providerCode)
@@ -376,6 +518,318 @@ export class DeliveryService {
       input.serviceType
     );
     return { rate, provider: providerCode };
+  }
+
+  /**
+   * Preflight for order/refund cancellation. An in-progress courier may already
+   * be moving; require an explicit confirmation before touching it and record
+   * the blocked attempt in the audit log.
+   */
+  async assertOrderShipmentCancellable(input: {
+    orderId: string;
+    restaurantId: string;
+    confirmInProgress?: boolean;
+    userId?: string | null;
+    reason?: string | null;
+  }): Promise<void> {
+    const shipment = await prisma.orderShipment.findFirst({
+      where: { orderId: input.orderId, restaurantId: input.restaurantId },
+      select: {
+        id: true,
+        status: true,
+        restaurantId: true,
+        order: { select: { branchId: true, orderNumber: true } },
+      },
+    });
+    if (!shipment) return;
+    if (
+      COURIER_IN_PROGRESS_STATUSES.has(shipment.status) &&
+      input.confirmInProgress !== true
+    ) {
+      await auditService.log({
+        restaurantId: shipment.restaurantId,
+        branchId: shipment.order.branchId,
+        userId: input.userId ?? null,
+        action: "DELIVERY_CANCEL_BLOCKED",
+        entityType: "OrderShipment",
+        entityId: shipment.id,
+        details: {
+          orderNumber: shipment.order.orderNumber,
+          shipmentStatus: shipment.status,
+          reason: input.reason ?? null,
+        },
+      });
+      throw new ConflictError(
+        `Kurir sudah dalam perjalanan (status ${shipment.status}). Konfirmasi eksplisit diperlukan; jika paket sudah pickup, batalkan lewat dashboard Biteship lalu tandai manual.`,
+        "COURIER_IN_PROGRESS"
+      );
+    }
+  }
+
+  /**
+   * Cancel the provider booking after an order/refund has been cancelled.
+   *
+   * - No external id → nothing was booked; mark the local intent CANCELLED.
+   * - Provider cancel succeeds → CANCELLED.
+   * - Provider cancel fails → CANCEL_FAILED + cancellationError + audit, so the
+   *   dashboard can show a clear manual follow-up instead of pretending the
+   *   courier stopped.
+   */
+  async cancelOrderShipment(input: {
+    orderId: string;
+    restaurantId: string;
+    confirmInProgress?: boolean;
+    userId?: string | null;
+    reason?: string | null;
+    source: string;
+  }): Promise<CourierCancellationResult> {
+    const shipment = await prisma.orderShipment.findFirst({
+      where: { orderId: input.orderId, restaurantId: input.restaurantId },
+      include: {
+        order: { select: { branchId: true, orderNumber: true, status: true } },
+      },
+    });
+    if (!shipment) {
+      return { outcome: "NO_SHIPMENT", shipmentId: null, message: null };
+    }
+    if (shipment.status === "DELIVERED") {
+      return {
+        outcome: "ALREADY_DELIVERED",
+        shipmentId: shipment.id,
+        message: "Kurir sudah menyelesaikan pengiriman; booking tidak dibatalkan.",
+      };
+    }
+    if (shipment.status === "CANCELLED") {
+      return {
+        outcome: "CANCELLED",
+        shipmentId: shipment.id,
+        message: "Booking kurir sudah dibatalkan.",
+      };
+    }
+    if (!CANCELLABLE_SHIPMENT_STATUSES.has(shipment.status)) {
+      return {
+        outcome: "NOT_ACTIVE",
+        shipmentId: shipment.id,
+        message: `Status pengiriman ${shipment.status} tidak memerlukan pembatalan kurir.`,
+      };
+    }
+
+    const markFailed = async (message: string) => {
+      const updated = await prisma.orderShipment.update({
+        where: { id: shipment.id },
+        data: {
+          status: "CANCEL_FAILED",
+          cancellationError: message.slice(0, 1000),
+        },
+      });
+      await auditService.log({
+        restaurantId: shipment.restaurantId,
+        branchId: shipment.order.branchId,
+        userId: input.userId ?? null,
+        action: "DELIVERY_CANCEL_FAILED",
+        entityType: "OrderShipment",
+        entityId: shipment.id,
+        details: {
+          orderNumber: shipment.order.orderNumber,
+          shipmentStatus: shipment.status,
+          source: input.source,
+          reason: input.reason ?? null,
+          error: message.slice(0, 500),
+        },
+      });
+      emitRealtime(
+        shipment.restaurantId,
+        REALTIME_EVENT_TYPES.ORDER_UPDATED,
+        `${shipment.orderId}-cancel-failed-${Date.now()}`,
+        {
+          orderId: shipment.orderId,
+          shipmentStatus: "CANCEL_FAILED",
+          message,
+        }
+      );
+      return updated;
+    };
+
+    if (
+      COURIER_IN_PROGRESS_STATUSES.has(shipment.status) &&
+      input.confirmInProgress !== true
+    ) {
+      await auditService.log({
+        restaurantId: shipment.restaurantId,
+        branchId: shipment.order.branchId,
+        userId: input.userId ?? null,
+        action: "DELIVERY_CANCEL_BLOCKED",
+        entityType: "OrderShipment",
+        entityId: shipment.id,
+        details: {
+          orderNumber: shipment.order.orderNumber,
+          shipmentStatus: shipment.status,
+          source: input.source,
+          reason: input.reason ?? null,
+        },
+      });
+
+      // Race-safe post-commit path: the order may have been cancelled after a
+      // successful preflight while the courier moved to pickup. Never report a
+      // silent success — persist CANCEL_FAILED for manual follow-up.
+      if (shipment.order.status === "CANCELLED") {
+        const message = `Kurir sudah dalam perjalanan (status ${shipment.status}); pembatalan otomatis tidak dijalankan. Tindak lanjuti manual di dashboard Biteship.`;
+        const failed = await markFailed(message);
+        return {
+          outcome: "CANCEL_FAILED",
+          shipmentId: failed.id,
+          message,
+        };
+      }
+
+      throw new ConflictError(
+        `Kurir sudah dalam perjalanan (status ${shipment.status}). Konfirmasi pembatalan kurir diperlukan.`,
+        "COURIER_IN_PROGRESS"
+      );
+    }
+
+    // No provider booking id means the create call never reached the courier;
+    // there is nothing remote to cancel.
+    if (!shipment.externalShipmentId) {
+      const updated = await prisma.orderShipment.update({
+        where: { id: shipment.id },
+        data: { status: "CANCELLED", cancellationError: null },
+      });
+      await auditService.log({
+        restaurantId: shipment.restaurantId,
+        branchId: shipment.order.branchId,
+        userId: input.userId ?? null,
+        action: "DELIVERY_CANCELLED",
+        entityType: "OrderShipment",
+        entityId: shipment.id,
+        details: {
+          orderNumber: shipment.order.orderNumber,
+          previousStatus: shipment.status,
+          externalShipmentId: null,
+          source: input.source,
+          reason: input.reason ?? null,
+        },
+      });
+      emitRealtime(
+        shipment.restaurantId,
+        REALTIME_EVENT_TYPES.ORDER_UPDATED,
+        `${shipment.orderId}-cancelled-${Date.now()}`,
+        { orderId: shipment.orderId, shipmentStatus: updated.status }
+      );
+      return {
+        outcome: "CANCELLED",
+        shipmentId: shipment.id,
+        message: "Belum ada booking remote; pengiriman ditandai batal.",
+      };
+    }
+
+    try {
+      const providerCode = resolveDeliveryProvider(shipment.provider);
+      const provider = this.buildProvider(
+        providerCode,
+        await this.resolveApiKeyFor(providerCode)
+      );
+      await provider.cancelShipment({
+        externalShipmentId: shipment.externalShipmentId,
+        waybillId: shipment.waybillId,
+      });
+    } catch (error) {
+      const message = errorMessage(error);
+      const updated = await markFailed(message);
+      return {
+        outcome: "CANCEL_FAILED",
+        shipmentId: updated.id,
+        message: `Gagal membatalkan kurir: ${message}. Tindak lanjuti manual di dashboard Biteship.`,
+      };
+    }
+
+    const updated = await prisma.orderShipment.update({
+      where: { id: shipment.id },
+      data: { status: "CANCELLED", cancellationError: null },
+    });
+    await auditService.log({
+      restaurantId: shipment.restaurantId,
+      branchId: shipment.order.branchId,
+      userId: input.userId ?? null,
+      action: "DELIVERY_CANCELLED",
+      entityType: "OrderShipment",
+      entityId: shipment.id,
+      details: {
+        orderNumber: shipment.order.orderNumber,
+        previousStatus: shipment.status,
+        externalShipmentId: shipment.externalShipmentId,
+        source: input.source,
+        reason: input.reason ?? null,
+      },
+    });
+    emitRealtime(
+      shipment.restaurantId,
+      REALTIME_EVENT_TYPES.ORDER_UPDATED,
+      `${shipment.orderId}-cancelled-${Date.now()}`,
+      { orderId: shipment.orderId, shipmentStatus: updated.status }
+    );
+    return {
+      outcome: "CANCELLED",
+      shipmentId: shipment.id,
+      message: "Booking kurir berhasil dibatalkan.",
+    };
+  }
+
+  /**
+   * Apply the Biteship `order.price` event. The customer-facing fee already
+   * charged on the order is intentionally NOT changed; the shipment records the
+   * actual courier fee and the difference for the merchant.
+   */
+  async applyProviderPriceUpdate(input: {
+    externalShipmentId: string;
+    actualFee: number;
+    raw?: unknown;
+  }): Promise<{ shipment: OrderShipment; feeDifference: number }> {
+    if (!Number.isFinite(input.actualFee) || input.actualFee < 0) {
+      throw new ValidationError("Harga aktual Biteship tidak valid.");
+    }
+    const shipment = await prisma.orderShipment.findFirst({
+      where: { externalShipmentId: input.externalShipmentId },
+    });
+    if (!shipment) {
+      throw new NotFoundError("Data pengiriman tidak ditemukan.");
+    }
+
+    const actualFee = Math.round(input.actualFee);
+    const feeDifference = actualFee - shipment.fee;
+    if (shipment.actualFee === actualFee) {
+      return { shipment, feeDifference: shipment.feeDifference ?? feeDifference };
+    }
+
+    const updated = await prisma.orderShipment.update({
+      where: { id: shipment.id },
+      data: {
+        actualFee,
+        feeDifference,
+        priceUpdatedAt: new Date(),
+        ...(input.raw !== undefined ? { rawResponse: asJson(input.raw) } : {}),
+      },
+    });
+    await auditService.log({
+      restaurantId: shipment.restaurantId,
+      userId: null,
+      action: "DELIVERY_PRICE_UPDATED",
+      entityType: "OrderShipment",
+      entityId: shipment.id,
+      details: {
+        orderId: shipment.orderId,
+        quotedFee: shipment.fee,
+        actualFee,
+        feeDifference,
+      },
+    });
+    emitRealtime(
+      shipment.restaurantId,
+      REALTIME_EVENT_TYPES.ORDER_UPDATED,
+      `${shipment.orderId}-price-${actualFee}-${Date.now()}`,
+      { orderId: shipment.orderId, actualFee, feeDifference }
+    );
+    return { shipment: updated, feeDifference };
   }
 
   /**
@@ -447,22 +901,7 @@ export class DeliveryService {
       );
     }
 
-    // Fast path: a booking is already live — never book a second driver.
-    if (
-      order.shipment &&
-      (ACTIVE_SHIPMENT_STATUSES as readonly string[]).includes(
-        order.shipment.status
-      )
-    ) {
-      return order.shipment;
-    }
-
     const origin = this.buildOrigin(order.branch);
-    if (!origin.contactPhone) {
-      throw new ValidationError(
-        `Cabang ${order.branch.name} belum memiliki nomor telepon penjemputan. Lengkapi di Pengaturan → Cabang agar driver dapat menghubungi outlet.`
-      );
-    }
     const destination: DeliveryDestination = {
       address: order.deliveryAddress,
       latitude: order.deliveryLatitude,
@@ -472,7 +911,7 @@ export class DeliveryService {
       postalCode: null,
     };
 
-    const providerCode = normalizeProvider(
+    const providerCode = resolveDeliveryProvider(
       order.shipment?.provider ?? settings.deliveryProvider
     );
     const courierCode = order.shipment?.courierCode || DEFAULT_COURIER;
@@ -483,23 +922,70 @@ export class DeliveryService {
     const apiKey = await this.resolveApiKeyFor(providerCode);
 
     // ---- Claim the shipment under the order row lock (idempotency) ----
+    // The order status/payment are re-read INSIDE the lock: a concurrent
+    // cancellation/refund must prevent a courier booking that the outer read
+    // did not see.
     const claim = await prisma.$transaction(
       async (tx): Promise<
-        | { claimed: true; shipmentId: string }
+        | { claimed: true; shipmentId: string; fee: number }
         | { claimed: false; shipment: OrderShipment }
       > => {
-        await tx.$queryRaw`SELECT id FROM \`order\` WHERE id = ${order.id} FOR UPDATE`;
+        const freshRows = await tx.$queryRaw<
+          Array<{
+            status: string;
+            paymentStatus: string;
+            deliveryFee: number | bigint;
+          }>
+        >`SELECT status, paymentStatus, deliveryFee FROM \`order\` WHERE id = ${order.id} FOR UPDATE`;
+        const fresh = freshRows[0];
+        if (!fresh) {
+          throw new NotFoundError("Pesanan tidak ditemukan.");
+        }
+        if (fresh.status === "CANCELLED" || fresh.status === "COMPLETED") {
+          throw new ConflictError(
+            fresh.status === "CANCELLED"
+              ? "Pesanan sudah dibatalkan."
+              : "Pesanan sudah selesai."
+          );
+        }
+        if (fresh.paymentStatus !== "PAID") {
+          throw new ConflictError(
+            "Pesanan belum lunas — driver hanya dapat dipanggil setelah pembayaran diterima."
+          );
+        }
+        const fee = Number(fresh.deliveryFee);
 
         const existing = await tx.orderShipment.findUnique({
           where: { orderId: order.id },
         });
-        if (
-          existing &&
-          (ACTIVE_SHIPMENT_STATUSES as readonly string[]).includes(
-            existing.status
-          )
-        ) {
-          return { claimed: false, shipment: existing };
+
+        if (existing) {
+          const staleAllocating =
+            existing.status === "ALLOCATING" &&
+            Date.now() - existing.updatedAt.getTime() >= ALLOCATING_STALE_MS;
+
+          if (
+            (ACTIVE_SHIPMENT_STATUSES as readonly string[]).includes(
+              existing.status
+            ) &&
+            !staleAllocating
+          ) {
+            return { claimed: false, shipment: existing };
+          }
+
+          // A crash after the provider accepted the booking but before the
+          // final status write leaves ALLOCATING + externalShipmentId. Recover
+          // it without creating a second booking.
+          if (staleAllocating && existing.externalShipmentId) {
+            const recovered = await tx.orderShipment.update({
+              where: { orderId: order.id },
+              data: {
+                status: "PICKING_UP",
+                cancellationError: null,
+              },
+            });
+            return { claimed: false, shipment: recovered };
+          }
         }
 
         const data = {
@@ -507,13 +993,17 @@ export class DeliveryService {
           courierCode,
           serviceType,
           status: "ALLOCATING",
-          fee: order.deliveryFee,
+          fee,
           externalShipmentId: null,
           waybillId: null,
           driverName: null,
           driverPhone: null,
           driverPlate: null,
           trackingUrl: null,
+          cancellationError: null,
+          actualFee: null,
+          feeDifference: null,
+          priceUpdatedAt: null,
         };
 
         const shipment = existing
@@ -529,7 +1019,7 @@ export class DeliveryService {
               },
             });
 
-        return { claimed: true, shipmentId: shipment.id };
+        return { claimed: true, shipmentId: shipment.id, fee };
       }
     );
 
@@ -538,6 +1028,7 @@ export class DeliveryService {
     }
 
     const shipmentId = claim.shipmentId;
+    const shipmentFee = claim.fee;
 
     // ---- Call the courier OUTSIDE the lock ----
     const items: ShipmentItem[] = order.items.map((item) => ({
@@ -558,7 +1049,7 @@ export class DeliveryService {
         courierCode,
         serviceType,
         items,
-        fee: order.deliveryFee,
+        fee: shipmentFee,
         notes: order.deliveryNotes ?? null,
       });
     } catch (error) {
@@ -570,10 +1061,27 @@ export class DeliveryService {
           rawResponse: asJson({ error: message, failedAt: new Date().toISOString() }),
         },
       });
+      await auditService.log({
+        restaurantId,
+        branchId: order.branchId,
+        userId: null,
+        action: "DELIVERY_DISPATCH_FAILED",
+        entityType: "OrderShipment",
+        entityId: shipmentId,
+        details: { orderNumber: order.orderNumber, error: message.slice(0, 500) },
+      });
       throw error instanceof DeliveryError
         ? error
         : new DeliveryError(message);
     }
+
+    // Persist the remote id IMMEDIATELY. If the process dies before the final
+    // status write, the stale-ALLOCATING recovery can reconcile this booking
+    // instead of creating a duplicate or losing the remote id.
+    await prisma.orderShipment.updateMany({
+      where: { id: shipmentId, status: "ALLOCATING" },
+      data: { externalShipmentId: result.externalShipmentId },
+    });
 
     await prisma.orderShipment.updateMany({
       where: { id: shipmentId, status: "ALLOCATING" },
@@ -586,6 +1094,21 @@ export class DeliveryService {
         driverPlate: result.driverPlate,
         trackingUrl: result.trackingUrl,
         rawResponse: asJson(result.rawResponse),
+      },
+    });
+    await auditService.log({
+      restaurantId,
+      branchId: order.branchId,
+      userId: null,
+      action: "DELIVERY_DISPATCHED",
+      entityType: "OrderShipment",
+      entityId: shipmentId,
+      details: {
+        orderNumber: order.orderNumber,
+        provider: providerCode,
+        courierCode,
+        serviceType,
+        externalShipmentId: result.externalShipmentId,
       },
     });
 
@@ -638,7 +1161,7 @@ export class DeliveryService {
       );
     }
 
-    const providerCode = normalizeProvider(shipment.provider);
+    const providerCode = resolveDeliveryProvider(shipment.provider);
     const provider = this.buildProvider(
       providerCode,
       await this.resolveApiKeyFor(providerCode)
@@ -689,18 +1212,15 @@ export class DeliveryService {
       });
     }
     if (!shipment && update.orderNumber) {
-      // Order numbers are high-entropy but only unique per tenant; this
-      // fallback exists for the MOCK provider (tenant testing) and is
-      // restricted to MOCK shipments below.
-      const order = await prisma.order.findFirst({
-        where: { orderNumber: update.orderNumber },
-        select: { id: true },
+      // Order numbers are high-entropy but only unique per tenant. The
+      // fallback is therefore MOCK-only; real courier events must carry the
+      // external shipment id or waybill.
+      shipment = await prisma.orderShipment.findFirst({
+        where: {
+          provider: "MOCK",
+          order: { orderNumber: update.orderNumber },
+        },
       });
-      if (order) {
-        shipment = await prisma.orderShipment.findUnique({
-          where: { orderId: order.id },
-        });
-      }
     }
 
     if (!shipment) {
@@ -713,15 +1233,41 @@ export class DeliveryService {
       throw new ValidationError("Provider pengiriman tidak sesuai.");
     }
 
-    // Terminal states are never regressed by a late/duplicate callback.
-    if (shipment.status === "DELIVERED") {
-      return { shipment, orderCompleted: false };
-    }
-    if (shipment.status === "CANCELLED" && update.status !== "CANCELLED") {
+    const nextStatus = normalizeShipmentStatus(update.status);
+    if (!nextStatus) {
+      await auditService.log({
+        restaurantId: shipment.restaurantId,
+        userId: null,
+        action: "DELIVERY_STATUS_IGNORED",
+        entityType: "OrderShipment",
+        entityId: shipment.id,
+        details: { rawStatus: update.status, reason: "unknown_status" },
+      });
       return { shipment, orderCompleted: false };
     }
 
-    const nextStatus = normalizeShipmentStatus(update.status);
+    // Duplicate callbacks are a no-op. Out-of-order callbacks (e.g. a late
+    // `picking_up` after `in_delivery`) must not regress the shipment or
+    // overwrite its timestamp/history.
+    if (!shouldApplyShipmentStatus(shipment.status, nextStatus)) {
+      if (shipment.status !== nextStatus) {
+        await auditService.log({
+          restaurantId: shipment.restaurantId,
+          userId: null,
+          action: "DELIVERY_STATUS_IGNORED",
+          entityType: "OrderShipment",
+          entityId: shipment.id,
+          details: {
+            rawStatus: update.status,
+            normalizedStatus: nextStatus,
+            currentStatus: shipment.status,
+            reason: "out_of_order_or_terminal",
+          },
+        });
+      }
+      return { shipment, orderCompleted: false };
+    }
+
     const updated = await prisma.orderShipment.update({
       where: { id: shipment.id },
       data: {
@@ -737,41 +1283,133 @@ export class DeliveryService {
         ...(update.raw !== undefined
           ? { rawResponse: asJson(update.raw) }
           : {}),
+        ...(nextStatus === "CANCELLED" || nextStatus === "DELIVERED"
+          ? { cancellationError: null }
+          : {}),
       },
     });
+
+    await auditService.log({
+      restaurantId: updated.restaurantId,
+      userId: null,
+      action: "DELIVERY_STATUS_UPDATED",
+      entityType: "OrderShipment",
+      entityId: updated.id,
+      details: {
+        orderId: updated.orderId,
+        rawStatus: update.status,
+        fromStatus: shipment.status,
+        toStatus: nextStatus,
+      },
+    });
+    emitRealtime(
+      updated.restaurantId,
+      REALTIME_EVENT_TYPES.ORDER_UPDATED,
+      `${updated.orderId}-shipment-${nextStatus}-${Date.now()}`,
+      { orderId: updated.orderId, shipmentStatus: nextStatus }
+    );
+
+    // Operational attention states. The order is deliberately NOT cancelled:
+    // a paid order that needs a new courier is a re-dispatch decision for staff.
+    if (["ON_HOLD", "RETURNING", "RETURNED", "DISPOSED"].includes(nextStatus)) {
+      await auditService.log({
+        restaurantId: updated.restaurantId,
+        userId: null,
+        action: "DELIVERY_STATUS_ALERT",
+        entityType: "OrderShipment",
+        entityId: updated.id,
+        details: {
+          orderId: updated.orderId,
+          rawStatus: update.status,
+          shipmentStatus: nextStatus,
+        },
+      });
+    }
+    if (nextStatus === "CANCELLED" || nextStatus === "FAILED") {
+      await auditService.log({
+        restaurantId: updated.restaurantId,
+        userId: null,
+        action: "DELIVERY_SHIPMENT_FAILED",
+        entityType: "OrderShipment",
+        entityId: updated.id,
+        details: {
+          orderId: updated.orderId,
+          rawStatus: update.status,
+          shipmentStatus: nextStatus,
+          needsRedispatch: nextStatus === "FAILED",
+        },
+      });
+    }
 
     let orderCompleted = false;
     if (nextStatus === "DELIVERED") {
       const order = await prisma.order.findUnique({
         where: { id: updated.orderId },
-        select: { id: true, status: true, restaurantId: true },
+        select: {
+          id: true,
+          status: true,
+          restaurantId: true,
+          paymentStatus: true,
+        },
       });
       if (
         order &&
         order.status !== "COMPLETED" &&
         order.status !== "CANCELLED"
       ) {
-        try {
-          const { orderService } = await import(
-            "@/services/order/order.service"
-          );
-          await orderService.updateOrderStatus(
-            order.id,
-            {
-              status: "COMPLETED",
-              notes: "Kurir telah mengantar pesanan (webhook pengiriman).",
+        if (order.paymentStatus !== "PAID") {
+          await auditService.log({
+            restaurantId: order.restaurantId,
+            userId: null,
+            action: "DELIVERY_ORDER_COMPLETION_FAILED",
+            entityType: "OrderShipment",
+            entityId: updated.id,
+            details: {
+              orderId: order.id,
+              reason: "order_not_paid",
+              orderStatus: order.status,
+              paymentStatus: order.paymentStatus,
             },
-            order.restaurantId
-          );
-          orderCompleted = true;
-        } catch (error) {
-          // The order may not be READY yet (or is fully refunded). The
-          // shipment stays DELIVERED; staff can complete it manually.
-          console.warn(
-            `[Delivery] Order ${updated.orderId} delivered but could not be completed automatically: ${errorMessage(
-              error
-            )}`
-          );
+          });
+        } else {
+          try {
+            const { orderService } = await import(
+              "@/services/order/order.service"
+            );
+            await orderService.updateOrderStatus(
+              order.id,
+              {
+                status: "COMPLETED",
+                notes: "Kurir telah mengantar pesanan (webhook pengiriman).",
+              },
+              order.restaurantId,
+              undefined,
+              null,
+              // A courier proof-of-delivery is authoritative even if the order
+              // has not been flipped to READY yet (e.g. paid while still
+              // PREPARING). This option does not change manual transitions.
+              { allowDeliveredCompletion: true }
+            );
+            orderCompleted = true;
+          } catch (error) {
+            await auditService.log({
+              restaurantId: order.restaurantId,
+              userId: null,
+              action: "DELIVERY_ORDER_COMPLETION_FAILED",
+              entityType: "OrderShipment",
+              entityId: updated.id,
+              details: {
+                orderId: order.id,
+                reason: "transition_failed",
+                error: errorMessage(error).slice(0, 500),
+              },
+            });
+            console.warn(
+              `[Delivery] Order ${updated.orderId} delivered but could not be completed automatically: ${errorMessage(
+                error
+              )}`
+            );
+          }
         }
       }
     }

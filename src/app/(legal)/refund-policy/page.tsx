@@ -47,10 +47,13 @@ export default async function RefundPolicyPage() {
             &amp; Ketentuan yang Anda setujui saat mendaftar.
           </LegalParagraph>
           <LegalCallout>
-            Kebijakan ini berlaku untuk pembayaran yang diproses melalui payment
-            gateway resmi (QRIS dan Virtual Account). Kami tidak memproses
-            pembayaran tunai, transfer langsung ke rekening pribadi, atau
-            pembayaran di luar kanal resmi yang tercantum di halaman ini.
+            Kebijakan ini hanya berlaku untuk biaya langganan platform dan
+            add-on cabang yang diproses melalui payment gateway resmi (QRIS dan
+            Virtual Account). Pembayaran pesanan pelanggan di outlet atau toko
+            online merchant bukan biaya langganan dan diselesaikan sesuai
+            transaksi merchant. Kami tidak memproses pembayaran tunai, transfer
+            langsung ke rekening pribadi, atau pembayaran di luar kanal resmi
+            yang tercantum di halaman ini.
           </LegalCallout>
         </>
       ),
@@ -81,17 +84,20 @@ export default async function RefundPolicyPage() {
         <>
           <LegalParagraph>
             Langganan bersifat prabayar untuk satu siklus (bulanan atau tahunan)
-            dan tidak diperpanjang otomatis tanpa persetujuan Anda. Anda dapat
-            membatalkan perpanjangan kapan saja melalui menu{" "}
-            <span className="font-semibold">Paket &amp; Tagihan</span> di
-            dashboard atau dengan menghubungi kanal bantuan resmi.
+            dan tidak diperpanjang otomatis. Untuk berhenti berlangganan, Anda
+            cukup tidak membuat invoice perpanjangan; akses fitur berbayar tetap
+            aktif sampai akhir periode yang sudah dibayar. Untuk menutup akun
+            secara permanen, ajukan melalui kanal bantuan resmi agar sesi dan
+            kredensial dicabut serta PII pelanggan dianonimkan sesuai Kebijakan
+            Privasi.
           </LegalParagraph>
           <LegalList
             items={[
-              "Pembatalan menghentikan penagihan periode berikutnya; akses ke fitur berbayar tetap aktif sampai akhir periode yang sudah dibayar.",
+              "Tidak ada penagihan otomatis pada periode berikutnya. Invoice perpanjangan hanya dibuat atas permintaan Anda dari menu Paket & Tagihan.",
               "Pembatalan di tengah periode tidak serta-merta menimbulkan hak refund; ketentuan refund mengikuti bagian berikutnya.",
               "Add-on cabang yang sudah dibeli mengikuti siklus paket aktif dan tidak dapat dibatalkan secara terpisah di tengah periode.",
-              "Pembatalan tidak menghapus data secara langsung. Data disimpan dan dihapus sesuai periode retensi pada Kebijakan Privasi.",
+              "Jika periode berakhir tanpa pembayaran, akun memasuki masa tenggang singkat yang tertera pada halaman Paket & Tagihan (default 3 hari). Setelah masa tenggang berakhir, paket otomatis turun ke Starter dan data transaksi tetap tersimpan.",
+              "Penutupan akun tidak menghapus baris transaksi/keuangan yang wajib dipertahankan, tetapi PII pelanggan dianonimkan.",
             ]}
           />
         </>
@@ -117,8 +123,10 @@ export default async function RefundPolicyPage() {
           />
           <LegalParagraph>
             Refund atas kondisi di atas diberikan untuk periode yang terdampak.
-            Apabila paket telah digunakan sebagian, pengembalian dihitung secara
-            prorata berdasarkan sisa hari dalam siklus berjalan.
+            Tidak ada perhitungan atau proration otomatis. Besaran pengembalian
+            ditinjau secara manual berdasarkan sisa periode yang terdampak,
+            tingkat penggunaan layanan, dan bukti transaksi; keputusan beserta
+            alasannya disampaikan secara tertulis.
           </LegalParagraph>
         </>
       ),
@@ -240,6 +248,7 @@ export default async function RefundPolicyPage() {
       intro={`Ketentuan pembatalan langganan, syarat pengajuan pengembalian dana ${settings.appName}, serta estimasi waktu prosesnya. Kami berkomitmen menangani setiap pengajuan secara transparan.`}
       sections={sections}
       settings={settings}
+      currentHref="/refund-policy"
     />
   );
 }

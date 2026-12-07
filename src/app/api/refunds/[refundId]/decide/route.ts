@@ -39,6 +39,7 @@ export async function POST(
       decisionNote:
         typeof body.decisionNote === "string" ? body.decisionNote : undefined,
       branchFilters: authorizedBranches(ctx),
+      confirmCourierCancel: body.confirmCourierCancel === true,
     });
 
     return successResponse(

@@ -28,6 +28,13 @@ import {
   normalizeRootDomain,
   resolveRootDomain,
 } from "./tenant-url";
+import {
+  beginLoginAttempt,
+  clearLoginFailures,
+  loginThrottleKeys,
+  recordLoginFailure,
+} from "./login-rate-limit";
+import { isEmailVerificationRequired } from "./email-verification-policy";
 
 /**
  * Post-login landing pages. These are the routes that actually exist in this
@@ -67,7 +74,16 @@ export const LOGIN_MESSAGES = {
     "Akun Pengelola Aplikasi masuk melalui Halaman Login Aplikasi di domain utama.",
   invalidCredentials: "Email atau password salah.",
   missingFields: "Email dan password wajib diisi.",
+  emailNotVerified:
+    "Email pemilik usaha belum diverifikasi. Buka link verifikasi yang kami kirim, atau hubungi dukungan.",
+  tooManyAttempts:
+    "Terlalu banyak percobaan login. Coba lagi beberapa saat lagi.",
 } as const;
+
+function throttledMessage(retryAfterSeconds: number): string {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return `Terlalu banyak percobaan login. Coba lagi dalam ${minutes} menit.`;
+}
 
 /**
  * Rejection shown when an owner tries to sign in on a store subdomain. The
@@ -164,7 +180,13 @@ export interface ScopedLoginUser {
 
 export type LoginOutcome =
   | { ok: true; user: ScopedLoginUser; redirectUrl: string }
-  | { ok: false; status: 400 | 401 | 403 | 404; code: string; message: string };
+  | {
+      ok: false;
+      status: 400 | 401 | 403 | 404 | 429;
+      code: string;
+      message: string;
+      retryAfterSeconds?: number;
+    };
 
 interface AuthenticateInput {
   email: string;
@@ -197,6 +219,7 @@ export async function authenticateLogin({
   email,
   password,
   scope,
+  headers,
 }: AuthenticateInput): Promise<LoginOutcome> {
   const normalizedEmail = email.trim();
   if (!normalizedEmail || !password) {
@@ -205,6 +228,28 @@ export async function authenticateLogin({
       status: 400,
       code: "VALIDATION_ERROR",
       message: LOGIN_MESSAGES.missingFields,
+    };
+  }
+
+  // 0. Brute-force gate. Checked BEFORE any DB lookup so a blocked caller
+  //    cannot use timing/error differences to probe accounts. The response is
+  //    the same for a registered and an unknown email.
+  const throttleKeys = loginThrottleKeys(
+    headers,
+    normalizedEmail,
+    scope.host ?? scope.rootDomain
+  );
+  const attempt = await beginLoginAttempt(throttleKeys);
+  if (!attempt.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      code:
+        attempt.reason === "IP_RATE_LIMIT"
+          ? "LOGIN_RATE_LIMITED"
+          : "ACCOUNT_LOCKED",
+      message: throttledMessage(attempt.retryAfterSeconds),
+      retryAfterSeconds: attempt.retryAfterSeconds,
     };
   }
 
@@ -245,6 +290,8 @@ export async function authenticateLogin({
       role: true,
       isActive: true,
       sessionVersion: true,
+      emailVerifiedAt: true,
+      createdAt: true,
       restaurantId: true,
       restaurant: { select: { slug: true, isActive: true } },
     },
@@ -256,11 +303,44 @@ export async function authenticateLogin({
       : false;
 
   if (!user || !user.isActive || !passwordValid) {
+    const failure = await recordLoginFailure(throttleKeys);
+    if (!failure.allowed) {
+      return {
+        ok: false,
+        status: 429,
+        code: "ACCOUNT_LOCKED",
+        message: throttledMessage(failure.retryAfterSeconds),
+        retryAfterSeconds: failure.retryAfterSeconds,
+      };
+    }
     return {
       ok: false,
       status: 401,
       code: "INVALID_CREDENTIALS",
       message: LOGIN_MESSAGES.invalidCredentials,
+    };
+  }
+
+  // Credentials are valid: reset the account's failure streak. The per-IP
+  // attempt counter deliberately keeps its window.
+  await clearLoginFailures(throttleKeys);
+
+  // Optional owner-email verification (see email-verification-policy.ts).
+  // Staff accounts are never blocked here — their credentials are managed by
+  // the owner, and existing accounts created before the configured cutoff are
+  // permanently exempt.
+  if (
+    user.role === "ADMIN" &&
+    isEmailVerificationRequired({
+      createdAt: user.createdAt,
+      emailVerifiedAt: user.emailVerifiedAt,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: "EMAIL_NOT_VERIFIED",
+      message: LOGIN_MESSAGES.emailNotVerified,
     };
   }
 

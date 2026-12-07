@@ -117,6 +117,11 @@ const SHIPMENT_STATUS_META: Record<
   DELIVERED: { label: "Terkirim", cls: "bg-emerald-100 text-emerald-700" },
   CANCELLED: { label: "Dibatalkan", cls: "bg-rose-100 text-rose-700" },
   FAILED: { label: "Gagal Memanggil Driver", cls: "bg-rose-100 text-rose-700" },
+  CANCEL_FAILED: { label: "Menunggu Tindak Lanjut", cls: "bg-amber-100 text-amber-800" },
+  ON_HOLD: { label: "Ditahan Kurir", cls: "bg-amber-100 text-amber-800" },
+  RETURNING: { label: "Dikembalikan ke Outlet", cls: "bg-orange-100 text-orange-800" },
+  RETURNED: { label: "Dikembalikan", cls: "bg-slate-100 text-slate-700" },
+  DISPOSED: { label: "Tidak Dapat Diantar", cls: "bg-slate-100 text-slate-700" },
 };
 
 const STATUS_STEPS = [

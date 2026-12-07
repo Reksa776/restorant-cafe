@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, ChevronLeft, ChevronRight, FlaskConical, Loader2, Save, Search } from "lucide-react";
@@ -940,9 +941,9 @@ function CostingPageContent() {
 
       <Card className="border-blue-100 bg-blue-50/50">
         <CardContent className="grid gap-3 p-4 text-sm md:grid-cols-3">
-          <div><p className="font-semibold">1. Catat bahan baku</p><p className="text-slate-600">Tambahkan nama bahan dan satuan yang dipakai.</p><a className="text-blue-700 underline" href="/admin/ingredients">Buka daftar bahan baku</a></div>
-          <div><p className="font-semibold">2. Masukkan biaya bahan</p><p className="text-slate-600">Catat pembelian atau isi biaya stok awal di cabang.</p><a className="text-blue-700 underline" href="/admin/purchasing/purchases/new">Catat pembelian</a></div>
-          <div><p className="font-semibold">3. Isi bahan dalam menu</p><p className="text-slate-600">Pilih menu, lalu tulis bahan dan jumlah yang dipakai.</p><a className="text-blue-700 underline" href="/admin/menu">Buka daftar menu</a></div>
+          <div><p className="font-semibold">1. Catat bahan baku</p><p className="text-slate-600">Tambahkan nama bahan dan satuan yang dipakai.</p><Link className="text-blue-700 underline" href="/admin/ingredients">Buka daftar bahan baku</Link></div>
+          <div><p className="font-semibold">2. Masukkan biaya bahan</p><p className="text-slate-600">Catat pembelian atau isi biaya stok awal di cabang.</p><Link className="text-blue-700 underline" href="/admin/purchasing/purchases/new">Catat pembelian</Link></div>
+          <div><p className="font-semibold">3. Isi bahan dalam menu</p><p className="text-slate-600">Pilih menu, lalu tulis bahan dan jumlah yang dipakai.</p><Link className="text-blue-700 underline" href="/admin/menu">Buka daftar menu</Link></div>
           <p className="text-xs text-slate-500 md:col-span-3">Stok menu dan stok bahan baku dicatat terpisah, jadi keduanya bisa habis sendiri-sendiri.</p>
         </CardContent>
       </Card>

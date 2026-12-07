@@ -186,12 +186,14 @@ export const shiftService = {
     refundId: string,
     approve: boolean,
     password: string,
-    decisionNote?: string
+    decisionNote?: string,
+    confirmCourierCancel?: boolean
   ) {
     const response = await api.post(`/refunds/${refundId}/decide`, {
       approve,
       password,
       decisionNote,
+      confirmCourierCancel: confirmCourierCancel === true,
     });
     return response.data.data;
   },
@@ -205,12 +207,14 @@ export const shiftService = {
     requestId: string,
     approve: boolean,
     password: string,
-    decisionNote?: string
+    decisionNote?: string,
+    confirmCourierCancel?: boolean
   ) {
     const response = await api.post(`/cancellations/${requestId}/decide`, {
       approve,
       password,
       decisionNote,
+      confirmCourierCancel: confirmCourierCancel === true,
     });
     return response.data.data;
   },

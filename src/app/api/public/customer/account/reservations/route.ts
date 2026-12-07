@@ -24,7 +24,7 @@ const MAX_LIMIT = 50;
 
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("customer-account-reservations", request),
       120,
       60_000

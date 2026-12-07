@@ -1,4 +1,3 @@
-import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
 import { AppError, ValidationError } from "@/lib/errors";
@@ -7,9 +6,13 @@ import {
   BRANDING_LOGO_EXT_BY_MIME,
   isAllowedBrandingLogoMime,
   sniffBrandingLogoMime,
-  isValidBrandingLogoUrl,
   type BrandingLogoMime,
 } from "@/lib/branding";
+import {
+  createStorageAdapter,
+  storageTarget,
+  type StorageAdapter,
+} from "@/services/storage/storage";
 
 // ============================================================
 // Local filesystem storage for restaurant branding logos.
@@ -48,6 +51,12 @@ function resolveBrandingUploadRoot(): string {
 export const BRANDING_UPLOAD_ROOT = resolveBrandingUploadRoot();
 
 export const BRANDING_UPLOAD_URL_PREFIX = "/uploads/branding/";
+
+let brandingStorage: StorageAdapter | null = null;
+function getBrandingStorage(): StorageAdapter {
+  brandingStorage ??= createStorageAdapter(storageTarget("branding"));
+  return brandingStorage;
+}
 
 export class BrandingUploadService {
   /**
@@ -97,73 +106,31 @@ export class BrandingUploadService {
     // Generate a safe, unique filename.
     const ext = BRANDING_LOGO_EXT_BY_MIME[mime as BrandingLogoMime];
     const filename = `${crypto.randomUUID()}.${ext}`;
-    const absoluteDir = path.join(
-      /* turbopackIgnore: true */ BRANDING_UPLOAD_ROOT,
-      restaurantId
-    );
 
-    try {
-      await fs.mkdir(absoluteDir, { recursive: true });
-      // Use a FileHandle for the runtime-generated filename. Turbopack treats
-      // fs.writeFile(dynamicPath, ...) as a build-time file glob and can scan
-      // the entire repository when tenant IDs/UUIDs are part of the path.
-      const handle = await fs.open(
-        path.join(/* turbopackIgnore: true */ absoluteDir, filename),
-        "wx"
-      );
-      try {
-        await handle.writeFile(bytes);
-      } finally {
-        await handle.close();
-      }
-    } catch (error) {
-      console.error("Failed to save uploaded logo:", error);
-      throw new AppError("Upload failed", 500, "UPLOAD_FAILED");
-    }
+    const { url } = await getBrandingStorage().save({
+      scopeId: restaurantId,
+      filename,
+      bytes,
+      contentType: mime,
+    });
 
     return {
-      url: `${BRANDING_UPLOAD_URL_PREFIX}${restaurantId}/${filename}`,
+      url,
       mime,
       size: bytes.byteLength,
     };
   }
 
   /**
-   * Best-effort removal of a locally stored logo. Only files under our
-   * managed upload root are ever touched, and the URL must belong to the
-   * given restaurant (tenant isolation). Path-traversal is guarded twice.
+   * Best-effort removal of a stored logo. The adapter confines local deletes
+   * to the upload root and S3 deletes to this tenant's key prefix; a failed
+   * delete never fails the branding update.
    */
   async deleteByUrl(
     url: string | null | undefined,
     restaurantId: string
   ): Promise<boolean> {
-    if (!url || !isValidBrandingLogoUrl(url, restaurantId)) {
-      return false;
-    }
-
-    const relativePart = url.slice(BRANDING_UPLOAD_URL_PREFIX.length);
-    const absolute = path.resolve(BRANDING_UPLOAD_ROOT, relativePart);
-    const rootWithSep = BRANDING_UPLOAD_ROOT.endsWith(path.sep)
-      ? BRANDING_UPLOAD_ROOT
-      : `${BRANDING_UPLOAD_ROOT}${path.sep}`;
-
-    if (absolute !== BRANDING_UPLOAD_ROOT && !absolute.startsWith(rootWithSep)) {
-      console.warn(`Refusing to delete logo outside upload root: ${url}`);
-      return false;
-    }
-
-    try {
-      await fs.unlink(absolute);
-      return true;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException)?.code;
-      if (code !== "ENOENT") {
-        // Log but never fail the business write — an orphaned file is
-        // acceptable, a broken branding update is not.
-        console.warn(`Failed to delete old logo ${url}:`, error);
-      }
-      return false;
-    }
+    return getBrandingStorage().deleteByUrl(url, restaurantId);
   }
 }
 

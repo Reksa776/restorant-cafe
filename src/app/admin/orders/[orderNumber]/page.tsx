@@ -69,6 +69,11 @@ const SHIPMENT_STATUS_META: Record<
   DELIVERED: { label: "Terkirim", cls: "bg-green-100 text-green-700" },
   CANCELLED: { label: "Dibatalkan", cls: "bg-red-100 text-red-700" },
   FAILED: { label: "Gagal — Panggil Ulang", cls: "bg-red-100 text-red-700" },
+  CANCEL_FAILED: { label: "Gagal Batalkan Kurir", cls: "bg-red-100 text-red-700" },
+  ON_HOLD: { label: "Ditahan Kurir", cls: "bg-amber-100 text-amber-800" },
+  RETURNING: { label: "Dikembalikan ke Outlet", cls: "bg-orange-100 text-orange-800" },
+  RETURNED: { label: "Sudah Kembali", cls: "bg-slate-100 text-slate-700" },
+  DISPOSED: { label: "Dibuang Kurir", cls: "bg-slate-100 text-slate-700" },
 };
 
 const TYPE_META: Record<string, { label: string; Icon: typeof UtensilsCrossed }> = {
@@ -229,9 +234,17 @@ export default function AdminOrderByNumberPage({
   const shipment = order.shipment ?? null;
   const liveShipment = Boolean(
     shipment &&
-      ["ALLOCATING", "PICKING_UP", "IN_DELIVERY", "DELIVERED"].includes(
-        shipment.status
-      )
+      [
+        "ALLOCATING",
+        "PICKING_UP",
+        "IN_DELIVERY",
+        "ON_HOLD",
+        "RETURNING",
+        "DELIVERED",
+        // The provider cancel failed: the booking may still be live, so a
+        // re-dispatch would risk a second driver. Resolve manually first.
+        "CANCEL_FAILED",
+      ].includes(shipment.status)
   );
   const canDispatch =
     order.orderType === "DELIVERY" &&
@@ -456,10 +469,29 @@ export default function AdminOrderByNumberPage({
                   </div>
                 )}
                 {Number(shipment.fee) > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Ongkir</span>
-                    <span className="font-medium tabular-nums">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-muted-foreground">Ongkir pelanggan</span>
+                    <span className="text-right font-medium tabular-nums">
                       {rupiah(shipment.fee)}
+                      {shipment.actualFee != null && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          Aktual {rupiah(shipment.actualFee)}
+                        </span>
+                      )}
+                      {shipment.feeDifference != null &&
+                        Number(shipment.feeDifference) !== 0 && (
+                          <span
+                            className={`block text-xs font-normal ${
+                              Number(shipment.feeDifference) > 0
+                                ? "text-red-600"
+                                : "text-emerald-600"
+                            }`}
+                          >
+                            Selisih{" "}
+                            {Number(shipment.feeDifference) > 0 ? "+" : "-"}
+                            {rupiah(Math.abs(Number(shipment.feeDifference)))}
+                          </span>
+                        )}
                     </span>
                   </div>
                 )}
@@ -485,6 +517,15 @@ export default function AdminOrderByNumberPage({
                 Pemanggilan driver gagal (mis. saldo/API kurir). Periksa
                 pengaturan pengiriman lalu panggil ulang.
               </p>
+            )}
+            {shipment?.status === "CANCEL_FAILED" && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p className="font-semibold">Pembatalan kurir gagal</p>
+                <p className="mt-0.5">
+                  {shipment.cancellationError ||
+                    "Biteship menolak pembatalan. Tindak lanjuti manual di dashboard Biteship sebelum memanggil driver baru."}
+                </p>
+              </div>
             )}
 
             {canDispatch && (

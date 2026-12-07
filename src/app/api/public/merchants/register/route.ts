@@ -15,6 +15,8 @@ import { generateUniqueSlug, setTenantCookie } from "@/lib/tenant";
 import { buildTenantPublicUrl } from "@/lib/tenant-url";
 import { STARTER_TRIAL_DAYS, addDays } from "@/lib/subscription";
 import { getOrCreateWallet } from "@/services/wallet/wallet.service";
+import { sendVerificationEmail } from "@/services/email/auth-email.service";
+import { auditService } from "@/services/audit/audit.service";
 
 // ============================================================
 // POST /api/public/merchants/register — SELF-SERVICE SAAS ONBOARDING
@@ -173,7 +175,7 @@ async function createTenant(input: RegisterMerchantInput, trialDays: number) {
         role: "ADMIN",
         isActive: true,
       },
-      select: { id: true },
+      select: { id: true, email: true, name: true },
     });
 
     // The OWNER is deliberately NOT inserted into UserBranch: an explicit
@@ -188,7 +190,7 @@ async function createTenant(input: RegisterMerchantInput, trialDays: number) {
       })),
     });
 
-    return { restaurant, branch };
+    return { restaurant, branch, user };
   });
 }
 
@@ -196,7 +198,7 @@ export async function POST(request: NextRequest) {
   try {
     // Anti-abuse: merchant registration is the most attractive endpoint to
     // spam (it writes a whole tenant). 5 attempts / 10 minutes / IP.
-    assertRateLimit(rateLimitKey("merchant-register", request), 5, 10 * 60_000);
+    await assertRateLimit(rateLimitKey("merchant-register", request), 5, 10 * 60_000);
 
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object") {
@@ -242,6 +244,35 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Best-effort verification email. Registration MUST succeed even when no
+    // SMTP/Resend provider is configured: the message is then preserved in
+    // the outbox and the response honestly reports it as not delivered.
+    let verification: Awaited<ReturnType<typeof sendVerificationEmail>> | null =
+      null;
+    try {
+      verification = await sendVerificationEmail({
+        userId: created.user.id,
+        email: created.user.email,
+        name: created.user.name,
+      });
+    } catch (error) {
+      console.error("Failed to send verification email:", error);
+    }
+
+    await auditService.log({
+      restaurantId: created.restaurant.id,
+      userId: created.user.id,
+      action: "EMAIL_VERIFICATION_SENT",
+      entityType: "User",
+      entityId: created.user.id,
+      details: {
+        delivered: verification?.delivered ?? false,
+        queued: verification?.queued ?? false,
+        provider: verification?.provider ?? null,
+        error: verification?.error ?? null,
+      },
+    });
+
     const response = createdResponse(
       {
         restaurant: {
@@ -249,6 +280,10 @@ export async function POST(request: NextRequest) {
           name: created.restaurant.name,
         },
         branch: created.branch,
+        emailVerification: {
+          sent: verification?.delivered ?? false,
+          queued: verification?.queued ?? false,
+        },
         loginUrl: "/login",
         storeUrl: `/r/${created.restaurant.slug}`,
         // Canonical storefront: https://<slug>.<ROOT_DOMAIN> when configured

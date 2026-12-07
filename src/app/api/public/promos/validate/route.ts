@@ -38,7 +38,7 @@ const ValidatePromoSchema = z
 
 export async function POST(request: NextRequest) {
   try {
-    assertRateLimit(rateLimitKey("promo-validate", request), 60, 60_000);
+    await assertRateLimit(rateLimitKey("promo-validate", request), 60, 60_000);
 
     // Vouchers require a verified customer session (httpOnly cookie).
     const session = getCustomerSessionFromRequest(request);

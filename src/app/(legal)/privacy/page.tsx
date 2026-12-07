@@ -187,10 +187,11 @@ export default async function PrivacyPage() {
           </LegalParagraph>
           <LegalList
             items={[
-              "Data akun aktif disimpan selama akun masih digunakan.",
-              "Setelah akun ditutup, data disimpan maksimal 90 hari untuk keperluan pemulihan, penyelesaian sengketa, dan pemenuhan kewajiban hukum, kemudian dihapus atau dianonimkan.",
-              "Data transaksi dan dokumen keuangan dapat disimpan lebih lama (hingga 10 tahun) sesuai kewajiban perpajakan dan hukum yang berlaku.",
-              "Data cadangan (backup) terenkripsi dihapus secara bergilir sesuai siklus retensi backup.",
+              "Data akun aktif disimpan selama akun masih digunakan dan langganan masih berjalan.",
+              "Saat tenant ditutup, sesi dan kredensial staf dicabut, lalu nama, nomor telepon/WhatsApp, email, dan alamat pengiriman pelanggan dianonimkan. Tindakan ini dilakukan segera setelah penutupan yang sah, bukan menunggu 90 hari.",
+              "Baris transaksi, total pesanan, snapshot HPP, pembayaran, dan catatan keuangan tetap disimpan karena diperlukan untuk integritas laporan, penyelesaian sengketa, serta kewajiban akuntansi/perpajakan. Baris tersebut tidak lagi memuat PII pelanggan setelah anonimisasi.",
+              "Data akun/staf yang tidak lagi diperlukan untuk kewajiban hukum dapat diminta untuk dihapus melalui kanal bantuan resmi.",
+              "Data cadangan (backup) mengikuti siklus retensi backup, memiliki checksum integritas, dan hanya diakses oleh personel yang berwenang.",
             ]}
           />
         </>
@@ -225,7 +226,9 @@ export default async function PrivacyPage() {
             Apabila terjadi kegagalan pelindungan data pribadi yang berisiko
             merugikan Anda, Kami akan memberitahukan secara tertulis paling lambat
             3x24 jam kepada Anda dan/atau otoritas pengawas sesuai ketentuan
-            UU No. 27 Tahun 2022.
+            UU No. 27 Tahun 2022. Dugaan insiden dapat dilaporkan melalui email
+            atau WhatsApp resmi di bagian <strong>Hubungi Kami</strong> dengan
+            subjek &ldquo;Insiden Data Pribadi&rdquo;.
           </LegalCallout>
         </>
       ),
@@ -253,6 +256,14 @@ export default async function PrivacyPage() {
             menyertakan identitas akun. Kami akan memverifikasi identitas dan
             menindaklanjuti permintaan paling lambat 14 hari kerja, kecuali
             diatur lain oleh hukum.
+          </LegalParagraph>
+          <LegalParagraph>
+            Untuk data tenant, Pemilik Usaha dapat meminta ekspor JSON/CSV yang
+            mencakup pelanggan, order, staf, dan audit log. Setiap ekspor dicatat
+            dalam audit log dan hanya diberikan kepada Pemilik Usaha atau
+            super-admin platform. Permintaan penutupan tenant diverifikasi
+            terlebih dahulu; setelah disetujui, PII pelanggan dianonimkan dan
+            data transaksi tetap dipertahankan sesuai batas pada bagian retensi.
           </LegalParagraph>
         </>
       ),
@@ -321,6 +332,7 @@ export default async function PrivacyPage() {
       intro={`Bagaimana ${settings.appName} mengelola data akun pemilik usaha, data transaksi operasional, dan data pelanggan merchant — serta cara Kami menjaga keamanannya.`}
       sections={sections}
       settings={settings}
+      currentHref="/privacy"
     />
   );
 }

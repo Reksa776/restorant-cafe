@@ -18,7 +18,7 @@ import { resolveRequestTenant, tenantSlugFromHost } from "@/lib/tenant";
  */
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-restaurant", request),
       240,
       60_000

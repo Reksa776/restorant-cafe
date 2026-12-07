@@ -379,6 +379,24 @@ export default function PricingSection({
           </p>
         </div>
 
+        {/* KYC: Duitku reviewers need the business model in plain language. */}
+        <div className="mt-10 rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-6 sm:p-7">
+          <h3 className="font-serif text-xl font-semibold text-[#1F1B18]">
+            Model layanan SaaS
+          </h3>
+          <p className="mt-2 max-w-3xl text-xs leading-[1.85] text-[#6E655D]">
+            Layanan ini adalah perangkat lunak operasional restoran/kafe
+            berbasis langganan B2B. Pemilik usaha membayar biaya paket kepada
+            pengelola platform untuk akses fitur POS, QR meja, dapur, stok/HPP,
+            dan laporan. Biaya langganan bukan pembayaran pesanan pelanggan.
+            Platform bukan marketplace, dompet digital, atau penampungan dana
+            antar-pengguna. Pembayaran pesanan pelanggan di outlet/toko online
+            merchant adalah transaksi merchant; dana diproses melalui payment
+            gateway dan diselesaikan ke merchant melalui mekanisme payout yang
+            tercatat.
+          </p>
+        </div>
+
         <p className="mt-6 text-center text-[11px] tracking-wide text-[#A69B8E]">
           Harga di atas adalah pratinjau. Nominal tagihan selalu dihitung ulang
           oleh server dari katalog paket saat invoice dibuat.

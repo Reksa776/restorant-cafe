@@ -57,9 +57,13 @@ export async function POST(request: NextRequest) {
   });
 
   if (!outcome.ok) {
+    const headers = new Headers();
+    if (outcome.retryAfterSeconds) {
+      headers.set("Retry-After", String(outcome.retryAfterSeconds));
+    }
     return NextResponse.json(
       { success: false, message: outcome.message, error: outcome.code },
-      { status: outcome.status }
+      { status: outcome.status, headers }
     );
   }
 

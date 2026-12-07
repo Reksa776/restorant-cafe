@@ -22,7 +22,7 @@ export async function GET(
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
   try {
-    assertRateLimit(
+    await assertRateLimit(
       rateLimitKey("public-order-lookup", request),
       120,
       60_000

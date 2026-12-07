@@ -1083,7 +1083,7 @@ describe("STEP 2B.4 — P&L integration (real MariaDB, isolated test DB)", () =>
     assert.equal(Number(refund.amount), 50000);
     const decided = await approvalService.decideRefund({
       restaurantId: REST_A,
-      adminId: USER_A,
+      adminId: USER_B,
       refundId: refund.id,
       approve: true,
     });
@@ -1157,7 +1157,7 @@ describe("STEP 2B.4 — P&L integration (real MariaDB, isolated test DB)", () =>
     assert.equal(Number(refund.amount), 50000);
     await approvalService.decideRefund({
       restaurantId: REST_A,
-      adminId: USER_A,
+      adminId: USER_B,
       refundId: refund.id,
       approve: true,
     });
@@ -1585,7 +1585,7 @@ describe("STEP 2B.4 — P&L integration (real MariaDB, isolated test DB)", () =>
     assert.equal(Number(refund.amount), 33333.33, "round2(100000/3 × 1)");
     await approvalService.decideRefund({
       restaurantId: REST_A,
-      adminId: USER_A,
+      adminId: USER_B,
       refundId: refund.id,
       approve: true,
     });

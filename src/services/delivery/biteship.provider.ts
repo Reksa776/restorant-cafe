@@ -1,4 +1,5 @@
 import { DeliveryError } from "@/lib/errors";
+import { getBiteshipBaseUrl } from "@/lib/shipping/biteship";
 import {
   courierBrandName,
   courierServiceName,
@@ -36,7 +37,6 @@ import type {
 // "GRABEXPRESS" tenants use this provider with the courier pinned to grab.
 // ============================================================
 
-const BITESHIP_BASE_URL = "https://api.biteship.com";
 const REQUEST_TIMEOUT_MS = 15_000;
 const DEFAULT_ITEM_WEIGHT_GRAM = 250;
 const DEFAULT_COURIERS = "gojek,grab";
@@ -191,7 +191,7 @@ export class BiteshipDeliveryProvider implements DeliveryProviderClient {
 
     let response: Response;
     try {
-      response = await fetch(`${BITESHIP_BASE_URL}${path}`, {
+      response = await fetch(`${getBiteshipBaseUrl()}${path}`, {
         method: init.method,
         headers: {
           "Content-Type": "application/json",

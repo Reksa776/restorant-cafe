@@ -20,7 +20,7 @@ import { resolveRequestTenant } from "@/lib/tenant";
  */
 export async function GET(request: NextRequest) {
   try {
-    assertRateLimit(rateLimitKey("public-tables", request), 120, 60_000);
+    await assertRateLimit(rateLimitKey("public-tables", request), 120, 60_000);
 
     const { searchParams } = new URL(request.url);
     const restaurantIdParam = searchParams.get("restaurantId");

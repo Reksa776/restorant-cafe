@@ -4,6 +4,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { emitRealtime } from "@/lib/realtime/bus";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import { auditService } from "@/services/audit/audit.service";
+import { deliveryService } from "@/services/delivery/delivery.service";
 import { round2, MONEY_EPSILON } from "@/lib/money";
 import { applyStockMovement } from "@/services/stock/stock.service";
 import {
@@ -412,6 +413,8 @@ export class ApprovalService {
     approve: boolean;
     decisionNote?: string;
     branchFilters?: string[] | null;
+    /** Explicit admin confirmation to cancel a courier already in progress. */
+    confirmCourierCancel?: boolean;
   }) {
     const refund = await prisma.refund.findFirst({
       where: {
@@ -437,7 +440,44 @@ export class ApprovalService {
       );
     }
 
+    // A full refund cancels the order and therefore the courier booking. If
+    // the courier is already moving, block BEFORE any money/order mutation so
+    // the admin must confirm explicitly (or handle pickup manually).
+    if (input.approve) {
+      const [payments, approvedAgg] = await Promise.all([
+        prisma.payment.findMany({
+          where: {
+            orderId: refund.orderId,
+            status: { in: [...COLLECTED_PAYMENT_STATUSES] },
+          },
+          select: { amount: true },
+        }),
+        prisma.refund.aggregate({
+          where: { orderId: refund.orderId, status: "APPROVED" },
+          _sum: { amount: true },
+        }),
+      ]);
+      const totalPaid = round2(
+        payments.reduce((sum, p) => sum + Number(p.amount), 0)
+      );
+      const projectedNet = round2(
+        totalPaid -
+          Number(approvedAgg._sum.amount ?? 0) -
+          Number(refund.amount)
+      );
+      if (totalPaid > MONEY_EPSILON && projectedNet <= MONEY_EPSILON) {
+        await deliveryService.assertOrderShipmentCancellable({
+          orderId: refund.orderId,
+          restaurantId: input.restaurantId,
+          confirmInProgress: input.confirmCourierCancel,
+          userId: input.adminId,
+          reason: input.decisionNote || refund.reason,
+        });
+      }
+    }
+
     let orderCancelledByRefund = false;
+    let fullyRefundedOrder = false;
     const decided = await prisma.$transaction(async (tx) => {
       const status: RequestStatus = input.approve ? "APPROVED" : "REJECTED";
       // H2 (G8) — GUARDED transition: only ONE request may move this refund
@@ -551,6 +591,9 @@ export class ApprovalService {
           where: { id: refund.orderId },
           data: { paymentStatus: netPaid > MONEY_EPSILON ? "PAID" : "UNPAID" },
         });
+        if (totalPaid > MONEY_EPSILON && netPaid <= MONEY_EPSILON) {
+          fullyRefundedOrder = true;
+        }
 
         // H5 / K5 — STOCK RESTORE on refund approval.
         // Restore product + ingredient stock for the refunded quantities.
@@ -662,6 +705,26 @@ export class ApprovalService {
       );
     }
 
+    // Provider cancellation runs after the refund/order commit. A failure is
+    // recorded as CANCEL_FAILED on the shipment (visible in the dashboard) and
+    // never rolls back an approved refund.
+    let courierCancellation = null;
+    if (input.approve && fullyRefundedOrder) {
+      courierCancellation = await deliveryService.cancelOrderShipment({
+        orderId: refund.orderId,
+        restaurantId: input.restaurantId,
+        confirmInProgress: input.confirmCourierCancel,
+        userId: input.adminId,
+        reason: input.decisionNote || refund.reason,
+        source: "REFUND_APPROVED",
+      });
+      if (courierCancellation.outcome === "CANCEL_FAILED") {
+        console.error(
+          `[Refund] Courier cancel failed for order ${refund.order?.orderNumber}: ${courierCancellation.message}`
+        );
+      }
+    }
+
     await auditService.log({
       restaurantId: input.restaurantId,
       branchId: refund.branchId,
@@ -677,7 +740,7 @@ export class ApprovalService {
       },
     });
 
-    return decided;
+    return { ...decided, courierCancellation };
   }
 
   // ----------------------------------------------------------
@@ -785,6 +848,8 @@ export class ApprovalService {
     approve: boolean;
     decisionNote?: string;
     branchFilters?: string[] | null;
+    /** Explicit admin confirmation to cancel a courier already in progress. */
+    confirmCourierCancel?: boolean;
   }) {
     const request = await prisma.cancellationRequest.findFirst({
       where: {
@@ -811,6 +876,16 @@ export class ApprovalService {
     const order = request.order;
     if (["COMPLETED", "CANCELLED"].includes(order.status)) {
       throw new ConflictError("Order sudah berada di status akhir");
+    }
+
+    if (input.approve) {
+      await deliveryService.assertOrderShipmentCancellable({
+        orderId: order.id,
+        restaurantId: input.restaurantId,
+        confirmInProgress: input.confirmCourierCancel,
+        userId: input.adminId,
+        reason: input.decisionNote || request.reason,
+      });
     }
 
     const decided = await prisma.$transaction(async (tx) => {
@@ -944,6 +1019,26 @@ export class ApprovalService {
       );
     }
 
+    // Best-effort provider cancel AFTER the order/request commit. Failure is
+    // recorded on the shipment and surfaced to staff; it never rolls back the
+    // approved cancellation.
+    let courierCancellation = null;
+    if (input.approve) {
+      courierCancellation = await deliveryService.cancelOrderShipment({
+        orderId: order.id,
+        restaurantId: input.restaurantId,
+        confirmInProgress: input.confirmCourierCancel,
+        userId: input.adminId,
+        reason: input.decisionNote || request.reason,
+        source: "CANCELLATION_APPROVED",
+      });
+      if (courierCancellation.outcome === "CANCEL_FAILED") {
+        console.error(
+          `[Cancellation] Courier cancel failed for order ${order.orderNumber}: ${courierCancellation.message}`
+        );
+      }
+    }
+
     await auditService.log({
       restaurantId: input.restaurantId,
       branchId: request.branchId,
@@ -958,7 +1053,7 @@ export class ApprovalService {
       },
     });
 
-    return decided;
+    return { ...decided, courierCancellation };
   }
 
   // ----------------------------------------------------------

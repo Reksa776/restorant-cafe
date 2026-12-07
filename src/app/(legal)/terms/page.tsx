@@ -71,6 +71,17 @@ export default async function TermsPage() {
             berwenang mewakili usahanya. Jika Anda mendaftar atas nama badan
             usaha, Anda menyatakan berhak mengikat badan usaha tersebut.
           </LegalCallout>
+          <LegalCallout>
+            <strong>Model layanan.</strong> {settings.appName} adalah layanan
+            perangkat lunak berlangganan B2B. Biaya langganan dibayar oleh
+            pemilik usaha kepada {BUSINESS_LEGAL_NAME} untuk akses platform,
+            bukan pembayaran pesanan pelanggan. Platform bukan marketplace,
+            dompet digital, atau layanan penampungan dana antar-pengguna.
+            Pembayaran pesanan pelanggan di outlet atau toko online merchant
+            adalah transaksi merchant; dana diproses melalui payment gateway
+            dan diselesaikan kepada merchant melalui mekanisme payout yang
+            tercatat.
+          </LegalCallout>
         </>
       ),
     },
@@ -117,7 +128,7 @@ export default async function TermsPage() {
               <>Paket berbayar yang tersedia: {planNames}, dengan siklus bulanan atau tahunan. Harga, kuota transaksi, jumlah akun staf, dan add-on cabang tercantum pada halaman harga dan menu Paket &amp; Tagihan di dashboard.</>,
               "Langganan bersifat prabayar (dibayar di muka) untuk satu periode siklus dan tidak diperpanjang otomatis tanpa persetujuan Anda. Perpanjangan dilakukan melalui menu Paket & Tagihan.",
               "Masa aktif dimulai sejak pembayaran berhasil dikonfirmasi, bukan sejak invoice dibuat. Invoice yang belum dibayar hingga batas waktu akan kedaluwarsa.",
-              "Perubahan paket (upgrade) berlaku pada periode berikutnya atau sesuai perhitungan prorata yang ditampilkan pada halaman pembayaran. Penurunan paket (downgrade) berlaku pada awal siklus berikutnya.",
+              "Upgrade paket aktif segera setelah invoice lunas dan membuka periode penuh sesuai siklus yang dipilih. Tidak ada kredit atau proration otomatis untuk sisa periode paket lama. Penurunan paket (downgrade) belum tersedia sebagai tindakan manual; paket otomatis turun ke Starter hanya setelah masa aktif dan masa tenggang berakhir tanpa pembayaran.",
               "Add-on cabang tambahan mengikuti siklus paket yang sedang aktif dan tidak dapat dipindahkan ke akun toko lain.",
             ]}
           />
@@ -137,10 +148,13 @@ export default async function TermsPage() {
       content: (
         <>
           <LegalParagraph>
-            Pembayaran langganan dan add-on diproses melalui penyedia payment
-            gateway berizin yang bekerja sama dengan Kami. Kami tidak menyimpan
-            data kartu, PIN, OTP, atau kredensial perbankan Anda; data tersebut
-            diproses langsung oleh penyedia pembayaran sesuai kebijakan mereka.
+            Pembayaran langganan dan add-on adalah pembayaran kepada platform
+            dan diproses melalui penyedia payment gateway berizin yang bekerja
+            sama dengan Kami. Pembayaran pesanan pelanggan untuk merchant
+            merupakan transaksi terpisah dan tidak dianggap sebagai pembayaran
+            langganan. Kami tidak menyimpan data kartu, PIN, OTP, atau
+            kredensial perbankan Anda; data tersebut diproses langsung oleh
+            penyedia pembayaran sesuai kebijakan mereka.
           </LegalParagraph>
           <LegalList
             items={[
@@ -326,6 +340,7 @@ export default async function TermsPage() {
       intro={`Ketentuan penggunaan platform ${settings.appName} bagi pemilik usaha, staf, dan pengunjung toko online. Dengan menggunakan layanan, Anda menyetujui ketentuan di bawah ini.`}
       sections={sections}
       settings={settings}
+      currentHref="/terms"
     />
   );
 }
