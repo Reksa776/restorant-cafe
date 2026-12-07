@@ -112,9 +112,15 @@ function requestIsSecure(req: NextRequest): boolean {
   return req.nextUrl.protocol === "https:";
 }
 
-/** Request host (`x-forwarded-host` wins behind a proxy). */
+/**
+ * Request host (`x-forwarded-host` wins behind a proxy). An EMPTY forwarded
+ * header must not shadow `host`: some proxies emit `X-Forwarded-Host: ""`,
+ * which would otherwise make every request look like the root domain.
+ */
 function requestHost(req: NextRequest): string | null {
-  return req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? null;
+  const forwarded = req.headers.get("x-forwarded-host");
+  if (forwarded?.trim()) return forwarded;
+  return req.headers.get("host");
 }
 
 /**

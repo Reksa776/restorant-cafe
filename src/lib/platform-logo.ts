@@ -123,25 +123,45 @@ export function platformFaviconUrl(
 }
 
 /**
- * Static default icon served from `public/favicon.ico`. It is deliberately NOT
- * `src/app/favicon.ico`: a file-convention favicon is prepended by Next.js to
- * every icon list, which would keep overriding the uploaded platform logo.
+ * Static fallback icon served from `public/platform-fallback-icon.ico`.
+ *
+ * It is a committed BRAND icon (espresso/cream receipt mark), never the Next.js
+ * / Vercel triangle. It deliberately is NOT `src/app/favicon.ico`: a
+ * file-convention favicon is prepended by Next.js to every icon list, which
+ * would keep overriding the uploaded platform logo. Using a distinct path also
+ * sidesteps browsers that cached the old `/favicon.ico` for a long time.
  */
-export const DEFAULT_PLATFORM_FAVICON = "/favicon.ico";
+export const DEFAULT_PLATFORM_FAVICON = "/platform-fallback-icon.ico";
+
+export interface PlatformFaviconOptions {
+  /** true only on the platform root domain. */
+  isRootDomain: boolean;
+  /** Platform logo upload timestamp (ms) — favicon cache-buster on root. */
+  logoVersion?: number | null;
+  /** The store's own uploaded logo (tenant host only). */
+  tenantLogoUrl?: string | null;
+}
 
 /**
  * `<link rel="icon">` target for the current host:
- *   - platform root domain WITH an uploaded logo → versioned dynamic route;
- *   - store subdomain or no logo             → committed default icon.
  *
- * The tenant branch never receives the platform logo, so a kafe subdomain can
- * never inherit the app brand favicon.
+ *   root domain + platform logo   → versioned dynamic route;
+ *   tenant + own uploaded logo    → the tenant's logo (never the platform's);
+ *   tenant without own logo       → platform logo via the dynamic route,
+ *                                   then the committed brand fallback;
+ *   root without platform logo    → the committed brand fallback.
+ *
+ * Nothing here can ever fall back to the Next.js triangle icon.
  */
-export function resolvePlatformFavicon(
-  isRootDomain: boolean,
-  logoVersion: number | null | undefined
-): string {
-  return isRootDomain && logoVersion
-    ? platformFaviconUrl(logoVersion)
-    : DEFAULT_PLATFORM_FAVICON;
+export function resolvePlatformFavicon({
+  isRootDomain,
+  logoVersion,
+  tenantLogoUrl,
+}: PlatformFaviconOptions): string {
+  if (!isRootDomain) {
+    const tenantLogo = tenantLogoUrl?.trim();
+    if (tenantLogo) return tenantLogo;
+  }
+  if (logoVersion) return platformFaviconUrl(logoVersion);
+  return DEFAULT_PLATFORM_FAVICON;
 }

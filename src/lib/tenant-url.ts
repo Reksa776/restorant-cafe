@@ -150,6 +150,19 @@ function isIpHost(hostname: string): boolean {
   return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname);
 }
 
+/**
+ * Lowercased hostname of a `Host` / `X-Forwarded-Host` header value.
+ *
+ * Proxies (Nginx) may forward a comma-separated list and a port, and may keep
+ * the original case; only the first hostname is used:
+ *   `"Tersaji.ID:443, proxy.local"` → `"tersaji.id"`
+ */
+export function normalizeRequestHost(raw: string | null | undefined): string {
+  const value = normalizeHostValue(raw);
+  if (!value) return "";
+  return splitHost(value).hostname;
+}
+
 /** Strip protocol / path / trailing slash from a configured root domain. */
 export function normalizeRootDomain(raw: string | null | undefined): string | null {
   const value = normalizeHostValue(raw);

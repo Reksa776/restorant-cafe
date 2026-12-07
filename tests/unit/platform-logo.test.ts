@@ -93,19 +93,43 @@ describe("platform logo validation", () => {
     assert.equal(platformFaviconUrl(null), "/api/platform/favicon?v=0");
   });
 
-  it("uses the versioned route only on the root host with an uploaded logo", () => {
+  it("chooses a host-aware favicon and never falls back to the Next.js icon", () => {
     assert.equal(
-      resolvePlatformFavicon(true, 1700000000000),
+      resolvePlatformFavicon({ isRootDomain: true, logoVersion: 1700000000000 }),
       "/api/platform/favicon?v=1700000000000"
     );
     // A newer upload stamp produces a different href, so the browser refetches.
     assert.notEqual(
-      resolvePlatformFavicon(true, 1700000000001),
-      resolvePlatformFavicon(true, 1700000000000)
+      resolvePlatformFavicon({ isRootDomain: true, logoVersion: 1700000000001 }),
+      resolvePlatformFavicon({ isRootDomain: true, logoVersion: 1700000000000 })
     );
-    // No logo yet, and every store subdomain, keep the committed default.
-    assert.equal(resolvePlatformFavicon(true, null), DEFAULT_PLATFORM_FAVICON);
-    assert.equal(resolvePlatformFavicon(false, 1700000000000), DEFAULT_PLATFORM_FAVICON);
-    assert.equal(resolvePlatformFavicon(false, null), DEFAULT_PLATFORM_FAVICON);
+
+    // Root without a platform logo → committed brand icon (no Next triangle).
+    assert.equal(
+      resolvePlatformFavicon({ isRootDomain: true, logoVersion: null }),
+      DEFAULT_PLATFORM_FAVICON
+    );
+    assert.notEqual(DEFAULT_PLATFORM_FAVICON, "/favicon.ico");
+
+    // A store's OWN logo always wins, even when a platform logo exists.
+    assert.equal(
+      resolvePlatformFavicon({
+        isRootDomain: false,
+        logoVersion: 1700000000000,
+        tenantLogoUrl: "/uploads/branding/resto1/logo.png",
+      }),
+      "/uploads/branding/resto1/logo.png"
+    );
+
+    // Store without its own logo → platform logo via the dynamic route…
+    assert.equal(
+      resolvePlatformFavicon({ isRootDomain: false, logoVersion: 1700000000000 }),
+      "/api/platform/favicon?v=1700000000000"
+    );
+    // …and only when the platform has no logo either, the brand fallback.
+    assert.equal(
+      resolvePlatformFavicon({ isRootDomain: false, logoVersion: null }),
+      DEFAULT_PLATFORM_FAVICON
+    );
   });
 });

@@ -56,13 +56,23 @@ export async function generateMetadata(): Promise<Metadata> {
     description: brand.tagline
       ? `${brand.name} — ${brand.tagline}`
       : brand.name,
-    // Platform logo becomes the favicon on the platform root host. Tenant
-    // subdomains keep the committed default icon (never the platform logo).
+    // Favicon is HOST-AWARE:
+    //   - platform root + platform logo → versioned /api/platform/favicon;
+    //   - tenant with its own logo      → that tenant logo;
+    //   - tenant without one            → platform favicon, then brand fallback;
+    //   - root without a logo           → committed brand fallback (never the
+    //                                     Next.js triangle from public/).
     // The `?v=` stamp changes on upload, so the browser picks up the new file
     // without a rebuild. `icons` is ALWAYS set explicitly: the default icon
     // lives in public/, not src/app/favicon.ico, because a file-convention
     // favicon is prepended by Next.js and overrides this metadata.
-    icons: { icon: resolvePlatformFavicon(brand.isRootDomain, brand.logoVersion) },
+    icons: {
+      icon: resolvePlatformFavicon({
+        isRootDomain: brand.isRootDomain,
+        logoVersion: brand.logoVersion,
+        tenantLogoUrl: brand.logoUrl,
+      }),
+    },
   };
 }
 

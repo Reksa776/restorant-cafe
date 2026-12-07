@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getPublicPlatformSettings } from "@/lib/platform-settings";
-import { extractSubdomainSlug } from "@/lib/tenant-url";
+import { extractSubdomainSlug, normalizeRequestHost } from "@/lib/tenant-url";
 
 // ============================================================
 // HOST BRAND — which name belongs to the current host?
@@ -27,15 +27,24 @@ export interface HostBrand {
   tagline: string;
   /** Logo to render: platform logo on the root domain, store logo on a tenant. */
   logoUrl: string | null;
-  /** Platform logo upload timestamp (ms) — favicon cache-buster on root. */
+  /**
+   * Platform logo upload timestamp (ms) — favicon cache-buster on the root,
+   * and the platform-favicon fallback stamp on a tenant without its own logo.
+   */
   logoVersion: number | null;
 }
 
 export async function getHostBrand(): Promise<HostBrand> {
   const settings = await getPublicPlatformSettings();
   const headerList = await headers();
+  // Behind Nginx the original host (including `<slug>.tersaji.id`) only lives
+  // in `x-forwarded-host`; `host` is often the upstream 127.0.0.1:3000. Prefer
+  // the forwarded header, ignore an empty one, and normalize case/port before
+  // resolving the tenant slug (the app's HostBrand brand check depends on it).
   const host =
-    headerList.get("x-forwarded-host") ?? headerList.get("host") ?? null;
+    normalizeRequestHost(headerList.get("x-forwarded-host")) ||
+    normalizeRequestHost(headerList.get("host")) ||
+    null;
   const slug = extractSubdomainSlug(host, process.env.NEXT_PUBLIC_ROOT_DOMAIN);
 
   if (!slug) {
@@ -66,7 +75,9 @@ export async function getHostBrand(): Promise<HostBrand> {
         name: "Toko Tidak Ditemukan",
         tagline: "Alamat toko belum terdaftar atau sudah tidak aktif.",
         logoUrl: null,
-        logoVersion: null,
+        // Still expose the platform stamp: the browser tab must show the
+        // platform brand, not the Next.js fallback triangle.
+        logoVersion: settings.logoVersion,
       };
     }
 
@@ -76,7 +87,9 @@ export async function getHostBrand(): Promise<HostBrand> {
       name: tenant.name,
       tagline: `Menu, pesanan, dan reservasi online ${tenant.name}.`,
       logoUrl: tenant.settings?.logoUrl ?? null,
-      logoVersion: null,
+      // Tenant has no logo of its own → resolvePlatformFavicon uses this stamp
+      // to serve the platform logo through /api/platform/favicon.
+      logoVersion: settings.logoVersion,
     };
   } catch (error) {
     console.error("getHostBrand fallback:", error);
@@ -86,7 +99,7 @@ export async function getHostBrand(): Promise<HostBrand> {
       name: slug,
       tagline: "Menu, pesanan, dan reservasi online.",
       logoUrl: null,
-      logoVersion: null,
+      logoVersion: settings.logoVersion,
     };
   }
 }

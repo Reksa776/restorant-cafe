@@ -148,16 +148,35 @@ describe("platform logo", () => {
     // The root-domain head link is derived from the public projection; before
     // the first upload it pointed at the committed default icon.
     const settings = await getPublicPlatformSettings();
-    const beforeUpload = resolvePlatformFavicon(true, null);
-    const href = resolvePlatformFavicon(true, settings.logoVersion);
+    const beforeUpload = resolvePlatformFavicon({ isRootDomain: true, logoVersion: null });
+    const href = resolvePlatformFavicon({
+      isRootDomain: true,
+      logoVersion: settings.logoVersion,
+    });
     assert.equal(settings.logoVersion, second.updatedAt.getTime());
     assert.equal(href, `/api/platform/favicon?v=${second.updatedAt.getTime()}`);
     assert.notEqual(href, beforeUpload);
     assert.notEqual(href, `/api/platform/favicon?v=${first.updatedAt.getTime()}`);
 
-    // Tenant subdomains never inherit the platform favicon.
+    // A tenant's own logo wins; a tenant without one falls back to the
+    // platform favicon (never the Next.js triangle).
     assert.equal(
-      resolvePlatformFavicon(false, settings.logoVersion),
+      resolvePlatformFavicon({
+        isRootDomain: false,
+        logoVersion: settings.logoVersion,
+        tenantLogoUrl: "/uploads/branding/resto1/logo.png",
+      }),
+      "/uploads/branding/resto1/logo.png"
+    );
+    assert.equal(
+      resolvePlatformFavicon({
+        isRootDomain: false,
+        logoVersion: settings.logoVersion,
+      }),
+      `/api/platform/favicon?v=${settings.logoVersion}`
+    );
+    assert.equal(
+      resolvePlatformFavicon({ isRootDomain: false, logoVersion: null }),
       DEFAULT_PLATFORM_FAVICON
     );
   });
@@ -222,7 +241,10 @@ describe("platform logo", () => {
     );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "image/x-icon");
-    assert.equal(resolvePlatformFavicon(true, null), DEFAULT_PLATFORM_FAVICON);
+    assert.equal(
+      resolvePlatformFavicon({ isRootDomain: true, logoVersion: null }),
+      DEFAULT_PLATFORM_FAVICON
+    );
     const bytes = Buffer.from(await response.arrayBuffer());
     assert.ok(bytes.byteLength > 0);
   });
