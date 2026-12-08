@@ -24,6 +24,7 @@ import {
 import {
   PLAN_FEATURES,
   isPlanFeatureKey,
+  usableStrikePrice,
 } from "@/lib/subscription";
 import {
   EmptyState,
@@ -40,6 +41,23 @@ interface PlanFeature {
   included: boolean;
 }
 
+/** Display-only strikethrough; renders nothing unless it beats the active price. */
+function StrikePrice({
+  strike,
+  active,
+}: {
+  strike: number | null;
+  active: number;
+}) {
+  const value = usableStrikePrice(strike, active);
+  if (value === null) return null;
+  return (
+    <span className="ml-1 text-[11px] font-medium text-slate-400 line-through">
+      {formatRupiah(value)}
+    </span>
+  );
+}
+
 interface Plan {
   id: string;
   code: string;
@@ -47,6 +65,8 @@ interface Plan {
   description: string | null;
   monthlyPrice: number;
   yearlyPrice: number;
+  monthlyStrikePrice: number | null;
+  yearlyStrikePrice: number | null;
   includedBranches: number;
   addonBranchMonthly: number;
   addonBranchYearly: number;
@@ -63,6 +83,8 @@ interface FormState {
   description: string;
   monthlyPrice: string;
   yearlyPrice: string;
+  monthlyStrikePrice: string;
+  yearlyStrikePrice: string;
   addonBranchMonthly: string;
   addonBranchYearly: string;
   maxStaff: string;
@@ -80,6 +102,8 @@ const EMPTY_FORM: FormState = {
   description: "",
   monthlyPrice: "0",
   yearlyPrice: "0",
+  monthlyStrikePrice: "",
+  yearlyStrikePrice: "",
   addonBranchMonthly: "",
   addonBranchYearly: "",
   maxStaff: "",
@@ -148,6 +172,10 @@ export default function SuperAdminPlansPage() {
       description: plan.description ?? "",
       monthlyPrice: String(plan.monthlyPrice),
       yearlyPrice: String(plan.yearlyPrice),
+      monthlyStrikePrice:
+        plan.monthlyStrikePrice !== null ? String(plan.monthlyStrikePrice) : "",
+      yearlyStrikePrice:
+        plan.yearlyStrikePrice !== null ? String(plan.yearlyStrikePrice) : "",
       addonBranchMonthly:
         plan.addonBranchMonthly > 0 ? String(plan.addonBranchMonthly) : "",
       addonBranchYearly:
@@ -213,6 +241,14 @@ export default function SuperAdminPlansPage() {
       description: form.description.trim() || null,
       monthlyPrice: Number(form.monthlyPrice) || 0,
       yearlyPrice: Number(form.yearlyPrice) || 0,
+      // Display-only compare-at prices. Empty clears them; validation of
+      // "> harga aktif per siklus" happens server-side.
+      monthlyStrikePrice: form.monthlyStrikePrice.trim()
+        ? Number(form.monthlyStrikePrice)
+        : null,
+      yearlyStrikePrice: form.yearlyStrikePrice.trim()
+        ? Number(form.yearlyStrikePrice)
+        : null,
       // Every plan bundles exactly ONE branch. Add-ons are priced separately.
       addonBranchMonthly: form.addonBranchMonthly.trim()
         ? Number(form.addonBranchMonthly)
@@ -350,9 +386,17 @@ export default function SuperAdminPlansPage() {
                     Bulanan
                   </p>
                   <p className="text-sm font-bold text-slate-900">
-                    {plan.monthlyPrice === 0
-                      ? "Gratis"
-                      : formatRupiah(plan.monthlyPrice)}
+                    {plan.monthlyPrice === 0 ? (
+                      "Gratis"
+                    ) : (
+                      <>
+                        {formatRupiah(plan.monthlyPrice)}
+                        <StrikePrice
+                          strike={plan.monthlyStrikePrice}
+                          active={plan.monthlyPrice}
+                        />
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="rounded-lg bg-slate-50 p-2.5">
@@ -360,9 +404,17 @@ export default function SuperAdminPlansPage() {
                     Tahunan
                   </p>
                   <p className="text-sm font-bold text-slate-900">
-                    {plan.yearlyPrice === 0
-                      ? "Gratis"
-                      : formatRupiah(plan.yearlyPrice)}
+                    {plan.yearlyPrice === 0 ? (
+                      "Gratis"
+                    ) : (
+                      <>
+                        {formatRupiah(plan.yearlyPrice)}
+                        <StrikePrice
+                          strike={plan.yearlyStrikePrice}
+                          active={plan.yearlyPrice}
+                        />
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -512,6 +564,45 @@ export default function SuperAdminPlansPage() {
                       yearlyPrice: event.target.value,
                     }))
                   }
+                  className="h-10"
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field
+                label="Harga Coret Bulanan (Rp)"
+                hint="Opsional. Kosongkan bila tidak ada. Harus lebih besar dari harga bulanan aktif."
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  value={form.monthlyStrikePrice}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      monthlyStrikePrice: event.target.value,
+                    }))
+                  }
+                  placeholder="Kosongkan bila tidak ada"
+                  className="h-10"
+                />
+              </Field>
+              <Field
+                label="Harga Coret Tahunan (Rp)"
+                hint="Opsional. Kosongkan bila tidak ada. Harus lebih besar dari harga tahunan aktif."
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  value={form.yearlyStrikePrice}
+                  onChange={(event) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      yearlyStrikePrice: event.target.value,
+                    }))
+                  }
+                  placeholder="Kosongkan bila tidak ada"
                   className="h-10"
                 />
               </Field>

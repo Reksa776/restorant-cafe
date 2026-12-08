@@ -46,6 +46,7 @@ import {
   UserCircle,
   Lock,
   ScanFace,
+  Banknote,
 } from "lucide-react";
 import {
   buildSupportEmailUrl,
@@ -164,6 +165,7 @@ const navigation: NavEntry[] = [
       { name: "Laba Rugi", href: "/admin/accounting/pnl", icon: PieChart, roles: ["ADMIN"], feature: "accountingPl" },
       { name: "Buku Kas", href: "/admin/accounting/cashbook", icon: BookOpen, roles: ["ADMIN"] },
       { name: "Pengeluaran", href: "/admin/accounting/expenses", icon: Wallet, roles: ["ADMIN"], feature: "accountingPl" },
+      { name: "Payroll", href: "/admin/payroll", icon: Banknote, roles: ["ADMIN"], feature: "payroll" },
       { name: "Pembayaran", href: "/admin/payments", icon: CreditCard, roles: ["ADMIN", "CASHIER"] },
       { name: "Riwayat Penjualan", href: "/admin/cashier/sales", icon: Receipt, roles: ["ADMIN", "CASHIER"] },
       { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["ADMIN", "CASHIER"] },

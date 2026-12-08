@@ -19,6 +19,21 @@ const PlanSchema = z.object({
   description: z.string().trim().max(500).optional().nullable(),
   monthlyPrice: z.number().int().min(0).max(1_000_000_000),
   yearlyPrice: z.number().int().min(0).max(1_000_000_000),
+  // Display-only compare-at prices. Empty/null is valid; a provided value must
+  // be a positive integer and strictly greater than the SAME cycle's active
+  // price (also enforced in the service against the stored row on PATCH).
+  monthlyStrikePrice: z
+    .number()
+    .int()
+    .positive("Harga coret bulanan harus lebih besar dari 0")
+    .max(1_000_000_000)
+    .nullish(),
+  yearlyStrikePrice: z
+    .number()
+    .int()
+    .positive("Harga coret tahunan harus lebih besar dari 0")
+    .max(1_000_000_000)
+    .nullish(),
   maxOutlets: z.number().int().min(0).max(10_000).optional().nullable(),
   addonBranchMonthly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
   addonBranchYearly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
@@ -26,6 +41,27 @@ const PlanSchema = z.object({
   features: z.array(FeatureSchema).min(1, "Isi minimal satu fasilitas paket"),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
+}).superRefine((value, ctx) => {
+  if (
+    value.monthlyStrikePrice != null &&
+    value.monthlyStrikePrice <= value.monthlyPrice
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["monthlyStrikePrice"],
+      message: "Harga coret bulanan harus lebih besar dari harga bulanan aktif",
+    });
+  }
+  if (
+    value.yearlyStrikePrice != null &&
+    value.yearlyStrikePrice <= value.yearlyPrice
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["yearlyStrikePrice"],
+      message: "Harga coret tahunan harus lebih besar dari harga tahunan aktif",
+    });
+  }
 });
 
 /** GET /api/super-admin/plans — full price list (incl. hidden plans). */

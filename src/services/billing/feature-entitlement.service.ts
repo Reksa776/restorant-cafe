@@ -167,6 +167,8 @@ export async function resolveTenantEntitlements(
     ...getPlan(subscription.planCode),
     id: `default-${subscription.planCode}`,
     description: getPlan(subscription.planCode).tagline,
+    monthlyStrikePrice: null,
+    yearlyStrikePrice: null,
     includedBranches: INCLUDED_BRANCHES,
     maxOutlets: INCLUDED_BRANCHES,
     isActive: true,

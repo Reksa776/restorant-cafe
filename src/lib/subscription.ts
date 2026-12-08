@@ -131,6 +131,14 @@ export const FEATURE_CATALOG = [
     description: "Laba rugi, buku kas, dan pengeluaran.",
   },
   {
+    key: "payroll",
+    label: "Payroll & Gaji Staf",
+    group: "Keuangan",
+    core: false,
+    description:
+      "Hitung gaji staf dari rekap absensi. Tanpa pajak, BPJS, atau transfer otomatis.",
+  },
+  {
     key: "whatsappNotif",
     label: "Notifikasi WhatsApp",
     group: "Pemasaran",
@@ -192,6 +200,25 @@ export function isPlanFeatureKey(value: unknown): value is PlanFeatureKey {
 export function planFeatureLabel(key: string): string {
   const feature = FEATURE_CATALOG.find((item) => item.key === key);
   return feature?.label ?? key;
+}
+
+/**
+ * Harga coret (compare-at price) — DISPLAY ONLY.
+ *
+ * Returns `null` unless the value is a usable integer strictly greater than
+ * the active price for the SAME cycle. Every surface (public pricelist, Super
+ * Admin list) goes through this helper, so a malformed or lower-than-active
+ * value can never render a misleading strikethrough. It is never an input to
+ * checkout/invoice/proration: those always read `monthlyPrice`/`yearlyPrice`.
+ */
+export function usableStrikePrice(
+  strike: number | null | undefined,
+  activePrice: number
+): number | null {
+  if (strike === null || strike === undefined) return null;
+  if (!Number.isFinite(strike) || !Number.isFinite(activePrice)) return null;
+  if (strike <= 0 || strike <= activePrice) return null;
+  return Math.round(strike);
 }
 
 /** Every plan bundles exactly ONE branch; extra outlets are paid add-ons. */
@@ -289,6 +316,7 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
       "recipeHpp",
       "purchasing",
       "accountingPl",
+      "payroll",
       "reservations",
       "whatsappNotif",
     ]),

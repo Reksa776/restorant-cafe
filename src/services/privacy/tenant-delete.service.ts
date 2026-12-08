@@ -48,6 +48,8 @@ export interface TenantDeleteCounts {
   featureOverrides: number;
   saasInvoices: number;
   reservations: number;
+  payrollRuns: number;
+  staffCompensations: number;
 }
 
 export interface TenantDeleteResult {
@@ -191,6 +193,12 @@ export async function deleteTenantPermanently(
       reservations: await tx.reservation.count({
         where: { restaurantId: restaurant.id },
       }),
+      payrollRuns: await tx.payrollRun.count({
+        where: { restaurantId: restaurant.id },
+      }),
+      staffCompensations: await tx.staffCompensation.count({
+        where: { restaurantId: restaurant.id },
+      }),
     };
 
     // Platform accounts must survive. Detach them before any user delete so
@@ -292,6 +300,14 @@ export async function deleteTenantPermanently(
       where: { restaurantId: restaurant.id },
     });
     await tx.attendance.deleteMany({ where: { restaurantId: restaurant.id } });
+
+    // --- Payroll (snapshots + rate cards) BEFORE staff/branches --------------
+    // PayrollRun/StaffCompensation cascade on restaurant delete, but they are
+    // removed explicitly here so the FK order is obvious and auditable.
+    await tx.payrollRun.deleteMany({ where: { restaurantId: restaurant.id } });
+    await tx.staffCompensation.deleteMany({
+      where: { restaurantId: restaurant.id },
+    });
 
     // --- Shifts (after payments/refunds/overrides) -----------------------
     await tx.cashierShift.deleteMany({ where: { restaurantId: restaurant.id } });

@@ -262,6 +262,7 @@ model User {
   expensesCreated          Expense[]                 @relation("ExpenseCreator")
   attendances              Attendance[]
   attendancePins           AttendancePin[]
+  staffCompensations       StaffCompensation[]
 
   @@map("user")
 }
@@ -382,6 +383,11 @@ model SaaSPlan {
   /// Rupiah per bulan / per tahun. 0 = gratis (masa coba).
   monthlyPrice Int      @default(0)
   yearlyPrice  Int      @default(0)
+  /// Harga coret (compare-at) untuk pricelist publik. NULL = tidak tampil.
+  /// Tampilan saja: checkout/invoice SELALU memakai `monthlyPrice` /
+  /// `yearlyPrice` di atas, tidak pernah angka coret ini.
+  monthlyStrikePrice Int?
+  yearlyStrikePrice  Int?
   /// LEGACY display field. Branch quota is NEVER derived from this column:
   /// every plan includes exactly ONE branch (`includedBranches`) and any
   /// further branch needs a PAID add-on (see branch-quota policy).
@@ -546,6 +552,8 @@ model Restaurant {
   withdrawals              WithdrawalRequest[]
   attendances              Attendance[]
   attendancePins           AttendancePin[]
+  staffCompensations       StaffCompensation[]
+  payrollRuns              PayrollRun[]
 
   @@index([isActive])
   @@map("restaurant")
@@ -588,6 +596,8 @@ model Branch {
   expenses                 Expense[]
   attendances              Attendance[]
   attendancePins           AttendancePin[]
+  staffCompensations       StaffCompensation[]
+  payrollRuns              PayrollRun[]
 
   @@unique([restaurantId, code])
   @@index([restaurantId])
@@ -857,6 +867,82 @@ model AttendancePin {
   @@index([restaurantId])
   @@index([branchId])
   @@map("attendancepin")
+}
+
+// ============================================================
+// PAYROLL v1 (minimal)
+//
+// `StaffCompensation` is the rate card per employee per branch (integer
+// Rupiah, never a float). `PayrollRun` is a per-branch period snapshot: the
+// calculated items are stored as validated JSON, so a FINALIZED run is immune
+// to later changes of `baseRate` or attendance. No tax, BPJS, THR, paid leave,
+// kasbon or automatic transfer is modelled here — and nothing is posted to the
+// accounting ledger. PIN data is never part of these tables.
+// ============================================================
+
+enum PayrollScheme {
+  MONTHLY
+  DAILY
+  HOURLY
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  FINALIZED
+}
+
+model StaffCompensation {
+  id           String        @id @default(cuid())
+  restaurantId String
+  branchId     String
+  userId       String
+  scheme       PayrollScheme
+  /// Tarif integer Rupiah: per bulan (MONTHLY), per hari hadir (DAILY),
+  /// atau per jam kerja (HOURLY). Tidak pernah Float.
+  baseRate     Int
+  /// Skema berlaku mulai tanggal ini (DATE-only, waktu selalu 00:00).
+  effectiveFrom DateTime     @db.Date
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, branchId, effectiveFrom])
+  @@index([restaurantId, branchId])
+  @@index([branchId])
+  @@map("staffcompensation")
+}
+
+model PayrollRun {
+  id          String           @id @default(cuid())
+  restaurantId String
+  branchId    String
+  periodStart DateTime         @db.Date
+  periodEnd   DateTime         @db.Date
+  status      PayrollRunStatus @default(DRAFT)
+  /// Validated snapshot items: presentDays, totalWorkedMinutes, baseRate,
+  /// grossAmount, bonus, deduction, note, netAmount per staff. Once FINALIZED
+  /// this JSON is the locked source of truth.
+  items       Json
+  totalPresentDays  Int @default(0)
+  totalWorkedMinutes Int @default(0)
+  totalOpenSessions Int @default(0)
+  totalAmount       Int @default(0)
+  createdByUserId   String
+  finalizedByUserId String?
+  finalizedAt       DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([restaurantId, branchId, periodStart, periodEnd])
+  @@index([restaurantId, branchId, periodStart, periodEnd])
+  @@index([restaurantId, status])
+  @@map("payrollrun")
 }
 
 model ShiftOverride {

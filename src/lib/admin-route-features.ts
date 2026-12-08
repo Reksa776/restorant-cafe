@@ -46,6 +46,7 @@ export const ADMIN_ROUTE_FEATURES: ReadonlyArray<AdminRouteFeature> = [
   { prefix: "/admin/whatsapp", feature: "whatsappNotif" },
   { prefix: "/admin/attendance", feature: "attendancePin" },
   { prefix: "/admin/attendance/face", feature: "attendanceFace" },
+  { prefix: "/admin/payroll", feature: "payroll" },
 ];
 
 /**

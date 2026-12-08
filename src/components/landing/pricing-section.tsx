@@ -8,6 +8,7 @@ import {
   PLAN_ORDER,
   STARTER_TRIAL_DAYS,
   addonBranchPrice,
+  usableStrikePrice,
   type BillingCycleCode,
   type PlanCode,
 } from "@/lib/subscription";
@@ -40,6 +41,8 @@ function fallbackPlans(): PublicPlan[] {
       tagline: plan.tagline,
       monthlyPrice: plan.monthlyPrice,
       yearlyPrice: plan.yearlyPrice,
+      monthlyStrikePrice: null,
+      yearlyStrikePrice: null,
       maxOutlets: 1,
       maxStaff: plan.maxStaff,
       maxTransactionsPerMonth: plan.maxTransactionsPerMonth,
@@ -137,6 +140,13 @@ export default function PricingSection({
               cycle === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice;
             const isPro = code === "PRO";
             const isFree = price === 0;
+            // Display-only compare-at price. `usableStrikePrice` returns null
+            // unless it is strictly greater than the active price of the SAME
+            // cycle, so a bad value can never render a misleading strikethrough.
+            const strikePrice = usableStrikePrice(
+              isYearly ? plan.yearlyStrikePrice : plan.monthlyStrikePrice,
+              price
+            );
             const monthlyEquivalent =
               isYearly && plan.yearlyPrice > 0
                 ? Math.round(plan.yearlyPrice / 12)
@@ -194,20 +204,31 @@ export default function PricingSection({
                         Gratis
                       </p>
                     ) : (
-                      <p
-                        className={`display-number text-4xl ${
-                          isPro ? "text-[#FAF7F2]" : "text-[#1F1B18]"
-                        }`}
-                      >
-                        {formatRupiah(price)}
-                        <span
-                          className={`ml-1 font-sans text-[11px] font-medium tracking-normal ${
-                            isPro ? "text-[#B3A79A]" : "text-[#8B8175]"
+                      <>
+                        {strikePrice !== null ? (
+                          <p
+                            className={`text-[12px] font-medium line-through ${
+                              isPro ? "text-[#8B8175]" : "text-[#A69B8E]"
+                            }`}
+                          >
+                            {formatRupiah(strikePrice)}
+                          </p>
+                        ) : null}
+                        <p
+                          className={`display-number text-4xl ${
+                            isPro ? "text-[#FAF7F2]" : "text-[#1F1B18]"
                           }`}
                         >
-                          /{isYearly ? "tahun" : "bulan"}
-                        </span>
-                      </p>
+                          {formatRupiah(price)}
+                          <span
+                            className={`ml-1 font-sans text-[11px] font-medium tracking-normal ${
+                              isPro ? "text-[#B3A79A]" : "text-[#8B8175]"
+                            }`}
+                          >
+                            /{isYearly ? "tahun" : "bulan"}
+                          </span>
+                        </p>
+                      </>
                     )}
 
                     {isFree ? (

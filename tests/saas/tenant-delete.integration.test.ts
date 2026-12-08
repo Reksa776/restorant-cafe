@@ -379,6 +379,31 @@ before(async () => {
     },
   });
 
+  // --- Tenant A payroll (rate card + finalized-looking snapshot) -----------
+  await prisma.staffCompensation.create({
+    data: {
+      restaurantId: restA,
+      branchId: branchA,
+      userId: staffAId,
+      scheme: "MONTHLY",
+      baseRate: 3_100_000,
+      effectiveFrom: new Date("2026-01-01T00:00:00.000Z"),
+    },
+  });
+  await prisma.payrollRun.create({
+    data: {
+      restaurantId: restA,
+      branchId: branchA,
+      periodStart: new Date("2026-01-01T00:00:00.000Z"),
+      periodEnd: new Date("2026-01-31T00:00:00.000Z"),
+      status: "FINALIZED",
+      items: [],
+      createdByUserId: ownerAId,
+      finalizedByUserId: ownerAId,
+      finalizedAt: new Date(),
+    },
+  });
+
   // --- Tenant A accounting ---------------------------------------------
   const expenseCategoryA = await prisma.expenseCategory.create({
     data: { restaurantId: restA, name: "Operasional" },
@@ -670,6 +695,8 @@ describe("Permanent tenant delete integration", () => {
     assert.equal(result.counts.featureOverrides, 1);
     assert.equal(result.counts.saasInvoices, 1);
     assert.equal(result.counts.reservations, 1);
+    assert.equal(result.counts.payrollRuns, 1);
+    assert.equal(result.counts.staffCompensations, 1);
 
     // Tenant row and every related row are gone.
     assert.equal(
@@ -705,6 +732,14 @@ describe("Permanent tenant delete integration", () => {
     );
     assert.equal(
       await prisma.auditLog.count({ where: { restaurantId: restA } }),
+      0
+    );
+    assert.equal(
+      await prisma.payrollRun.count({ where: { restaurantId: restA } }),
+      0
+    );
+    assert.equal(
+      await prisma.staffCompensation.count({ where: { restaurantId: restA } }),
       0
     );
 

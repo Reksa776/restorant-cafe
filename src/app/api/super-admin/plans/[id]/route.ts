@@ -19,6 +19,22 @@ const PatchSchema = z
     description: z.string().trim().max(500).optional().nullable(),
     monthlyPrice: z.number().int().min(0).max(1_000_000_000).optional(),
     yearlyPrice: z.number().int().min(0).max(1_000_000_000).optional(),
+    // Display-only compare-at prices. null clears them; `undefined` leaves the
+    // stored value untouched, so editing other fields never resets them.
+    monthlyStrikePrice: z
+      .number()
+      .int()
+      .positive("Harga coret bulanan harus lebih besar dari 0")
+      .max(1_000_000_000)
+      .nullable()
+      .optional(),
+    yearlyStrikePrice: z
+      .number()
+      .int()
+      .positive("Harga coret tahunan harus lebih besar dari 0")
+      .max(1_000_000_000)
+      .nullable()
+      .optional(),
     maxOutlets: z.number().int().min(0).max(10_000).optional().nullable(),
     addonBranchMonthly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),
     addonBranchYearly: z.number().int().min(0).max(1_000_000_000).optional().nullable(),

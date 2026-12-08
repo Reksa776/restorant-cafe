@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ValidationError } from "@/lib/errors";
+import {
+  ForbiddenError,
+  UnauthorizedError,
+  ValidationError,
+} from "@/lib/errors";
+import { isSuperAdminRole } from "@/lib/superadmin";
 import {
   addDays,
   daysRemaining,
@@ -925,12 +930,65 @@ function normalizeFeatures(input: unknown): SaasPlanFeature[] {
   return out.slice(0, 30);
 }
 
+/**
+ * Defense in depth for the plan catalog writes: the route already ran
+ * `requireSuperAdmin()`, but a future caller must not be able to edit prices
+ * (or strike prices) from a tenant account. `actorId` is optional only for
+ * internal calls that predate the guard (seed/migration).
+ */
+async function assertPlanEditor(actorId?: string): Promise<void> {
+  if (!actorId) return;
+  const actor = await prisma.user.findUnique({
+    where: { id: actorId },
+    select: { role: true, isActive: true },
+  });
+  if (!actor || !actor.isActive) {
+    throw new UnauthorizedError("Sesi sudah berakhir, silakan masuk kembali");
+  }
+  if (!isSuperAdminRole(actor.role)) {
+    throw new ForbiddenError(
+      "Hanya akun SUPER_ADMIN yang dapat mengubah daftar harga paket"
+    );
+  }
+}
+
+/**
+ * Harga coret (compare-at) is DISPLAY ONLY.
+ *
+ * null/undefined = no strikethrough. A provided value must be a positive
+ * integer strictly greater than the ACTIVE price of the same cycle: a lower or
+ * equal value would mislead visitors, so it is rejected with a 400 by the API.
+ * This value is never read by checkout, invoices, proration or gateway payloads.
+ */
+function strikePriceFor(
+  strike: number | null | undefined,
+  activePrice: number,
+  cycleLabel: string
+): number | null {
+  if (strike === undefined || strike === null) return null;
+  const value = roundRupiah(strike);
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new ValidationError(
+      `Harga coret ${cycleLabel} harus bilangan bulat lebih besar dari 0.`
+    );
+  }
+  if (value <= activePrice) {
+    throw new ValidationError(
+      `Harga coret ${cycleLabel} harus lebih besar dari harga aktif (${activePrice}).`
+    );
+  }
+  return value;
+}
+
 export interface PlanInput {
   code: string;
   name: string;
   description?: string | null;
   monthlyPrice: number;
   yearlyPrice: number;
+  /** Optional display-only compare-at prices (integer Rupiah). */
+  monthlyStrikePrice?: number | null;
+  yearlyStrikePrice?: number | null;
   /** LEGACY. Ignored: every plan bundles exactly one branch. */
   maxOutlets?: number | null;
   /** Rupiah per extra branch per cycle. null = use the built-in default. */
@@ -951,6 +1009,7 @@ export async function listSaasPlans(): Promise<ResolvedPlan[]> {
 }
 
 export async function createSaasPlan(input: PlanInput, actorId?: string) {
+  await assertPlanEditor(actorId);
   const code = input.code.trim().toUpperCase();
   if (!/^[A-Z0-9_]{2,24}$/.test(code)) {
     throw new ValidationError(
@@ -962,14 +1021,29 @@ export async function createSaasPlan(input: PlanInput, actorId?: string) {
     throw new ValidationError("Isi minimal satu fasilitas paket.");
   }
 
+  const monthlyPrice = roundRupiah(input.monthlyPrice);
+  const yearlyPrice = roundRupiah(input.yearlyPrice);
+  const monthlyStrikePrice = strikePriceFor(
+    input.monthlyStrikePrice,
+    monthlyPrice,
+    "bulanan"
+  );
+  const yearlyStrikePrice = strikePriceFor(
+    input.yearlyStrikePrice,
+    yearlyPrice,
+    "tahunan"
+  );
+
   try {
     const row = await prisma.saaSPlan.create({
       data: {
         code,
         name: input.name.trim(),
         description: input.description?.trim() || null,
-        monthlyPrice: roundRupiah(input.monthlyPrice),
-        yearlyPrice: roundRupiah(input.yearlyPrice),
+        monthlyPrice,
+        yearlyPrice,
+        monthlyStrikePrice,
+        yearlyStrikePrice,
         // 1 bundled branch per plan, always. Add-ons are the only extra.
         maxOutlets: 1,
         includedBranches: 1,
@@ -997,6 +1071,8 @@ export async function createSaasPlan(input: PlanInput, actorId?: string) {
         name: row.name,
         monthlyPrice: row.monthlyPrice,
         yearlyPrice: row.yearlyPrice,
+        monthlyStrikePrice: row.monthlyStrikePrice,
+        yearlyStrikePrice: row.yearlyStrikePrice,
         includedBranches: 1,
         addonBranchMonthly: row.addonBranchMonthly,
         addonBranchYearly: row.addonBranchYearly,
@@ -1017,6 +1093,7 @@ export async function updateSaasPlan(
   input: Partial<PlanInput>,
   actorId?: string
 ) {
+  await assertPlanEditor(actorId);
   const row = await prisma.saaSPlan.findUnique({ where: { id } });
   if (!row) throw new ValidationError("Paket tidak ditemukan.");
 
@@ -1025,11 +1102,63 @@ export async function updateSaasPlan(
   if (input.description !== undefined) {
     data.description = input.description?.trim() || null;
   }
-  if (input.monthlyPrice !== undefined) {
-    data.monthlyPrice = roundRupiah(input.monthlyPrice);
+
+  // Prices this update will leave in place, used to validate a strike price
+  // against the ACTIVE price of the same cycle (never across cycles).
+  const nextMonthlyPrice =
+    input.monthlyPrice !== undefined
+      ? roundRupiah(input.monthlyPrice)
+      : row.monthlyPrice;
+  const nextYearlyPrice =
+    input.yearlyPrice !== undefined
+      ? roundRupiah(input.yearlyPrice)
+      : row.yearlyPrice;
+
+  if (input.monthlyPrice !== undefined) data.monthlyPrice = nextMonthlyPrice;
+  if (input.yearlyPrice !== undefined) data.yearlyPrice = nextYearlyPrice;
+
+  if (input.monthlyStrikePrice !== undefined) {
+    data.monthlyStrikePrice = strikePriceFor(
+      input.monthlyStrikePrice,
+      nextMonthlyPrice,
+      "bulanan"
+    );
   }
-  if (input.yearlyPrice !== undefined) {
-    data.yearlyPrice = roundRupiah(input.yearlyPrice);
+  if (input.yearlyStrikePrice !== undefined) {
+    data.yearlyStrikePrice = strikePriceFor(
+      input.yearlyStrikePrice,
+      nextYearlyPrice,
+      "tahunan"
+    );
+  }
+
+  // Raising the active price above an existing strike price is refused rather
+  // than silently leaving a misleading compare-at number on the public page.
+  const effectiveMonthlyStrike =
+    input.monthlyStrikePrice !== undefined
+      ? (data.monthlyStrikePrice as number | null)
+      : row.monthlyStrikePrice;
+  if (
+    effectiveMonthlyStrike !== null &&
+    effectiveMonthlyStrike !== undefined &&
+    effectiveMonthlyStrike <= nextMonthlyPrice
+  ) {
+    throw new ValidationError(
+      "Harga coret bulanan harus lebih besar dari harga aktif. Kosongkan atau perbarui harga coret terlebih dahulu."
+    );
+  }
+  const effectiveYearlyStrike =
+    input.yearlyStrikePrice !== undefined
+      ? (data.yearlyStrikePrice as number | null)
+      : row.yearlyStrikePrice;
+  if (
+    effectiveYearlyStrike !== null &&
+    effectiveYearlyStrike !== undefined &&
+    effectiveYearlyStrike <= nextYearlyPrice
+  ) {
+    throw new ValidationError(
+      "Harga coret tahunan harus lebih besar dari harga aktif. Kosongkan atau perbarui harga coret terlebih dahulu."
+    );
   }
   // The request may still send maxOutlets (older clients); it is ignored and
   // the plan stays at one bundled branch.
@@ -1071,6 +1200,8 @@ export async function updateSaasPlan(
         name: row.name,
         monthlyPrice: row.monthlyPrice,
         yearlyPrice: row.yearlyPrice,
+        monthlyStrikePrice: row.monthlyStrikePrice,
+        yearlyStrikePrice: row.yearlyStrikePrice,
         addonBranchMonthly: row.addonBranchMonthly,
         addonBranchYearly: row.addonBranchYearly,
         maxStaff: row.maxStaff,
@@ -1080,6 +1211,8 @@ export async function updateSaasPlan(
         name: updated.name,
         monthlyPrice: updated.monthlyPrice,
         yearlyPrice: updated.yearlyPrice,
+        monthlyStrikePrice: updated.monthlyStrikePrice,
+        yearlyStrikePrice: updated.yearlyStrikePrice,
         addonBranchMonthly: updated.addonBranchMonthly,
         addonBranchYearly: updated.addonBranchYearly,
         maxStaff: updated.maxStaff,

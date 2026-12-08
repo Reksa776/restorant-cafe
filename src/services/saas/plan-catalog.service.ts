@@ -44,6 +44,9 @@ export interface SaasPlanFeature {
 export interface ResolvedPlan extends PlanDefinition {
   id: string;
   description: string | null;
+  /** Harga coret display-only; NULL = tidak ditampilkan. */
+  monthlyStrikePrice: number | null;
+  yearlyStrikePrice: number | null;
   /** Bundled branches — always 1. */
   includedBranches: number;
   /** LEGACY outlet cap; mirrors `includedBranches`. Never used for quota. */
@@ -186,6 +189,8 @@ export function toResolvedPlan(row: {
   features: Prisma.JsonValue;
   isActive: boolean;
   sortOrder: number;
+  monthlyStrikePrice?: number | null;
+  yearlyStrikePrice?: number | null;
 }): ResolvedPlan {
   const fallback = PLAN_CATALOG[row.code as PlanCode];
   // An unreadable/empty feature list must never silently revoke every
@@ -216,6 +221,8 @@ export function toResolvedPlan(row: {
       highlights.length > 0 ? highlights : (fallback?.highlights ?? []),
     id: row.id,
     description: row.description,
+    monthlyStrikePrice: row.monthlyStrikePrice ?? null,
+    yearlyStrikePrice: row.yearlyStrikePrice ?? null,
     includedBranches: INCLUDED_BRANCHES,
     maxOutlets: INCLUDED_BRANCHES,
     isActive: row.isActive,
@@ -239,6 +246,8 @@ export async function resolvePlanCatalog(): Promise<Record<string, ResolvedPlan>
       ...plan,
       id: `default-${code}`,
       description: plan.tagline,
+      monthlyStrikePrice: null,
+      yearlyStrikePrice: null,
       includedBranches: INCLUDED_BRANCHES,
       maxOutlets: defaultMaxOutlets(),
       isActive: true,
@@ -271,6 +280,9 @@ export interface PublicPlan {
   tagline: string;
   monthlyPrice: number;
   yearlyPrice: number;
+  /** Harga coret display-only (NULL / <= harga aktif = tidak dirender). */
+  monthlyStrikePrice: number | null;
+  yearlyStrikePrice: number | null;
   maxOutlets: number | null;
   maxStaff: number | null;
   maxTransactionsPerMonth: number | null;
@@ -298,6 +310,8 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
       tagline: plan.tagline,
       monthlyPrice: plan.monthlyPrice,
       yearlyPrice: plan.yearlyPrice,
+      monthlyStrikePrice: plan.monthlyStrikePrice,
+      yearlyStrikePrice: plan.yearlyStrikePrice,
       maxOutlets: plan.maxOutlets,
       maxStaff: plan.maxStaff,
       maxTransactionsPerMonth: plan.maxTransactionsPerMonth,
@@ -314,6 +328,8 @@ export async function getPublicPlans(): Promise<PublicPlan[]> {
         tagline: plan.tagline,
         monthlyPrice: plan.monthlyPrice,
         yearlyPrice: plan.yearlyPrice,
+        monthlyStrikePrice: null,
+        yearlyStrikePrice: null,
         maxOutlets: defaultMaxOutlets(),
         maxStaff: plan.maxStaff,
         maxTransactionsPerMonth: plan.maxTransactionsPerMonth,
