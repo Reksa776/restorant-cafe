@@ -18,6 +18,31 @@ export interface AttendanceRecord {
   branch: { id: string; name: string; code: string } | null;
 }
 
+export interface AttendanceSummaryRow {
+  userId: string;
+  userName: string;
+  userRole: string;
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  presentDays: number;
+  totalWorkedMinutes: number;
+  openSessions: number;
+}
+
+export interface AttendanceSummary {
+  from: string;
+  to: string;
+  branch: { id: string; name: string; code: string };
+  rows: AttendanceSummaryRow[];
+  totals: {
+    staffCount: number;
+    presentDays: number;
+    totalWorkedMinutes: number;
+    openSessions: number;
+  };
+}
+
 export const attendanceService = {
   async getMine(): Promise<{
     today: AttendanceRecord | null;
@@ -41,6 +66,17 @@ export const attendanceService = {
       pin,
       notes: notes || undefined,
     });
+    return response.data.data;
+  },
+
+  /** Admin monthly/date-range recap for one branch (aggregated server-side). */
+  async getSummary(params: {
+    branchId: string;
+    from: string;
+    to: string;
+    userId?: string;
+  }): Promise<AttendanceSummary> {
+    const response = await api.get("/attendance/summary", { params });
     return response.data.data;
   },
 

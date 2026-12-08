@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   CalendarCheck,
   Clock,
+  Download,
   Loader2,
   LogIn,
   LogOut,
@@ -14,6 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   EmptyStateCard,
   PageHeader,
@@ -28,7 +36,11 @@ import {
   attendanceService,
   type AttendanceRecord,
   type AttendanceStatus,
+  type AttendanceSummary,
 } from "@/services/attendance.service";
+import { useBranchContext } from "@/hooks/use-branch-context";
+import { useUserRole } from "@/hooks/use-user-role";
+import { userService } from "@/services/shift.service";
 
 // ============================================================
 // ABSENSI — papan jam kehadiran karyawan.
@@ -67,6 +79,31 @@ function durasi(masuk: string, pulang: string | null, now: number): string {
   return `${hours} jam ${minutes} menit`;
 }
 
+function dateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function monthStartValue(): string {
+  const now = new Date();
+  return dateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+}
+
+const ROLE_LABEL: Record<string, string> = {
+  ADMIN: "Admin",
+  CASHIER: "Kasir",
+  KITCHEN: "Dapur",
+};
+
+function formatMinutes(total: number): string {
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  if (hours === 0) return `${minutes} menit`;
+  return `${hours} jam ${minutes} menit`;
+}
+
 export default function AttendancePage() {
   const [today, setToday] = useState<AttendanceRecord | null>(null);
   const [items, setItems] = useState<AttendanceRecord[]>([]);
@@ -78,6 +115,23 @@ export default function AttendancePage() {
   // and never stored in localStorage or any global state.
   const [pin, setPin] = useState("");
   const pinValid = /^\d{4,6}$/.test(pin);
+
+  // Admin recap. The server independently enforces ADMIN + branch scope, so
+  // hiding the section here is only a presentation choice.
+  const { role } = useUserRole();
+  const isAdmin = role === "ADMIN";
+  const { branchId: currentBranchId, branches } = useBranchContext();
+  const [staff, setStaff] = useState<
+    Array<{ id: string; name: string; role: string }>
+  >([]);
+  const [selectedRecapBranchId, setSelectedRecapBranchId] = useState("");
+  const [recapFrom, setRecapFrom] = useState(monthStartValue);
+  const [recapTo, setRecapTo] = useState(() => dateInputValue(new Date()));
+  const [recapUserId, setRecapUserId] = useState("ALL");
+  const [summary, setSummary] = useState<AttendanceSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   // Jam berjalan untuk durasi shift & jam besar di kartu absen.
   const [now, setNow] = useState(() => Date.now());
@@ -106,7 +160,111 @@ export default function AttendancePage() {
     void load();
   }, [load]);
 
-  const summary = useMemo(() => {
+  // Default to the active branch (or the first assigned one) without a
+  // setState-in-effect cascade; an explicit selection always wins.
+  const recapBranchId =
+    (selectedRecapBranchId &&
+    branches.some((b) => b.id === selectedRecapBranchId)
+      ? selectedRecapBranchId
+      : "") ||
+    (currentBranchId && branches.some((b) => b.id === currentBranchId)
+      ? currentBranchId
+      : branches[0]?.id ?? "");
+
+  // Staff list for the optional per-employee filter (ADMIN endpoint).
+  useEffect(() => {
+    if (!isAdmin) return;
+    userService
+      .listUsers()
+      .then(({ items }) =>
+        setStaff(items.map(({ id, name, role: staffRole }) => ({
+          id,
+          name,
+          role: staffRole,
+        })))
+      )
+      .catch(() => {});
+  }, [isAdmin]);
+
+  const loadSummary = useCallback(async () => {
+    if (!isAdmin || !recapBranchId) return;
+    if (!recapFrom || !recapTo || recapFrom > recapTo) return;
+    setSummaryLoading(true);
+    setSummaryError(null);
+    try {
+      const data = await attendanceService.getSummary({
+        branchId: recapBranchId,
+        from: recapFrom,
+        to: recapTo,
+        userId: recapUserId === "ALL" ? undefined : recapUserId,
+      });
+      setSummary(data);
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      setSummary(null);
+      setSummaryError(message || "Gagal memuat rekap absensi");
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [isAdmin, recapBranchId, recapFrom, recapTo, recapUserId]);
+
+  useEffect(() => {
+    // Defer past the effect body so the fetch does not synchronously set state
+    // (keeps the React compiler's cascading-render check clean).
+    let active = true;
+    const run = async () => {
+      await Promise.resolve();
+      if (active) await loadSummary();
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [loadSummary]);
+
+  const exportSummary = async () => {
+    if (!recapBranchId || recapFrom > recapTo) return;
+    setExporting(true);
+    try {
+      const params = new URLSearchParams({
+        branchId: recapBranchId,
+        from: recapFrom,
+        to: recapTo,
+      });
+      if (recapUserId !== "ALL") params.set("userId", recapUserId);
+
+      const response = await fetch(
+        `/api/attendance/summary/export?${params.toString()}`,
+        {
+          credentials: "same-origin",
+          headers: { "x-branch-id": recapBranchId },
+        }
+      );
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.message || "Gagal mengekspor rekap absensi");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rekap-absensi-${summary?.branch.code ?? "cabang"}-${recapFrom}-${recapTo}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Gagal mengekspor rekap absensi"
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const personalSummary = useMemo(() => {
     const hadir = items.filter((row) => row.clockInAt).length;
     const izin = items.filter((row) => row.status === "ON_LEAVE").length;
     const tanpaPulang = items.filter(
@@ -151,6 +309,9 @@ export default function AttendancePage() {
 
   const sudahPulang = Boolean(today?.clockOutAt);
   const sedangBertugas = Boolean(today && !today.clockOutAt);
+  const recapBranch = branches.find((b) => b.id === recapBranchId) ?? null;
+  const recapStaff = staff.find((s) => s.id === recapUserId) ?? null;
+  const recapRangeValid = Boolean(recapFrom && recapTo && recapFrom <= recapTo);
 
   return (
     <div className="space-y-6">
@@ -175,21 +336,21 @@ export default function AttendancePage() {
       <SummaryStatGrid columns={3}>
         <StatCard
           label="Hari Tercatat"
-          value={String(summary.hadir)}
+          value={String(personalSummary.hadir)}
           hint="Dari 30 hari terakhir"
           tone="emerald"
         />
         <StatCard
           label="Izin / Cuti"
-          value={String(summary.izin)}
+          value={String(personalSummary.izin)}
           hint="Absensi yang disetujui pemilik"
           tone="indigo"
         />
         <StatCard
           label="Belum Absen Pulang"
-          value={String(summary.tanpaPulang)}
+          value={String(personalSummary.tanpaPulang)}
           hint="Hari sebelumnya tanpa jam pulang"
-          tone={summary.tanpaPulang > 0 ? "amber" : "slate"}
+          tone={personalSummary.tanpaPulang > 0 ? "amber" : "slate"}
         />
       </SummaryStatGrid>
 
@@ -333,6 +494,200 @@ export default function AttendancePage() {
           </div>
         </div>
       </SectionCard>
+
+      {isAdmin ? (
+        <SectionCard
+          title="Rekap Absensi"
+          description="Agregasi per staf dari catatan absensi cabang yang dipilih. Total jam hanya menghitung sesi yang sudah absen pulang; sesi terbuka dihitung terpisah."
+          action={
+            <Button
+              variant="outline"
+              onClick={() => void exportSummary()}
+              disabled={exporting || !recapBranchId || !recapRangeValid}
+            >
+              {exporting ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              Export CSV
+            </Button>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="recap-from">Dari</Label>
+              <Input
+                id="recap-from"
+                type="date"
+                value={recapFrom}
+                max={recapTo}
+                onChange={(event) => setRecapFrom(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="recap-to">Sampai</Label>
+              <Input
+                id="recap-to"
+                type="date"
+                value={recapTo}
+                min={recapFrom}
+                onChange={(event) => setRecapTo(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Cabang</Label>
+              <Select
+                value={recapBranchId}
+                onValueChange={(value) =>
+                  setSelectedRecapBranchId(value ?? "")
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Pilih cabang">
+                    {recapBranch
+                      ? `${recapBranch.name} (${recapBranch.code})`
+                      : "Pilih cabang"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {branches.map((branch) => (
+                    <SelectItem key={branch.id} value={branch.id}>
+                      {branch.name} ({branch.code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Staf (opsional)</Label>
+              <Select
+                value={recapUserId}
+                onValueChange={(value) => setRecapUserId(value ?? "ALL")}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {recapUserId === "ALL"
+                      ? "Semua staf"
+                      : recapStaff?.name ?? "Semua staf"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Semua staf</SelectItem>
+                  {staff.map((member) => (
+                    <SelectItem key={member.id} value={member.id}>
+                      {member.name} — {ROLE_LABEL[member.role] ?? member.role}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="mt-5">
+            {!recapRangeValid ? (
+              <p className="rounded-lg bg-[#FBECEB] px-3 py-2 text-xs text-[#8E2E2B]">
+                Tanggal mulai tidak boleh setelah tanggal akhir.
+              </p>
+            ) : summaryLoading ? (
+              <div className="flex items-center justify-center py-10 text-[#8B8175]">
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </div>
+            ) : summaryError ? (
+              <p className="rounded-lg bg-[#FBECEB] px-3 py-2 text-xs text-[#8E2E2B]">
+                {summaryError}
+              </p>
+            ) : !summary || summary.rows.length === 0 ? (
+              <p className="rounded-lg bg-[#F4EFE6]/70 px-3 py-4 text-center text-xs text-[#6E655D]">
+                Belum ada absensi pada rentang tanggal ini.
+              </p>
+            ) : (
+              <>
+                <div className="overflow-x-auto rounded-lg border border-[#EFE8DC]">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-[#EFE8DC] text-left text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                        <th className="px-4 py-3">Staf</th>
+                        <th className="px-4 py-3">Hadir</th>
+                        <th className="px-4 py-3">Total Jam Kerja</th>
+                        <th className="px-4 py-3">Sesi Belum Pulang</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.rows.map((row) => (
+                        <tr
+                          key={row.userId}
+                          className="border-b border-[#F4EFE6] last:border-0"
+                        >
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-[#1F1B18]">
+                              {row.userName}
+                            </p>
+                            <p className="text-[11px] text-[#8B8175]">
+                              {ROLE_LABEL[row.userRole] ?? row.userRole}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-[#1F1B18]">
+                            {row.presentDays} hari
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-[#1F1B18]">
+                            {formatMinutes(row.totalWorkedMinutes)}
+                          </td>
+                          <td className="px-4 py-3">
+                            {row.openSessions > 0 ? (
+                              <StatusBadge
+                                label={`${row.openSessions} sesi`}
+                                tone="warning"
+                              />
+                            ) : (
+                              <span className="text-[#8B8175]">Tidak ada</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-lg border border-[#EFE8DC] bg-[#FBF9F5] px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                      Staf tercatat
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#1F1B18]">
+                      {summary.totals.staffCount}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#EFE8DC] bg-[#FBF9F5] px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                      Total hari hadir
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#1F1B18]">
+                      {summary.totals.presentDays}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#EFE8DC] bg-[#FBF9F5] px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                      Total jam kerja
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#1F1B18]">
+                      {formatMinutes(summary.totals.totalWorkedMinutes)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#EFE8DC] bg-[#FBF9F5] px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                      Sesi belum pulang
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#1F1B18]">
+                      {summary.totals.openSessions}
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </SectionCard>
+      ) : null}
 
       <SectionCard
         title="Riwayat Kehadiran Saya"

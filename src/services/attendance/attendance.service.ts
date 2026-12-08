@@ -8,11 +8,13 @@ import {
   ValidationError,
 } from "@/lib/errors";
 import {
+  assertBranchInScope,
   effectiveWriteBranchId,
   type AuthenticatedContext,
 } from "@/lib/auth-helpers";
 import { requireFeature } from "@/services/billing/feature-entitlement.service";
 import { auditService } from "@/services/audit/audit.service";
+import { buildCsv } from "@/lib/csv";
 
 // ============================================================
 // ABSENSI KARYAWAN (server-side)
@@ -212,6 +214,35 @@ export interface AttendancePinDto {
   updatedAt: string;
 }
 
+/** One staff member's aggregate for a branch + date range. */
+export interface AttendanceSummaryRow {
+  userId: string;
+  userName: string;
+  userRole: string;
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  /** Days with status PRESENT or LATE (ABSENT/ON_LEAVE never count). */
+  presentDays: number;
+  /** Closed sessions only — an open session contributes no minutes. */
+  totalWorkedMinutes: number;
+  /** Sessions with a clock-in but no clock-out (PRESENT/LATE only). */
+  openSessions: number;
+}
+
+export interface AttendanceSummary {
+  from: string;
+  to: string;
+  branch: { id: string; name: string; code: string };
+  rows: AttendanceSummaryRow[];
+  totals: {
+    staffCount: number;
+    presentDays: number;
+    totalWorkedMinutes: number;
+    openSessions: number;
+  };
+}
+
 const includeBranch = {
   branch: { select: { id: true, name: true, code: true } },
 } as const;
@@ -236,6 +267,75 @@ function toDto(row: AttendanceRow): AttendanceDto {
     notes: row.notes,
     branch: row.branch,
   };
+}
+
+// ============================================================
+// REKAP ABSENSI (admin, per branch + date range)
+//
+// Reads the EXISTING Attendance rows only — no summary table is created and
+// the clock-in/clock-out paths above are untouched. Every query is filtered
+// by restaurantId AND by the requested branchId (validated against the user's
+// branch access), so a tenant can never read another tenant's attendance.
+// PIN data is never joined, selected, returned or exported.
+// ============================================================
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_SUMMARY_DAYS = 366;
+
+function parseDateOnly(value: string, label: string): Date {
+  if (!DATE_ONLY_RE.test(value)) {
+    throw new ValidationError(`${label} harus berformat YYYY-MM-DD`);
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
+    throw new ValidationError(`${label} bukan tanggal yang valid`);
+  }
+  return date;
+}
+
+/** Default range = current month to date (server local calendar). */
+export function defaultAttendanceSummaryRange(now: Date = new Date()): {
+  from: string;
+  to: string;
+} {
+  const firstOfMonth = new Date(
+    Date.UTC(now.getFullYear(), now.getMonth(), 1)
+  );
+  return { from: dateKey(firstOfMonth), to: dateKey(workDateOf(now)) };
+}
+
+function isPresentStatus(status: string): boolean {
+  return status === "PRESENT" || status === "LATE";
+}
+
+/**
+ * CSV text for a summary. Uses the shared `buildCsv` helper, so text cells
+ * starting with `=`, `+`, `-` or `@` are prefixed with `'` (formula-injection
+ * guard) and Excel receives a UTF-8 BOM + CRLF. No PIN field is included.
+ */
+export function buildAttendanceSummaryCsv(summary: AttendanceSummary): string {
+  const header = [
+    "Cabang",
+    "Kode Cabang",
+    "Staf",
+    "Peran",
+    "Hadir (hari)",
+    "Total Jam Kerja",
+    "Sesi Belum Pulang",
+  ];
+  const rows = summary.rows.map((row) => [
+    row.branchName,
+    row.branchCode,
+    row.userName,
+    row.userRole,
+    row.presentDays,
+    (row.totalWorkedMinutes / 60).toFixed(2),
+    row.openSessions,
+  ]);
+  return buildCsv(header, rows);
 }
 
 async function createClockIn(
@@ -351,6 +451,135 @@ export const attendanceService = {
       take,
     });
     return rows.map((row) => toDto(row as AttendanceRow));
+  },
+
+  /**
+   * Admin recap for ONE branch and a date range, aggregated per staff.
+   *
+   * - `branchId` is REQUIRED and validated with `assertBranchInScope`, which
+   *   proves it belongs to the caller's restaurant and (for branch-scoped
+   *   staff) to their assignments.
+   * - `from`/`to` default to the current month; `to` is inclusive.
+   * - Only closed sessions add to `totalWorkedMinutes`; open sessions are
+   *   counted separately so they are never silently reported as 0 hours.
+   * - No `attendancePin` join/select exists here: PIN and pinHash cannot leak.
+   */
+  async getSummary(
+    ctx: AuthenticatedContext,
+    input: {
+      branchId: string;
+      from?: string | null;
+      to?: string | null;
+      userId?: string | null;
+    }
+  ): Promise<AttendanceSummary> {
+    if (ctx.role !== "ADMIN") {
+      throw new ForbiddenError("Rekap absensi hanya dapat dibuka oleh admin");
+    }
+
+    const branchId = (input.branchId || "").trim();
+    if (!branchId) {
+      throw new ValidationError("Cabang wajib dipilih untuk rekap absensi");
+    }
+    await assertBranchInScope(ctx, branchId);
+
+    const defaults = defaultAttendanceSummaryRange();
+    const from = parseDateOnly(input.from || defaults.from, "Tanggal mulai");
+    const to = parseDateOnly(input.to || defaults.to, "Tanggal akhir");
+    if (from > to) {
+      throw new ValidationError("Tanggal mulai tidak boleh setelah tanggal akhir");
+    }
+    if ((to.getTime() - from.getTime()) / 86_400_000 + 1 > MAX_SUMMARY_DAYS) {
+      throw new ValidationError(
+        `Rentang rekap maksimal ${MAX_SUMMARY_DAYS} hari`
+      );
+    }
+
+    const userId = input.userId?.trim() || null;
+    if (userId) {
+      const staff = await prisma.user.findFirst({
+        where: { id: userId, restaurantId: ctx.restaurantId },
+        select: { id: true },
+      });
+      if (!staff) throw new NotFoundError("Staf tidak ditemukan");
+    }
+
+    const [branch, rows] = await Promise.all([
+      prisma.branch.findFirst({
+        where: { id: branchId, restaurantId: ctx.restaurantId },
+        select: { id: true, name: true, code: true },
+      }),
+      prisma.attendance.findMany({
+        where: {
+          restaurantId: ctx.restaurantId,
+          branchId,
+          workDate: { gte: from, lte: to },
+          ...(userId ? { userId } : {}),
+        },
+        select: {
+          userId: true,
+          status: true,
+          clockInAt: true,
+          clockOutAt: true,
+          user: { select: { name: true, role: true } },
+        },
+      }),
+    ]);
+    if (!branch) throw new ForbiddenError("Cabang tidak ditemukan");
+
+    const byUser = new Map<string, AttendanceSummaryRow>();
+    for (const row of rows) {
+      let acc = byUser.get(row.userId);
+      if (!acc) {
+        acc = {
+          userId: row.userId,
+          userName: row.user.name,
+          userRole: row.user.role,
+          branchId: branch.id,
+          branchName: branch.name,
+          branchCode: branch.code,
+          presentDays: 0,
+          totalWorkedMinutes: 0,
+          openSessions: 0,
+        };
+        byUser.set(row.userId, acc);
+      }
+
+      if (isPresentStatus(row.status)) {
+        acc.presentDays += 1;
+        if (row.clockOutAt) {
+          const minutes = Math.round(
+            (row.clockOutAt.getTime() - row.clockInAt.getTime()) / 60_000
+          );
+          acc.totalWorkedMinutes += Math.max(0, minutes);
+        } else {
+          acc.openSessions += 1;
+        }
+      }
+    }
+
+    const summaryRows = [...byUser.values()].sort((a, b) =>
+      a.userName.localeCompare(b.userName, "id")
+    );
+
+    return {
+      from: dateKey(from),
+      to: dateKey(to),
+      branch,
+      rows: summaryRows,
+      totals: {
+        staffCount: summaryRows.length,
+        presentDays: summaryRows.reduce((sum, row) => sum + row.presentDays, 0),
+        totalWorkedMinutes: summaryRows.reduce(
+          (sum, row) => sum + row.totalWorkedMinutes,
+          0
+        ),
+        openSessions: summaryRows.reduce(
+          (sum, row) => sum + row.openSessions,
+          0
+        ),
+      },
+    };
   },
 
   /**
