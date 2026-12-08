@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Loader2, Printer } from "lucide-react";
 import { orderService, type Order } from "@/services/order.service";
 import { OrderReceipt } from "@/components/admin/orders/print-bill-dialog";
 import { printReceiptSmart } from "@/lib/desktop-bridge";
+import {
+  isAutoPrintRequested,
+  shouldAutoPrintReceipt,
+} from "@/lib/receipt-autoprint";
 import { Button } from "@/components/ui/button";
 
 // ============================================================
@@ -19,6 +23,11 @@ import { Button } from "@/components/ui/button";
 // Auth + isolasi tenant ditangani server: halaman berada di bawah /admin dan
 // data diambil lewat /api/orders/by-number/[orderNumber] yang memfilter
 // restaurantId dari sesi (dan branchId untuk staf yang di-scope cabang).
+//
+// `?autoprint=1` (dibuka kasir tepat setelah pembayaran sukses) memicu
+// window.print() TEPAT SEKALI, setelah struk selesai dirender. Halaman ini
+// tidak pernah memanggil window.close() sendiri dan tetap bisa dibuka sebagai
+// pratinjau biasa tanpa mencetak.
 // ============================================================
 
 export default function OrderReceiptPage({
@@ -33,6 +42,10 @@ export default function OrderReceiptPage({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [autoPrintRequested, setAutoPrintRequested] = useState(false);
+  // One-shot guard: survives re-renders and React StrictMode's double effect,
+  // so the thermal printer never receives the same bill twice.
+  const autoPrintedRef = useRef(false);
 
   // Deferred past the effect body so React never sees a synchronous setState
   // inside an effect (same pattern as the order detail page).
@@ -43,6 +56,11 @@ export default function OrderReceiptPage({
       if (cancelled) return;
       setMounted(true);
       setOrderNumber(num);
+      setAutoPrintRequested(
+        isAutoPrintRequested(
+          new URLSearchParams(window.location.search).get("autoprint")
+        )
+      );
     })();
     return () => {
       cancelled = true;
@@ -74,6 +92,27 @@ export default function OrderReceiptPage({
       cancelled = true;
     };
   }, [orderNumber]);
+
+  // Print once the receipt is actually rendered. The ref is marked only when the
+  // timer fires (not when it is scheduled), and the cleanup clears only an
+  // un-fired timer — so StrictMode's mount → cleanup → mount still prints once.
+  const receiptReady = state === "loaded" && order !== null;
+  useEffect(() => {
+    if (
+      !shouldAutoPrintReceipt({
+        requested: autoPrintRequested,
+        ready: receiptReady,
+        alreadyPrinted: autoPrintedRef.current,
+      })
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      autoPrintedRef.current = true;
+      window.print();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [autoPrintRequested, receiptReady]);
 
   if (state === "loading") {
     return (

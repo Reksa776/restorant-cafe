@@ -11,7 +11,9 @@ import {
   type NormalizedApiError,
 } from "@/lib/api-error-handler";
 import { KitchenBoard } from "@/components/admin/kitchen/kitchen-board";
-import { Loader2, AlertCircle, RefreshCw, ChefHat } from "lucide-react";
+import { KitchenPriorityPanel } from "@/components/admin/kitchen/kitchen-priority-panel";
+import { selectKitchenPriority } from "@/lib/kitchen-priority";
+import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatusBadge } from "@/components/ui/saas-surface";
 
@@ -114,6 +116,12 @@ export default function KitchenPage() {
     );
   }
 
+  // Server-based "now" shared by the priority panel and the kanban tickets.
+  const serverNowMs = nowMs + serverOffsetMs;
+  // One order to cook next: the active order that has waited the longest.
+  // Picked from the already-loaded list — no extra fetch.
+  const priority = selectKitchenPriority(orders, serverNowMs);
+
   return (
     <div className="flex h-[calc(100dvh-11rem)] min-h-[520px] flex-col gap-3">
       <PageHeader
@@ -122,6 +130,10 @@ export default function KitchenPage() {
         description="Pesanan yang perlu dimasak dan disajikan. Tekan tombol besar di setiap pesanan setelah selesai."
         actions={
           <>
+            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+              <RefreshCw className="h-3 w-3" />
+              Diperbarui otomatis setiap ada pesanan baru
+            </span>
             <StatusBadge
               label={`${orders.length} pesanan aktif`}
               tone={orders.length > 0 ? "warning" : "success"}
@@ -134,16 +146,12 @@ export default function KitchenPage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 ring-1 ring-emerald-100">
-        <ChefHat className="h-3.5 w-3.5" />
-        Layar ini diperbarui otomatis setiap ada pesanan baru — tidak perlu
-        menyegarkan halaman.
-      </div>
+      <KitchenPriorityPanel priority={priority} onActionDone={loadOrders} />
 
       <div className="min-h-0 flex-1">
         <KitchenBoard
           orders={orders}
-          nowMs={nowMs + serverOffsetMs}
+          nowMs={serverNowMs}
           onActionDone={loadOrders}
         />
       </div>

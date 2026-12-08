@@ -570,6 +570,8 @@ export function PrintBillDialog({
   onOpenChange,
   autoPrint = false,
   receiptHref,
+  receiptAutoPrintHref,
+  popupBlocked = false,
 }: {
   order: Order | null;
   open: boolean;
@@ -582,6 +584,13 @@ export function PrintBillDialog({
    * opened when the browser blocks popups.
    */
   receiptHref?: string | null;
+  /**
+   * Same receipt page with `?autoprint=1` — the fallback used when the
+   * cashier's popup blocker refused the tab opened on the payment click.
+   */
+  receiptAutoPrintHref?: string | null;
+  /** True when the payment click could not open the receipt tab. */
+  popupBlocked?: boolean;
 }) {
   const [mode, setMode] = useState<PrintMode>("all");
   const autoPrintedOrder = useRef<string | null>(null);
@@ -703,6 +712,30 @@ export function PrintBillDialog({
             </Button>
           </div>
         </div>
+
+        {/* Popup blocked — the tab opened on the payment click was refused by
+            the browser. A real anchor still opens the receipt (and its one-shot
+            print) with no popup involved; the dialog stays closable. */}
+        {popupBlocked ? (
+          <div className="print:hidden shrink-0 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="font-semibold">Tab struk otomatis diblokir browser.</p>
+            <p className="mt-0.5 text-amber-800">
+              Buka struk lewat tautan di bawah — halaman itu mencetak sendiri
+              satu kali.
+            </p>
+            {receiptAutoPrintHref ? (
+              <a
+                href={receiptAutoPrintHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 font-semibold text-amber-900 underline underline-offset-2"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Buka struk &amp; cetak otomatis
+              </a>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Hint (never printed) */}
         {mode === "perProduct" && (

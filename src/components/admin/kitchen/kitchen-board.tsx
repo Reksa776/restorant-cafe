@@ -2,7 +2,7 @@
 
 import { UtensilsCrossed, ChefHat, PackageCheck } from "lucide-react";
 import type { Order } from "@/services/order.service";
-import type { OrderStatusValue } from "@/lib/order-status";
+import { kitchenStatusAction } from "@/lib/kitchen-priority";
 import { KitchenTicket } from "./kitchen-ticket";
 
 // ============================================================
@@ -19,12 +19,6 @@ interface ColumnDef {
   ticketAccent: string;
   /** Which statuses belong in this column. */
   statuses: string[];
-  /** Action button config — derived per-ticket based on current status. */
-  getAction: (order: Order) => {
-    label: string;
-    targetStatus: OrderStatusValue;
-    intermediateStatus?: OrderStatusValue;
-  };
 }
 
 const COLUMNS: ColumnDef[] = [
@@ -35,21 +29,6 @@ const COLUMNS: ColumnDef[] = [
     headerClass: "bg-amber-500",
     ticketAccent: "bg-amber-400",
     statuses: ["PENDING", "CONFIRMED"],
-    getAction: (order) => {
-      // PENDING → CONFIRMED → PROCESSING (two-step)
-      if (order.status === "PENDING") {
-        return {
-          label: "MULAI",
-          targetStatus: "PROCESSING",
-          intermediateStatus: "CONFIRMED",
-        };
-      }
-      // CONFIRMED → PROCESSING (single-step)
-      return {
-        label: "MULAI",
-        targetStatus: "PROCESSING",
-      };
-    },
   },
   {
     key: "preparing",
@@ -58,10 +37,6 @@ const COLUMNS: ColumnDef[] = [
     headerClass: "bg-blue-500",
     ticketAccent: "bg-blue-500",
     statuses: ["PROCESSING"],
-    getAction: () => ({
-      label: "SIAP",
-      targetStatus: "READY",
-    }),
   },
   {
     key: "ready",
@@ -70,10 +45,6 @@ const COLUMNS: ColumnDef[] = [
     headerClass: "bg-emerald-500",
     ticketAccent: "bg-emerald-500",
     statuses: ["READY"],
-    getAction: () => ({
-      label: "SELESAI",
-      targetStatus: "COMPLETED",
-    }),
   },
 ];
 
@@ -150,16 +121,20 @@ export function KitchenBoard({ orders, nowMs, onActionDone }: KitchenBoardProps)
                     Kosong
                   </div>
                 )}
-                {col.items.map((order) => (
-                  <KitchenTicket
-                    key={order.id}
-                    order={order}
-                    nowMs={nowMs}
-                    action={col.getAction(order)}
-                    accentClass={col.ticketAccent}
-                    onActionDone={onActionDone}
-                  />
-                ))}
+                {col.items.map((order) => {
+                  const action = kitchenStatusAction(order.status);
+                  if (!action) return null;
+                  return (
+                    <KitchenTicket
+                      key={order.id}
+                      order={order}
+                      nowMs={nowMs}
+                      action={action}
+                      accentClass={col.ticketAccent}
+                      onActionDone={onActionDone}
+                    />
+                  );
+                })}
               </div>
             </div>
           ))}

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useCallback } from "react";
 import {
   UtensilsCrossed,
   ShoppingBag,
@@ -9,15 +8,18 @@ import {
   Loader2,
 } from "lucide-react";
 import type { Order } from "@/services/order.service";
-import { orderService } from "@/services/order.service";
-import type { OrderStatusValue } from "@/lib/order-status";
 import {
   courierAccentClass,
   courierServiceLabel,
   shipmentStatusLabel,
 } from "@/lib/delivery";
-import { getErrorMessage } from "@/lib/api-error-handler";
-import { toast } from "sonner";
+import {
+  formatWaitDuration,
+  kitchenWaitLevel,
+  type KitchenStatusAction,
+  type KitchenWaitLevel,
+} from "@/lib/kitchen-priority";
+import { useKitchenAdvance } from "./use-kitchen-advance";
 import { Button } from "@/components/ui/button";
 
 // ============================================================
@@ -50,35 +52,18 @@ function parseCustomizations(
 // Wait time (server clock) + urgency thresholds
 //
 // `nowMs` is the SERVER clock (device clock + measured offset), so a tablet
-// whose clock is off still shows the true wait duration.
+// whose clock is off still shows the true wait duration. The thresholds live
+// in `@/lib/kitchen-priority` so the priority panel and these cards can never
+// disagree.
 // ============================================================
 
-const WAIT_WARNING_MS = 10 * 60_000;
-const WAIT_URGENT_MS = 20 * 60_000;
-
-type WaitLevel = "normal" | "warning" | "urgent";
-
-export function waitLevelFor(elapsedMs: number): WaitLevel {
-  if (elapsedMs >= WAIT_URGENT_MS) return "urgent";
-  if (elapsedMs >= WAIT_WARNING_MS) return "warning";
-  return "normal";
-}
-
-function formatWait(elapsedMs: number): string {
-  const mins = Math.floor(Math.max(0, elapsedMs) / 60_000);
-  if (mins < 1) return "<1m";
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  return `${hrs}h ${mins % 60}m`;
-}
-
-const WAIT_BADGE_CLASS: Record<WaitLevel, string> = {
+const WAIT_BADGE_CLASS: Record<KitchenWaitLevel, string> = {
   normal: "text-muted-foreground",
   warning: "rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800",
   urgent: "rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700",
 };
 
-const WAIT_CARD_CLASS: Record<WaitLevel, string> = {
+const WAIT_CARD_CLASS: Record<KitchenWaitLevel, string> = {
   normal: "",
   warning: "border-amber-300",
   urgent: "border-red-400 ring-1 ring-red-200",
@@ -117,15 +102,8 @@ interface KitchenTicketProps {
   order: Order;
   /** Server-based "now" in epoch ms (never the raw device clock). */
   nowMs: number;
-  /** What the action button does for this ticket. */
-  action: {
-    label: string;
-    /** The target status to send to the API (exact enum value). */
-    targetStatus: OrderStatusValue;
-    /** If the order needs a two-step transition (PENDING→CONFIRMED→PROCESSING),
-     *  provide the intermediate step. The component handles both in sequence. */
-    intermediateStatus?: OrderStatusValue;
-  };
+  /** What the action button does for this ticket (same shape as the panel). */
+  action: KitchenStatusAction;
   /** Visual accent class for the column header area. */
   accentClass?: string;
   onActionDone: () => void;
@@ -138,39 +116,12 @@ export function KitchenTicket({
   accentClass,
   onActionDone,
 }: KitchenTicketProps) {
-  const [loading, setLoading] = useState(false);
-
-  const handleAction = useCallback(async () => {
-    if (loading) return;
-    setLoading(true);
-    try {
-      // Two-step transition: PENDING → CONFIRMED → PROCESSING
-      if (action.intermediateStatus) {
-        await orderService.updateOrderStatus(
-          order.id,
-          action.intermediateStatus
-        );
-        await orderService.updateOrderStatus(order.id, action.targetStatus);
-      } else {
-        await orderService.updateOrderStatus(order.id, action.targetStatus);
-      }
-      onActionDone();
-    } catch (err: unknown) {
-      // Surface the server's reason (e.g. "Stok bahan baku Meat tidak cukup")
-      // instead of the generic axios message.
-      const msg =
-        getErrorMessage(err) ||
-        (err instanceof Error ? err.message : "Gagal mengupdate status");
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, [loading, order.id, action, onActionDone]);
+  const { loading, advance } = useKitchenAdvance(order.id, action, onActionDone);
 
   const typeMeta = TYPE_META[order.orderType] || TYPE_META.DINE_IN;
   const TypeIcon = typeMeta.Icon;
   const elapsedMs = Math.max(0, nowMs - new Date(order.createdAt).getTime());
-  const level = waitLevelFor(elapsedMs);
+  const level = kitchenWaitLevel(elapsedMs);
 
   return (
     <div
@@ -190,7 +141,7 @@ export function KitchenTicket({
             title="Waktu tunggu dihitung dari jam server"
           >
             <Clock className="h-3 w-3" />
-            {formatWait(elapsedMs)}
+            {formatWaitDuration(elapsedMs)}
             {level === "urgent" ? " · URGENT" : level === "warning" ? " · LAMA" : ""}
           </span>
         </div>
@@ -295,7 +246,7 @@ export function KitchenTicket({
       {/* Action button */}
       <div className="px-3.5 pb-3.5 pt-1">
         <Button
-          onClick={handleAction}
+          onClick={advance}
           disabled={loading}
           className="w-full font-semibold text-sm h-9"
           size="sm"

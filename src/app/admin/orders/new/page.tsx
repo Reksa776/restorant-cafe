@@ -219,6 +219,47 @@ function makeCartKey(productId: string): string {
   return `${productId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+// ============================================================
+// Struk di tab baru (auto buka + cetak sekali)
+//
+// Tab struk dibuka SINKRON di dalam gesture klik Bayar — sebelum `await`
+// apa pun — supaya popup blocker tidak memblokir. Tab itu dibiarkan kosong
+// sampai server mengonfirmasi pembayaran, lalu diarahkan ke halaman struk
+// dengan `?autoprint=1` (halaman struk mencetak tepat satu kali). Bila
+// pembayaran gagal/dibatalkan, tab ditutup lagi.
+// ============================================================
+
+const RECEIPT_WINDOW_NAME = "tersaji-receipt";
+
+function receiptHrefFor(orderNumber: string, autoprint: boolean): string {
+  const path = `/admin/orders/${encodeURIComponent(orderNumber)}/receipt`;
+  return autoprint ? `${path}?autoprint=1` : path;
+}
+
+function openReceiptWindow(): Window | null {
+  try {
+    return window.open("", RECEIPT_WINDOW_NAME);
+  } catch {
+    return null;
+  }
+}
+
+/** Placeholder in the blank tab while a QRIS payment is still pending. */
+function primeReceiptWindow(win: Window | null): void {
+  if (!win || win.closed) return;
+  try {
+    win.document.title = "Menunggu pembayaran";
+    const note = win.document.createElement("p");
+    note.textContent =
+      "Menunggu pembayaran QRIS. Struk akan terbuka dan tercetak otomatis setelah pembayaran diterima.";
+    note.style.cssText =
+      "font-family:system-ui,sans-serif;padding:24px;color:#475569;font-size:14px;line-height:1.5";
+    win.document.body.appendChild(note);
+  } catch {
+    // The tab is usable for the redirect even when it cannot be painted.
+  }
+}
+
 function customizationLabel(line: CartLine): string {
   const parts: string[] = [];
   for (const s of line.selections || []) {
@@ -644,6 +685,10 @@ export default function KasirManualOrderPage() {
   // Receipt preview dialog. Closing it (button / Esc / click outside) returns
   // the cashier to a fresh order form — the paid order itself is untouched.
   const [receiptOpen, setReceiptOpen] = useState(false);
+  // True when the browser refused the receipt tab opened on the payment click;
+  // the dialog then shows a real <a target="_blank"> fallback.
+  const [receiptPopupBlocked, setReceiptPopupBlocked] = useState(false);
+  const receiptWindowRef = useRef<Window | null>(null);
 
   const workingBranch =
     branchId
@@ -899,8 +944,57 @@ export default function KasirManualOrderPage() {
   // Halaman struk khusus (tab baru) — auth + restaurantId/branchId divalidasi
   // server oleh /api/orders/by-number/[orderNumber].
   const receiptHref = createdOrder
-    ? `/admin/orders/${createdOrder.orderNumber}/receipt`
+    ? receiptHrefFor(createdOrder.orderNumber, false)
     : null;
+  const receiptAutoPrintHref = createdOrder
+    ? receiptHrefFor(createdOrder.orderNumber, true)
+    : null;
+
+  const openReceiptTab = useCallback(() => {
+    const win = openReceiptWindow();
+    receiptWindowRef.current = win;
+    setReceiptPopupBlocked(!win || win.closed);
+    return win;
+  }, []);
+
+  // Drop every reference to the receipt window (never keep a stale one).
+  const closeReceiptTab = useCallback(() => {
+    const win = receiptWindowRef.current;
+    receiptWindowRef.current = null;
+    if (win && !win.closed) win.close();
+  }, []);
+
+  const redirectReceiptTab = useCallback((orderNumber: string): boolean => {
+    const win = receiptWindowRef.current;
+    receiptWindowRef.current = null;
+    if (!win || win.closed) {
+      setReceiptPopupBlocked(true);
+      return false;
+    }
+    try {
+      win.location.replace(receiptHrefFor(orderNumber, true));
+      return true;
+    } catch {
+      try {
+        win.close();
+      } catch {
+        // Window already gone.
+      }
+      setReceiptPopupBlocked(true);
+      return false;
+    }
+  }, []);
+
+  // A QRIS payment that never completes must not leave a blank tab behind
+  // when the cashier leaves this page.
+  useEffect(
+    () => () => {
+      const win = receiptWindowRef.current;
+      receiptWindowRef.current = null;
+      if (win && !win.closed) win.close();
+    },
+    []
+  );
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -937,6 +1031,11 @@ export default function KasirManualOrderPage() {
       );
       return;
     }
+    // QRIS is paid later via polling, so the receipt tab has to be opened NOW,
+    // inside this click gesture; it shows a placeholder until payment lands.
+    if (paymentMethod === "QRIS") {
+      primeReceiptWindow(openReceiptTab());
+    }
     setSubmitting(true);
     try {
       // 1. Find-or-create the customer (restaurant from session, server-side).
@@ -967,6 +1066,8 @@ export default function KasirManualOrderPage() {
       setCreatedOrder(order);
       setPhase(paymentMethod === "CASH" ? "cash" : "qris");
     } catch (error) {
+      closeReceiptTab();
+      setReceiptPopupBlocked(false);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const msg = (error as any)?.response?.data?.message;
       // A cashier without an open shift is blocked BEFORE the order is
@@ -992,6 +1093,9 @@ export default function KasirManualOrderPage() {
       toast.error("Uang yang diterima kurang dari total tagihan");
       return;
     }
+    // Open the receipt tab before any await — the click on "Konfirmasi
+    // Pembayaran" is the last user gesture we get.
+    openReceiptTab();
     setSubmitting(true);
     try {
       let paymentId = cashierPaymentId;
@@ -1008,8 +1112,13 @@ export default function KasirManualOrderPage() {
       } catch {
         setCreatedOrder({ ...createdOrder, paymentStatus: "PAID" });
       }
+      // Redirect the tab already opened on the click; a blocked tab falls back
+      // to the direct link inside the (closable) receipt dialog.
+      const redirected = redirectReceiptTab(createdOrder.orderNumber);
       setPhase("paid-success");
+      if (!redirected) setReceiptOpen(true);
     } catch (error) {
+      closeReceiptTab();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const msg = (error as any)?.response?.data?.message;
       if (isShiftNotOpen(error)) {
@@ -1023,6 +1132,8 @@ export default function KasirManualOrderPage() {
   };
 
   const resetAll = () => {
+    closeReceiptTab();
+    setReceiptPopupBlocked(false);
     setCart([]);
     setCustomerName("");
     setCustomerPhone("");
@@ -1083,7 +1194,9 @@ export default function KasirManualOrderPage() {
             } catch {
               setCreatedOrder({ ...createdOrder, paymentStatus: "PAID" });
             }
+            const redirected = redirectReceiptTab(createdOrder.orderNumber);
             setPhase("paid-success");
+            if (!redirected) setReceiptOpen(true);
             toast.success("Pembayaran QRIS berhasil");
           }}
         />
@@ -1224,6 +1337,8 @@ export default function KasirManualOrderPage() {
           order={createdOrder}
           open={receiptOpen}
           receiptHref={receiptHref}
+          receiptAutoPrintHref={receiptAutoPrintHref}
+          popupBlocked={receiptPopupBlocked}
           onOpenChange={(open) => {
             setReceiptOpen(open);
             // Tutup/Esc/klik luar selalu melepas kasir ke form pesanan baru;
