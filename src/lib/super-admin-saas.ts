@@ -45,12 +45,6 @@ export const TX_STATUS_LABELS: Record<string, string> = {
   REFUNDED: "Dikembalikan",
 };
 
-export const BILLING_UNIT_LABELS: Record<string, string> = {
-  PER_MONTH: "Per Bulan",
-  ONE_TIME: "Sekali Bayar",
-  PER_UNIT: "Per Unit",
-};
-
 export const DISCOUNT_TYPE_LABELS: Record<string, string> = {
   PERCENT: "Potongan Persen (%)",
   FIXED: "Potongan Rupiah (Rp)",
@@ -1222,74 +1216,6 @@ export async function updateSaasPlan(
     },
   });
   return toResolvedPlan(updated);
-}
-
-// ------------------------------------------------------------------
-// SERVICE PRICES (ADD-ONS)
-// ------------------------------------------------------------------
-
-export interface ServicePriceInput {
-  code: string;
-  name: string;
-  description?: string | null;
-  price: number;
-  billingUnit: "PER_MONTH" | "ONE_TIME" | "PER_UNIT";
-  isActive?: boolean;
-}
-
-export async function listServicePrices() {
-  return prisma.saaSServicePrice.findMany({
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-  });
-}
-
-export async function createServicePrice(input: ServicePriceInput) {
-  const code = input.code.trim().toUpperCase();
-  if (!/^[A-Z0-9_]{2,32}$/.test(code)) {
-    throw new ValidationError(
-      "Kode layanan hanya boleh huruf, angka, dan garis bawah (2–32 karakter)."
-    );
-  }
-  try {
-    return await prisma.saaSServicePrice.create({
-      data: {
-        code,
-        name: input.name.trim(),
-        description: input.description?.trim() || null,
-        price: roundRupiah(input.price),
-        billingUnit: input.billingUnit,
-        isActive: input.isActive !== false,
-      },
-    });
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw new ValidationError(`Kode layanan "${code}" sudah dipakai.`);
-    }
-    throw error;
-  }
-}
-
-export async function updateServicePrice(
-  id: string,
-  input: Partial<ServicePriceInput>
-) {
-  const existing = await prisma.saaSServicePrice.findUnique({ where: { id } });
-  if (!existing) throw new ValidationError("Layanan tidak ditemukan.");
-
-  return prisma.saaSServicePrice.update({
-    where: { id },
-    data: {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.description !== undefined
-        ? { description: input.description?.trim() || null }
-        : {}),
-      ...(input.price !== undefined ? { price: roundRupiah(input.price) } : {}),
-      ...(input.billingUnit !== undefined
-        ? { billingUnit: input.billingUnit }
-        : {}),
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-    },
-  });
 }
 
 // ------------------------------------------------------------------

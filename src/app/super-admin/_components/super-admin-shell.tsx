@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BarChart3,
-  Boxes,
   Contact,
   CreditCard,
   LayoutDashboard,
@@ -84,12 +83,6 @@ const NAVIGATION = [
         name: "Daftar Harga Paket",
         href: "/super-admin/pricing/plans",
         icon: Tags,
-        exact: false,
-      },
-      {
-        name: "Harga Layanan Tambahan",
-        href: "/super-admin/pricing/services",
-        icon: Boxes,
         exact: false,
       },
       {
