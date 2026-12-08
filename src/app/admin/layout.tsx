@@ -58,6 +58,10 @@ import { performLogout } from "@/lib/logout-client";
 import { useUserRole, type StaffRole } from "@/hooks/use-user-role";
 import { useTenantFeatures } from "@/hooks/use-tenant-features";
 import type { PlanFeatureKey } from "@/lib/subscription";
+import {
+  ATTENDANCE_MENU_GATE,
+  requiredFeatureForPath,
+} from "@/lib/admin-route-features";
 import { AdminBrandingProvider } from "@/hooks/use-admin-branding";
 import { useBranding } from "@/hooks/use-branding";
 import { BranchSelector } from "@/components/admin/branch-selector";
@@ -133,6 +137,7 @@ const navigation: NavEntry[] = [
       { name: "Reservasi Meja", href: "/admin/reservations", icon: CalendarDays, roles: ["ADMIN", "CASHIER"], feature: "reservations" },
       { name: "Pelanggan", href: "/admin/customers", icon: Users, roles: ["ADMIN"], feature: "customers" },
       { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["ADMIN", "CASHIER"] },
+      { name: "Absensi", href: "/admin/attendance", icon: Users, roles: [...ATTENDANCE_MENU_GATE.roles], exact: true, feature: ATTENDANCE_MENU_GATE.feature },
       { name: "Absensi Wajah", href: "/admin/attendance/face", icon: ScanFace, roles: ["ADMIN"], feature: "attendanceFace" },
     ],
   },
@@ -215,7 +220,7 @@ const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
       children: [
         { name: "Stok & Menu", href: "/admin/cashier/menu", icon: UtensilsCrossed, roles: ["CASHIER"], exact: true },
         { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["CASHIER"], exact: true },
-        { name: "Absensi", href: "/admin/attendance", icon: Users, roles: ["CASHIER"], exact: true },
+        { name: "Absensi", href: "/admin/attendance", icon: Users, roles: [...ATTENDANCE_MENU_GATE.roles], exact: true, feature: ATTENDANCE_MENU_GATE.feature },
         { name: "Absensi Wajah", href: "/admin/attendance/face", icon: ScanFace, roles: ["CASHIER"], exact: true, feature: "attendanceFace" },
         { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["CASHIER"], exact: true },
         { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["CASHIER"], exact: true },
@@ -748,46 +753,6 @@ function WorkspaceTopbar({ user }: { user: SessionState }) {
   );
 }
 
-/**
- * Pages whose content is gated by an entitlement. Central route map instead of
- * editing every client page: a direct URL to a locked feature renders the
- * upgrade panel (not the feature, not a raw API 403). Server APIs remain the
- * real enforcement boundary.
- */
-const ROUTE_FEATURES: ReadonlyArray<{
-  prefix: string;
-  feature: PlanFeatureKey;
-}> = [
-  { prefix: "/admin/orders/new", feature: "pos" },
-  { prefix: "/admin/customers", feature: "customers" },
-  { prefix: "/admin/kitchen", feature: "kitchenDisplay" },
-  { prefix: "/admin/stock", feature: "stockManagement" },
-  { prefix: "/admin/purchasing", feature: "purchasing" },
-  { prefix: "/admin/costing", feature: "recipeHpp" },
-  { prefix: "/admin/tables/layout", feature: "floorLayout" },
-  { prefix: "/admin/reservations", feature: "reservations" },
-  { prefix: "/admin/reports/multi-outlet", feature: "multiOutletReport" },
-  { prefix: "/admin/accounting/pnl", feature: "accountingPl" },
-  { prefix: "/admin/accounting/expenses", feature: "accountingPl" },
-  { prefix: "/admin/whatsapp", feature: "whatsappNotif" },
-  { prefix: "/admin/attendance", feature: "attendancePin" },
-  // Longest prefix wins, so the face page uses its own entitlement.
-  { prefix: "/admin/attendance/face", feature: "attendanceFace" },
-];
-
-function requiredFeatureForPath(pathname: string): PlanFeatureKey | null {
-  let match: { prefix: string; feature: PlanFeatureKey } | null = null;
-  for (const entry of ROUTE_FEATURES) {
-    if (
-      pathname === entry.prefix ||
-      pathname.startsWith(`${entry.prefix}/`)
-    ) {
-      if (!match || entry.prefix.length > match.prefix.length) match = entry;
-    }
-  }
-  return match?.feature ?? null;
-}
-
 function FeatureLockedPanel({
   label,
   reason,
@@ -845,6 +810,11 @@ export default function AdminLayout({
     : null;
   // ONE session fetch for the whole shell — shared by the desktop sidebar, the
   // mobile drawer and the topbar chip, and refreshed on `profile:updated`.
+  //
+  // The entitlement itself comes from `/api/admin/features`, which resolves the
+  // tenant from the SESSION (`restaurantId`), not from the request hostname —
+  // so the same menu/gate renders on the owner root domain and a store
+  // subdomain for the same account.
   const user = useUserRole();
 
   // Close on Escape.

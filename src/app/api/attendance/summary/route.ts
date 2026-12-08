@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles, branchHintFrom } from "@/lib/auth-helpers";
+import { requireFeature } from "@/services/billing/feature-entitlement.service";
 import { attendanceService } from "@/services/attendance/attendance.service";
 
 /**
@@ -21,6 +22,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const branchId = (searchParams.get("branchId") || "").trim();
     const ctx = await requireRoles(["ADMIN"], branchId || branchHintFrom(request));
+    // Same gate as the `/admin/attendance` page + sidebar: the recap belongs to
+    // the `attendancePin` module, so a FORCE_OFF blocks the data even by URL.
+    await requireFeature(ctx.restaurantId, "attendancePin");
 
     if (!branchId) {
       throw new ValidationError("Parameter branchId wajib diisi");

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { errorResponse } from "@/lib/api-response";
 import { AppError, ValidationError } from "@/lib/errors";
 import { requireRoles, branchHintFrom } from "@/lib/auth-helpers";
+import { requireFeature } from "@/services/billing/feature-entitlement.service";
 import {
   attendanceService,
   buildAttendanceSummaryCsv,
@@ -20,6 +21,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const branchId = (searchParams.get("branchId") || "").trim();
     const ctx = await requireRoles(["ADMIN"], branchId || branchHintFrom(request));
+    // The CSV is the same recap data: enforce the page's entitlement too, so
+    // the export URL cannot bypass a locked `attendancePin` module.
+    await requireFeature(ctx.restaurantId, "attendancePin");
 
     if (!branchId) {
       throw new ValidationError("Parameter branchId wajib diisi");
