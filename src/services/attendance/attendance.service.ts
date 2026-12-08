@@ -1,6 +1,9 @@
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import {
+  AppError,
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "@/lib/errors";
@@ -8,6 +11,8 @@ import {
   effectiveWriteBranchId,
   type AuthenticatedContext,
 } from "@/lib/auth-helpers";
+import { requireFeature } from "@/services/billing/feature-entitlement.service";
+import { auditService } from "@/services/audit/audit.service";
 
 // ============================================================
 // ABSENSI KARYAWAN (server-side)
@@ -18,10 +23,26 @@ import {
 // One record per employee per calendar day (`workDate`, unique with userId), so
 // the day is the unit of attendance — clocking in twice is impossible and
 // clocking out always targets the open record of TODAY.
+//
+// PIN attendance (feature `attendancePin`) is server-authoritative too:
+//   - the PIN is stored ONLY as a bcrypt hash, one row per employee + branch;
+//   - every lookup is filtered by restaurantId + branchId + userId, so a PIN
+//     from tenant A can never authenticate an employee of tenant B;
+//   - 5 wrong PINs lock that employee at that branch for 15 minutes (stored in
+//     the DB, so it survives restarts and works across instances).
+//
+// Face attendance (`attendanceFace`) is a SLOT only. This module never fakes a
+// biometric match: when the slot is open it reports NOT_AVAILABLE until real
+// verification and PDP consent exist.
 // ============================================================
 
 /** Maximum length for the optional note. */
 const MAX_NOTE_LENGTH = 500;
+
+/** PIN is 4–6 digits; leading zeroes are meaningful (`0123`). */
+const PIN_PATTERN = /^\d{4,6}$/;
+const MAX_PIN_ATTEMPTS = 5;
+const PIN_LOCK_MS = 15 * 60_000;
 
 /**
  * Local calendar day as a DATE-only value.
@@ -51,6 +72,128 @@ function normalizeNote(notes?: string | null): string | null {
   return trimmed;
 }
 
+function normalizePin(pin: unknown): string {
+  const value = typeof pin === "string" ? pin.trim() : "";
+  if (!PIN_PATTERN.test(value)) {
+    throw new ValidationError("PIN absensi harus 4–6 digit angka");
+  }
+  return value;
+}
+
+/**
+ * Resolve the branch the employee is clocking in/out at — server-side, never
+ * from an unvalidated body field — and prove it belongs to THIS tenant.
+ */
+async function resolvePinBranch(ctx: AuthenticatedContext): Promise<string> {
+  const branchId = effectiveWriteBranchId(ctx);
+  if (!branchId) {
+    throw new ValidationError(
+      "Pilih cabang terlebih dahulu untuk absensi PIN."
+    );
+  }
+  const branch = await prisma.branch.findFirst({
+    where: { id: branchId, restaurantId: ctx.restaurantId },
+    select: { id: true },
+  });
+  if (!branch) {
+    throw new ForbiddenError("Cabang tidak ditemukan");
+  }
+  return branchId;
+}
+
+/**
+ * Verify the PIN for exactly this employee + tenant + branch.
+ *
+ * Every failure is deliberate and machine-readable:
+ *   PIN_NOT_SET  (409) — no PIN configured for this branch yet;
+ *   PIN_LOCKED   (429) — throttle active, with `retryAt`;
+ *   INVALID_PIN  (403) — wrong PIN (403, not 401, so the axios client does not
+ *                        treat it as an expired session and sign the user out).
+ */
+async function assertPinMatches(input: {
+  restaurantId: string;
+  branchId: string;
+  userId: string;
+  pin: string;
+}): Promise<void> {
+  const row = await prisma.attendancePin.findFirst({
+    where: {
+      restaurantId: input.restaurantId,
+      branchId: input.branchId,
+      userId: input.userId,
+    },
+    select: {
+      id: true,
+      pinHash: true,
+      failedAttempts: true,
+      lockedUntil: true,
+    },
+  });
+
+  if (!row) {
+    throw new AppError(
+      "PIN absensi belum diatur untuk cabang ini. Minta pemilik/admin membuatkannya.",
+      409,
+      "PIN_NOT_SET"
+    );
+  }
+
+  const now = new Date();
+  if (row.lockedUntil && row.lockedUntil > now) {
+    const minutes = Math.max(
+      1,
+      Math.ceil((row.lockedUntil.getTime() - now.getTime()) / 60_000)
+    );
+    throw new AppError(
+      `Terlalu banyak PIN salah. Coba lagi dalam ${minutes} menit.`,
+      429,
+      "PIN_LOCKED",
+      { retryAt: row.lockedUntil.toISOString() }
+    );
+  }
+
+  const valid = await bcrypt.compare(input.pin, row.pinHash);
+  if (!valid) {
+    // An expired lock starts a fresh attempt window.
+    const attempts =
+      (row.lockedUntil && row.lockedUntil <= now ? 0 : row.failedAttempts) + 1;
+    const locked = attempts >= MAX_PIN_ATTEMPTS;
+
+    await prisma.attendancePin.update({
+      where: { id: row.id },
+      data: locked
+        ? { failedAttempts: 0, lockedUntil: new Date(now.getTime() + PIN_LOCK_MS) }
+        : { failedAttempts: attempts, lockedUntil: null },
+    });
+
+    if (locked) {
+      throw new AppError(
+        `PIN salah ${MAX_PIN_ATTEMPTS} kali. Absensi PIN dikunci 15 menit.`,
+        429,
+        "PIN_LOCKED",
+        { retryAt: new Date(now.getTime() + PIN_LOCK_MS).toISOString() }
+      );
+    }
+
+    throw new AppError(
+      `PIN absensi salah. Sisa percobaan: ${
+        MAX_PIN_ATTEMPTS - attempts
+      }.`,
+      403,
+      "INVALID_PIN",
+      { remainingAttempts: MAX_PIN_ATTEMPTS - attempts }
+    );
+  }
+
+  // Successful verification clears the throttle for the next shift.
+  if (row.failedAttempts !== 0 || row.lockedUntil) {
+    await prisma.attendancePin.update({
+      where: { id: row.id },
+      data: { failedAttempts: 0, lockedUntil: null },
+    });
+  }
+}
+
 /** Public-safe shape returned to the client — no tenant internals. */
 export interface AttendanceDto {
   id: string;
@@ -60,6 +203,13 @@ export interface AttendanceDto {
   status: "PRESENT" | "LATE" | "ABSENT" | "ON_LEAVE";
   notes: string | null;
   branch: { id: string; name: string; code: string } | null;
+}
+
+/** Admin-facing PIN status. The hash never leaves the server. */
+export interface AttendancePinDto {
+  branchId: string;
+  lockedUntil: string | null;
+  updatedAt: string;
 }
 
 const includeBranch = {
@@ -88,6 +238,93 @@ function toDto(row: AttendanceRow): AttendanceDto {
   };
 }
 
+async function createClockIn(
+  ctx: AuthenticatedContext,
+  branchId: string | null,
+  notes?: string | null
+): Promise<AttendanceDto> {
+  const workDate = workDateOf();
+
+  const existing = await prisma.attendance.findUnique({
+    where: { userId_workDate: { userId: ctx.userId, workDate } },
+    include: includeBranch,
+  });
+  if (existing) {
+    throw new ConflictError(
+      "Anda sudah absen masuk hari ini. Absen pulang saat selesai bertugas.",
+      "ALREADY_CLOCKED_IN"
+    );
+  }
+
+  const note = normalizeNote(notes);
+
+  const row = await prisma.attendance.create({
+    data: {
+      restaurantId: ctx.restaurantId,
+      branchId,
+      userId: ctx.userId,
+      workDate,
+      clockInAt: new Date(),
+      status: "PRESENT",
+      notes: note,
+    },
+    include: includeBranch,
+  });
+
+  return toDto(row as AttendanceRow);
+}
+
+async function closeClockOut(
+  ctx: AuthenticatedContext,
+  notes?: string | null,
+  expectedBranchId?: string | null
+): Promise<AttendanceDto> {
+  const workDate = workDateOf();
+  const existing = await prisma.attendance.findUnique({
+    where: { userId_workDate: { userId: ctx.userId, workDate } },
+    include: includeBranch,
+  });
+
+  if (!existing || existing.restaurantId !== ctx.restaurantId) {
+    throw new NotFoundError(
+      "Anda belum absen masuk hari ini. Silakan absen masuk terlebih dahulu."
+    );
+  }
+  if (existing.clockOutAt) {
+    throw new ConflictError(
+      "Anda sudah absen pulang hari ini.",
+      "ALREADY_CLOCKED_OUT"
+    );
+  }
+  if (
+    expectedBranchId &&
+    existing.branchId &&
+    existing.branchId !== expectedBranchId
+  ) {
+    throw new ForbiddenError(
+      "Absensi hari ini tercatat di cabang lain. Absen pulang di cabang tersebut."
+    );
+  }
+
+  const note = normalizeNote(notes);
+  const row = await prisma.attendance.update({
+    where: { id: existing.id },
+    data: {
+      clockOutAt: new Date(),
+      // The clock-out note is appended, never used to erase the clock-in one.
+      notes: note
+        ? [existing.notes, note]
+            .filter(Boolean)
+            .join(" · ")
+            .slice(0, MAX_NOTE_LENGTH)
+        : existing.notes,
+    },
+    include: includeBranch,
+  });
+
+  return toDto(row as AttendanceRow);
+}
+
 export const attendanceService = {
   /** Today's record of the signed-in employee, or null. */
   async getToday(ctx: AuthenticatedContext): Promise<AttendanceDto | null> {
@@ -97,7 +334,8 @@ export const attendanceService = {
       },
       include: includeBranch,
     });
-    return row ? toDto(row as AttendanceRow) : null;
+    if (!row || row.restaurantId !== ctx.restaurantId) return null;
+    return toDto(row as AttendanceRow);
   },
 
   /** The employee's own attendance history (newest first). */
@@ -128,36 +366,7 @@ export const attendanceService = {
     ctx: AuthenticatedContext,
     notes?: string | null
   ): Promise<AttendanceDto> {
-    const workDate = workDateOf();
-
-    const existing = await prisma.attendance.findUnique({
-      where: { userId_workDate: { userId: ctx.userId, workDate } },
-      include: includeBranch,
-    });
-    if (existing) {
-      throw new ConflictError(
-        "Anda sudah absen masuk hari ini. Absen pulang saat selesai bertugas.",
-        "ALREADY_CLOCKED_IN"
-      );
-    }
-
-    const branchId = effectiveWriteBranchId(ctx);
-    const note = normalizeNote(notes);
-
-    const row = await prisma.attendance.create({
-      data: {
-        restaurantId: ctx.restaurantId,
-        branchId,
-        userId: ctx.userId,
-        workDate,
-        clockInAt: new Date(),
-        status: "PRESENT",
-        notes: note,
-      },
-      include: includeBranch,
-    });
-
-    return toDto(row as AttendanceRow);
+    return createClockIn(ctx, effectiveWriteBranchId(ctx), notes);
   },
 
   /**
@@ -170,37 +379,185 @@ export const attendanceService = {
     ctx: AuthenticatedContext,
     notes?: string | null
   ): Promise<AttendanceDto> {
-    const workDate = workDateOf();
-    const existing = await prisma.attendance.findUnique({
-      where: { userId_workDate: { userId: ctx.userId, workDate } },
-      include: includeBranch,
+    return closeClockOut(ctx, notes);
+  },
+
+  /**
+   * Absen Masuk with the `attendancePin` entitlement.
+   *
+   * Guard order matters: the feature is checked FIRST (a FORCE_OFF blocks the
+   * endpoint even with a correct PIN), then the branch is resolved inside the
+   * tenant, then the PIN is verified for exactly that staff + branch.
+   */
+  async clockInWithPin(
+    ctx: AuthenticatedContext,
+    input: { pin: unknown; notes?: string | null }
+  ): Promise<AttendanceDto> {
+    await requireFeature(ctx.restaurantId, "attendancePin");
+    const pin = normalizePin(input.pin);
+    const branchId = await resolvePinBranch(ctx);
+    await assertPinMatches({
+      restaurantId: ctx.restaurantId,
+      branchId,
+      userId: ctx.userId,
+      pin,
     });
 
-    if (!existing) {
-      throw new NotFoundError(
-        "Anda belum absen masuk hari ini. Silakan absen masuk terlebih dahulu."
-      );
-    }
-    if (existing.clockOutAt) {
-      throw new ConflictError(
-        "Anda sudah absen pulang hari ini.",
-        "ALREADY_CLOCKED_OUT"
-      );
-    }
+    return createClockIn(ctx, branchId, input.notes);
+  },
 
-    const note = normalizeNote(notes);
-    const row = await prisma.attendance.update({
-      where: { id: existing.id },
-      data: {
-        clockOutAt: new Date(),
-        // The clock-out note is appended, never used to erase the clock-in one.
-        notes: note
-          ? [existing.notes, note].filter(Boolean).join(" · ").slice(0, MAX_NOTE_LENGTH)
-          : existing.notes,
+  /** Absen Pulang with the attendancePin entitlement (same guard order). */
+  async clockOutWithPin(
+    ctx: AuthenticatedContext,
+    input: { pin: unknown; notes?: string | null }
+  ): Promise<AttendanceDto> {
+    await requireFeature(ctx.restaurantId, "attendancePin");
+    const pin = normalizePin(input.pin);
+    const branchId = await resolvePinBranch(ctx);
+    await assertPinMatches({
+      restaurantId: ctx.restaurantId,
+      branchId,
+      userId: ctx.userId,
+      pin,
+    });
+
+    return closeClockOut(ctx, input.notes, branchId);
+  },
+
+  /**
+   * Admin: create/replace one employee's PIN FOR ONE BRANCH.
+   * The plaintext PIN is hashed immediately and never logged or returned.
+   */
+  async setPin(input: {
+    restaurantId: string;
+    actorId: string;
+    userId: string;
+    branchId: string;
+    pin: unknown;
+  }): Promise<AttendancePinDto> {
+    const pin = normalizePin(input.pin);
+
+    const [target, branch] = await Promise.all([
+      prisma.user.findFirst({
+        where: { id: input.userId, restaurantId: input.restaurantId },
+        select: { id: true, role: true },
+      }),
+      prisma.branch.findFirst({
+        where: { id: input.branchId, restaurantId: input.restaurantId },
+        select: { id: true },
+      }),
+    ]);
+    if (!target) throw new NotFoundError("User tidak ditemukan");
+    if (!branch) throw new ValidationError("Cabang tidak ditemukan");
+
+    const pinHash = await bcrypt.hash(pin, 12);
+    const row = await prisma.attendancePin.upsert({
+      where: {
+        userId_branchId: { userId: target.id, branchId: branch.id },
       },
-      include: includeBranch,
+      create: {
+        restaurantId: input.restaurantId,
+        branchId: branch.id,
+        userId: target.id,
+        pinHash,
+      },
+      update: {
+        pinHash,
+        failedAttempts: 0,
+        lockedUntil: null,
+      },
+      select: { branchId: true, lockedUntil: true, updatedAt: true },
     });
 
-    return toDto(row as AttendanceRow);
+    await auditService.log({
+      restaurantId: input.restaurantId,
+      userId: input.actorId,
+      action: "ATTENDANCE_PIN_SET",
+      entityType: "User",
+      entityId: target.id,
+      // Never record the PIN or its hash.
+      details: { branchId: branch.id, role: target.role },
+    });
+
+    return {
+      branchId: row.branchId,
+      lockedUntil: row.lockedUntil ? row.lockedUntil.toISOString() : null,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  },
+
+  /** Admin: which branches already have a PIN for this employee. */
+  async listPins(
+    restaurantId: string,
+    userId: string
+  ): Promise<AttendancePinDto[]> {
+    const user = await prisma.user.findFirst({
+      where: { id: userId, restaurantId },
+      select: { id: true },
+    });
+    if (!user) throw new NotFoundError("User tidak ditemukan");
+
+    const rows = await prisma.attendancePin.findMany({
+      where: { restaurantId, userId: user.id },
+      select: { branchId: true, lockedUntil: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    return rows.map((row) => ({
+      branchId: row.branchId,
+      lockedUntil: row.lockedUntil ? row.lockedUntil.toISOString() : null,
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  },
+
+  /** Admin: remove one employee's PIN at one branch. */
+  async removePin(input: {
+    restaurantId: string;
+    actorId: string;
+    userId: string;
+    branchId: string;
+  }): Promise<{ removed: true }> {
+    const result = await prisma.attendancePin.deleteMany({
+      where: {
+        restaurantId: input.restaurantId,
+        userId: input.userId,
+        branchId: input.branchId,
+      },
+    });
+    if (result.count === 0) {
+      throw new NotFoundError("PIN absensi untuk cabang ini belum diatur");
+    }
+
+    await auditService.log({
+      restaurantId: input.restaurantId,
+      userId: input.actorId,
+      action: "ATTENDANCE_PIN_REMOVED",
+      entityType: "User",
+      entityId: input.userId,
+      details: { branchId: input.branchId },
+    });
+
+    return { removed: true };
+  },
+
+  /**
+   * Face attendance slot (`attendanceFace`).
+   *
+   * Locked → requireFeature throws 403 FEATURE_LOCKED (same as every other
+   * entitlement). Open → an HONEST not-available status. No photo is ever
+   * accepted as a match, because biometric verification + PDP consent are not
+   * implemented yet.
+   */
+  async faceStatus(ctx: AuthenticatedContext): Promise<{
+    status: "NOT_AVAILABLE";
+    available: false;
+    message: string;
+  }> {
+    await requireFeature(ctx.restaurantId, "attendanceFace");
+    return {
+      status: "NOT_AVAILABLE",
+      available: false,
+      message:
+        "Absensi wajah belum tersedia. Verifikasi biometrik dan persetujuan UU PDP belum aktif, jadi tidak ada foto yang dinilai cocok secara otomatis.",
+    };
   },
 };

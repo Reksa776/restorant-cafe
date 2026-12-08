@@ -57,7 +57,8 @@
     "20261212000000_add_restaurant_onboarding_fields",
     "20261213000000_add_delivery_reconciliation",
     "20261214000000_add_feature_entitlements",
-    "20261215000000_add_platform_logo"
+    "20261215000000_add_platform_logo",
+    "20261216000000_add_attendance_pin"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -104,6 +105,7 @@
     "20261212000000_add_restaurant_onboarding_fields": "d7456c4f2faa4ea0d2a81a7dbe322b849af45b1c0c31e6a6695b3ce0a812971e",
     "20261213000000_add_delivery_reconciliation": "01d2723397cdb4c4c1049188f3746d6df8ca1a9824b0222289d535408c16f4c1",
     "20261214000000_add_feature_entitlements": "a9b024b537a5934d7c0051dcd8ae5f9caa614fc553c23bb34203910f3708a9b4",
-    "20261215000000_add_platform_logo": "3b725aabe0ada1af8de9cf0bb21e1043d1427eeabfa3b0e2ebe85a484ed8f1bb"
+    "20261215000000_add_platform_logo": "3b725aabe0ada1af8de9cf0bb21e1043d1427eeabfa3b0e2ebe85a484ed8f1bb",
+    "20261216000000_add_attendance_pin": "56d087e63f04dfe0fa537b303c29f981074db8ea73c661a6eede1610a3ae3487"
   }
 }

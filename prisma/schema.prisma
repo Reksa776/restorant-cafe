@@ -261,6 +261,7 @@ model User {
   ingredientStockMovements IngredientStockMovement[]
   expensesCreated          Expense[]                 @relation("ExpenseCreator")
   attendances              Attendance[]
+  attendancePins           AttendancePin[]
 
   @@map("user")
 }
@@ -544,6 +545,7 @@ model Restaurant {
   walletLedger             WalletLedger[]
   withdrawals              WithdrawalRequest[]
   attendances              Attendance[]
+  attendancePins           AttendancePin[]
 
   @@index([isActive])
   @@map("restaurant")
@@ -585,6 +587,7 @@ model Branch {
   orderItemCostSnapshots   OrderItemCostSnapshot[]
   expenses                 Expense[]
   attendances              Attendance[]
+  attendancePins           AttendancePin[]
 
   @@unique([restaurantId, code])
   @@index([restaurantId])
@@ -825,6 +828,35 @@ model Attendance {
   @@index([restaurantId, workDate])
   @@index([branchId, workDate])
   @@map("attendance")
+}
+
+/// Staff clock-in PIN, hashed (bcrypt) and scoped to ONE tenant + branch.
+///
+/// One row per employee per branch: the same person can hold a different PIN
+/// in each outlet, and a PIN from tenant A can never authenticate an employee
+/// of tenant B (every read filters restaurantId + branchId + userId).
+/// `failedAttempts` / `lockedUntil` are the server-side brute-force throttle
+/// (5 wrong PINs lock that staff member at that branch for 15 minutes).
+model AttendancePin {
+  id             String    @id @default(cuid())
+  restaurantId   String
+  branchId       String
+  userId         String
+  /// bcrypt hash — the plaintext PIN is never stored or logged.
+  pinHash        String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  branch     Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, branchId])
+  @@index([restaurantId])
+  @@index([branchId])
+  @@map("attendancepin")
 }
 
 model ShiftOverride {

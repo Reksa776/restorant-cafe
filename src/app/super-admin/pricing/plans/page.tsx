@@ -83,7 +83,14 @@ const EMPTY_FORM: FormState = {
   addonBranchMonthly: "",
   addonBranchYearly: "",
   maxStaff: "",
-  selectedFeatures: [...PLAN_FEATURES.filter((feature) => feature.group === "Operasional").map((feature) => feature.key)],
+  // Absensi wajah stays UNCHECKED by default: the slot is opt-in so a plan
+  // never promises biometrics before verification/consent is ready.
+  selectedFeatures: [
+    ...PLAN_FEATURES.filter(
+      (feature) =>
+        feature.group === "Operasional" && feature.key !== "attendanceFace"
+    ).map((feature) => feature.key),
+  ],
   featuresText: "",
   isActive: true,
   sortOrder: "100",

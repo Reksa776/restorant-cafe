@@ -91,6 +91,25 @@ export const FEATURE_CATALOG = [
     description: "Reservasi meja dan ketersediaan.",
   },
   {
+    key: "attendancePin",
+    label: "Absensi PIN Staf",
+    group: "Operasional",
+    // Core so every existing tenant keeps clocking in after deploy; the
+    // platform can still FORCE_OFF per plan/tenant.
+    core: true,
+    description: "Absen masuk/pulang staf dengan PIN per cabang.",
+  },
+  {
+    key: "attendanceFace",
+    label: "Absensi Wajah (segera hadir)",
+    group: "Operasional",
+    // Deliberately in NO plan by default: the slot exists so a Super Admin
+    // can open it later (FORCE_ON), but biometrics are not live yet.
+    core: false,
+    description:
+      "Slot absensi biometrik wajah; terkunci sampai verifikasi dan consent siap.",
+  },
+  {
     key: "recipeHpp",
     label: "Resep (BOM) & HPP Otomatis (WAC)",
     group: "Menu & Bahan",
@@ -295,7 +314,11 @@ export const PLAN_CATALOG: Record<PlanCode, PlanDefinition> = {
     canBuyBranchAddon: true,
     maxTransactionsPerMonth: null,
     maxStaff: null,
-    features: features(PLAN_FEATURE_KEYS),
+    // Every key EXCEPT the face slot: biometrics stay locked until a Super
+    // Admin explicitly opens them (FORCE_ON), even on the top plan.
+    features: features(
+      PLAN_FEATURE_KEYS.filter((key) => key !== "attendanceFace")
+    ),
     highlights: [
       "1 cabang utama (+ Add-On cabang)",
       "Transaksi & staf unlimited",

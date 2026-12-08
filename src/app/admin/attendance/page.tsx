@@ -74,6 +74,10 @@ export default function AttendancePage() {
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [notes, setNotes] = useState("");
+  // PIN lives only in this component while typing; it is cleared after submit
+  // and never stored in localStorage or any global state.
+  const [pin, setPin] = useState("");
+  const pinValid = /^\d{4,6}$/.test(pin);
 
   // Jam berjalan untuk durasi shift & jam besar di kartu absen.
   const [now, setNow] = useState(() => Date.now());
@@ -112,14 +116,16 @@ export default function AttendancePage() {
   }, [items, today]);
 
   const submit = async (kind: "in" | "out") => {
+    if (!pinValid) return;
     setSubmitting(true);
     try {
       const record =
         kind === "in"
-          ? await attendanceService.clockIn(notes.trim() || undefined)
-          : await attendanceService.clockOut(notes.trim() || undefined);
+          ? await attendanceService.clockIn(pin, notes.trim() || undefined)
+          : await attendanceService.clockOut(pin, notes.trim() || undefined);
       setToday(record);
       setNotes("");
+      setPin("");
       toast.success(
         kind === "in"
           ? `Absen masuk tercatat pukul ${jam(record.clockInAt)}`
@@ -254,6 +260,28 @@ export default function AttendancePage() {
 
           <div className="w-full shrink-0 space-y-3 lg:max-w-sm">
             <div className="space-y-1.5">
+              <Label htmlFor="attendance-pin">PIN Absensi (4–6 digit)</Label>
+              <Input
+                id="attendance-pin"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="off"
+                value={pin}
+                onChange={(event) =>
+                  setPin(event.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="••••"
+                disabled={submitting || sudahPulang}
+              />
+              <p className="text-[11px] text-[#8B8175]">
+                Minta PIN cabang ini ke pemilik/admin. PIN hanya dikirim ke
+                server dan tidak disimpan di browser.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="attendance-note">
                 Catatan (opsional)
               </Label>
@@ -279,7 +307,7 @@ export default function AttendancePage() {
               <Button
                 className="w-full"
                 onClick={() => void submit("out")}
-                disabled={submitting}
+                disabled={submitting || !pinValid}
               >
                 {submitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -292,7 +320,7 @@ export default function AttendancePage() {
               <Button
                 className="w-full"
                 onClick={() => void submit("in")}
-                disabled={submitting}
+                disabled={submitting || !pinValid}
               >
                 {submitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

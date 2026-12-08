@@ -34,10 +34,11 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * POST /api/attendance — Absen Masuk.
+ * POST /api/attendance — Absen Masuk (PIN).
  *
- * Body: { notes?: string }
- * The timestamp comes from the server; the branch is resolved server-side.
+ * Body: { pin: string, notes?: string }
+ * Guarded by the `attendancePin` entitlement. The timestamp comes from the
+ * server and the branch is resolved server-side, so neither can be forged.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -46,14 +47,24 @@ export async function POST(request: NextRequest) {
       branchHintFrom(request)
     );
     const body = (await request.json().catch(() => ({}))) as {
+      pin?: unknown;
       notes?: string | null;
     };
 
-    const record = await attendanceService.clockIn(ctx, body?.notes ?? null);
+    const record = await attendanceService.clockInWithPin(ctx, {
+      pin: body?.pin,
+      notes: body?.notes ?? null,
+    });
     return createdResponse(record, "Absen masuk tercatat");
   } catch (error) {
     if (error instanceof AppError) {
-      return errorResponse(error.message, error.code, error.statusCode);
+      return errorResponse(
+        error.message,
+        error.code,
+        error.statusCode,
+        undefined,
+        error.details
+      );
     }
     console.error("Error clocking in:", error);
     return errorResponse("Gagal mencatat absen masuk", "INTERNAL_ERROR", 500);

@@ -45,6 +45,7 @@ import {
   GitBranch,
   UserCircle,
   Lock,
+  ScanFace,
 } from "lucide-react";
 import {
   buildSupportEmailUrl,
@@ -132,6 +133,7 @@ const navigation: NavEntry[] = [
       { name: "Reservasi Meja", href: "/admin/reservations", icon: CalendarDays, roles: ["ADMIN", "CASHIER"], feature: "reservations" },
       { name: "Pelanggan", href: "/admin/customers", icon: Users, roles: ["ADMIN"], feature: "customers" },
       { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["ADMIN", "CASHIER"] },
+      { name: "Absensi Wajah", href: "/admin/attendance/face", icon: ScanFace, roles: ["ADMIN"], feature: "attendanceFace" },
     ],
   },
   {
@@ -214,6 +216,7 @@ const staffNavigation: Record<"CASHIER" | "KITCHEN", NavEntry[]> = {
         { name: "Stok & Menu", href: "/admin/cashier/menu", icon: UtensilsCrossed, roles: ["CASHIER"], exact: true },
         { name: "Shift Kasir", href: "/admin/shifts", icon: Clock, roles: ["CASHIER"], exact: true },
         { name: "Absensi", href: "/admin/attendance", icon: Users, roles: ["CASHIER"], exact: true },
+        { name: "Absensi Wajah", href: "/admin/attendance/face", icon: ScanFace, roles: ["CASHIER"], exact: true, feature: "attendanceFace" },
         { name: "Pengembalian Dana", href: "/admin/refunds", icon: RotateCcw, roles: ["CASHIER"], exact: true },
         { name: "Profil Saya", href: "/admin/profile", icon: UserCircle, roles: ["CASHIER"], exact: true },
       ],
@@ -767,6 +770,9 @@ const ROUTE_FEATURES: ReadonlyArray<{
   { prefix: "/admin/accounting/pnl", feature: "accountingPl" },
   { prefix: "/admin/accounting/expenses", feature: "accountingPl" },
   { prefix: "/admin/whatsapp", feature: "whatsappNotif" },
+  { prefix: "/admin/attendance", feature: "attendancePin" },
+  // Longest prefix wins, so the face page uses its own entitlement.
+  { prefix: "/admin/attendance/face", feature: "attendanceFace" },
 ];
 
 function requiredFeatureForPath(pathname: string): PlanFeatureKey | null {

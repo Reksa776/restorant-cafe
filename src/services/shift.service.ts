@@ -285,4 +285,33 @@ export const userService = {
     });
     return response.data.data;
   },
+
+  /** Branches where this employee already has an attendance PIN (no hash). */
+  async getAttendancePins(userId: string): Promise<{
+    items: Array<{
+      branchId: string;
+      lockedUntil: string | null;
+      updatedAt: string;
+    }>;
+  }> {
+    const response = await api.get(`/users/${userId}/attendance-pin`);
+    return response.data.data;
+  },
+
+  /** Create/replace the PIN of one employee at ONE branch. */
+  async setAttendancePin(userId: string, branchId: string, pin: string) {
+    const response = await api.put(`/users/${userId}/attendance-pin`, {
+      branchId,
+      pin,
+    });
+    return response.data.data;
+  },
+
+  /** Remove the PIN of one employee at ONE branch. */
+  async removeAttendancePin(userId: string, branchId: string) {
+    const response = await api.delete(`/users/${userId}/attendance-pin`, {
+      params: { branchId },
+    });
+    return response.data.data;
+  },
 };

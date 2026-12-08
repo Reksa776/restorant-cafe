@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
   ChefHat,
   CreditCard,
+  KeyRound,
   Loader2,
   ShieldCheck,
   Store,
@@ -115,6 +116,16 @@ export default function UsersPage() {
   );
   const [draftBranchIds, setDraftBranchIds] = useState<string[]>([]);
   const [savingBranches, setSavingBranches] = useState(false);
+
+  // Attendance PIN dialog state (per staff + branch).
+  const [pinDialogUser, setPinDialogUser] = useState<StaffUser | null>(null);
+  const [pinBranchId, setPinBranchId] = useState("");
+  const [pinValue, setPinValue] = useState("");
+  const [pinSaving, setPinSaving] = useState(false);
+  const [pinLoading, setPinLoading] = useState(false);
+  const [pinItems, setPinItems] = useState<
+    Array<{ branchId: string; lockedUntil: string | null; updatedAt: string }>
+  >([]);
 
   // Form state
   const [name, setName] = useState("");
@@ -216,6 +227,74 @@ export default function UsersPage() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (err as any)?.response?.data?.message || "Gagal memperbarui status"
       );
+    }
+  };
+
+  const loadPins = useCallback(async (userId: string) => {
+    setPinLoading(true);
+    try {
+      const data = await userService.getAttendancePins(userId);
+      setPinItems(data.items);
+    } catch {
+      // Non-fatal: the dialog still lets the owner create a PIN.
+      setPinItems([]);
+    } finally {
+      setPinLoading(false);
+    }
+  }, []);
+
+  const openPinDialog = (user: StaffUser) => {
+    setPinDialogUser(user);
+    setPinValue("");
+    const assigned = branchAssignments[user.id] ?? [];
+    setPinBranchId(assigned[0] ?? branches[0]?.id ?? "");
+    void loadPins(user.id);
+  };
+
+  const handleSavePin = async () => {
+    if (!pinDialogUser) return;
+    if (!pinBranchId) {
+      toast.error("Pilih cabang untuk PIN ini");
+      return;
+    }
+    if (!/^\d{4,6}$/.test(pinValue)) {
+      toast.error("PIN harus 4–6 digit angka");
+      return;
+    }
+    setPinSaving(true);
+    try {
+      await userService.setAttendancePin(
+        pinDialogUser.id,
+        pinBranchId,
+        pinValue
+      );
+      toast.success("PIN absensi disimpan");
+      setPinValue("");
+      await loadPins(pinDialogUser.id);
+    } catch (err) {
+      toast.error(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (err as any)?.response?.data?.message || "Gagal menyimpan PIN absensi"
+      );
+    } finally {
+      setPinSaving(false);
+    }
+  };
+
+  const handleRemovePin = async () => {
+    if (!pinDialogUser || !pinBranchId) return;
+    setPinSaving(true);
+    try {
+      await userService.removeAttendancePin(pinDialogUser.id, pinBranchId);
+      toast.success("PIN absensi dihapus");
+      await loadPins(pinDialogUser.id);
+    } catch (err) {
+      toast.error(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (err as any)?.response?.data?.message || "Gagal menghapus PIN absensi"
+      );
+    } finally {
+      setPinSaving(false);
     }
   };
 
@@ -417,6 +496,14 @@ export default function UsersPage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    onClick={() => openPinDialog(u)}
+                  >
+                    <KeyRound className="h-3.5 w-3.5 mr-1" />
+                    PIN Absensi
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => handleToggleActive(u)}
                   >
                     {u.isActive ? "Nonaktifkan" : "Aktifkan"}
@@ -561,6 +648,109 @@ export default function UsersPage() {
                 <Loader2 className="h-4 w-4 mr-1 animate-spin" />
               ) : null}
               Buat Akun
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={pinDialogUser !== null}
+        onOpenChange={(open) => {
+          if (!open) setPinDialogUser(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>PIN Absensi</DialogTitle>
+            <DialogDescription>
+              PIN absensi untuk{" "}
+              {pinDialogUser ? <b>{pinDialogUser.name}</b> : "-"} di satu
+              cabang. PIN disimpan sebagai hash; pemilik tetap bisa
+              menggantinya kapan saja.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="pin-branch">Cabang</Label>
+              <select
+                id="pin-branch"
+                value={pinBranchId}
+                onChange={(e) => setPinBranchId(e.target.value)}
+                className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <option value="">Pilih cabang</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              {pinLoading
+                ? "Memeriksa PIN…"
+                : (() => {
+                    const item = pinItems.find(
+                      (row) => row.branchId === pinBranchId
+                    );
+                    return item
+                      ? item.lockedUntil && new Date(item.lockedUntil) > new Date()
+                        ? "PIN sudah diatur, sedang terkunci karena percobaan salah."
+                        : "PIN sudah diatur untuk cabang ini."
+                      : "Belum ada PIN untuk cabang ini.";
+                  })()}
+            </p>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pin-value">PIN Baru (4–6 digit)</Label>
+              <Input
+                id="pin-value"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={6}
+                autoComplete="off"
+                value={pinValue}
+                onChange={(e) =>
+                  setPinValue(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                placeholder="••••"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                PIN ini dipakai staf untuk absen masuk/pulang di cabang
+                tersebut. Jangan bagikan ke staf lain.
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setPinDialogUser(null)}
+              disabled={pinSaving}
+            >
+              Batal
+            </Button>
+            {pinItems.some((row) => row.branchId === pinBranchId) ? (
+              <Button
+                variant="outline"
+                className="text-red-600 border-red-200 hover:bg-red-50"
+                onClick={() => void handleRemovePin()}
+                disabled={pinSaving}
+              >
+                Hapus PIN
+              </Button>
+            ) : null}
+            <Button
+              onClick={() => void handleSavePin()}
+              disabled={
+                pinSaving || !pinBranchId || !/^\d{4,6}$/.test(pinValue)
+              }
+            >
+              {pinSaving ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : null}
+              Simpan PIN
             </Button>
           </DialogFooter>
         </DialogContent>

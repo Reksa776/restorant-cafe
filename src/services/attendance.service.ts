@@ -27,15 +27,33 @@ export const attendanceService = {
     return response.data.data;
   },
 
-  async clockIn(notes?: string): Promise<AttendanceRecord> {
-    const response = await api.post("/attendance", { notes: notes || undefined });
+  /** PIN is sent to the server only; it is never stored client-side. */
+  async clockIn(pin: string, notes?: string): Promise<AttendanceRecord> {
+    const response = await api.post("/attendance", {
+      pin,
+      notes: notes || undefined,
+    });
     return response.data.data;
   },
 
-  async clockOut(notes?: string): Promise<AttendanceRecord> {
+  async clockOut(pin: string, notes?: string): Promise<AttendanceRecord> {
     const response = await api.post("/attendance/clock-out", {
+      pin,
       notes: notes || undefined,
     });
+    return response.data.data;
+  },
+
+  /**
+   * Face attendance slot status. When `attendanceFace` is locked the API
+   * returns 403 FEATURE_LOCKED; when open it reports NOT_AVAILABLE honestly.
+   */
+  async getFaceStatus(): Promise<{
+    status: "NOT_AVAILABLE";
+    available: false;
+    message: string;
+  }> {
+    const response = await api.get("/attendance/face");
     return response.data.data;
   },
 };

@@ -288,6 +288,9 @@ export async function deleteTenantPermanently(
     await tx.expenseCategory.deleteMany({
       where: { restaurantId: restaurant.id },
     });
+    await tx.attendancePin.deleteMany({
+      where: { restaurantId: restaurant.id },
+    });
     await tx.attendance.deleteMany({ where: { restaurantId: restaurant.id } });
 
     // --- Shifts (after payments/refunds/overrides) -----------------------
