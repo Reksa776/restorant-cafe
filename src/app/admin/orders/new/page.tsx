@@ -39,6 +39,10 @@ import type { CashierLayoutItem } from "@/components/admin/table-layout/cashier-
 import { layoutService } from "@/services/layout.service";
 import { isShiftNotOpen } from "@/lib/api-error-handler";
 import { notifyShiftNotOpen } from "@/lib/notify-shift";
+import {
+  openConfirmedReceiptTab,
+  receiptHrefFor,
+} from "@/lib/receipt-window";
 
 // ============================================================
 // Types
@@ -222,41 +226,24 @@ function makeCartKey(productId: string): string {
 // ============================================================
 // Struk di tab baru (auto buka + cetak sekali)
 //
-// Tab struk dibuka SINKRON di dalam gesture klik Bayar — sebelum `await`
-// apa pun — supaya popup blocker tidak memblokir. Tab itu dibiarkan kosong
-// sampai server mengonfirmasi pembayaran, lalu diarahkan ke halaman struk
-// dengan `?autoprint=1` (halaman struk mencetak tepat satu kali). Bila
+// Tunai: tab struk dibuka SINKRON di dalam gesture klik Bayar — sebelum
+// `await` apa pun — supaya popup blocker tidak memblokir. Tab itu dibiarkan
+// kosong sampai server mengonfirmasi pembayaran, lalu diarahkan ke halaman
+// struk dengan `?autoprint=1` (halaman struk mencetak tepat satu kali). Bila
 // pembayaran gagal/dibatalkan, tab ditutup lagi.
+//
+// QRIS: saat pesanan dibuat TIDAK ada tab struk / placeholder yang dibuka.
+// Tab struk hanya dibuka di callback `onPaid`, yaitu setelah status order
+// yang diperbarui webhook iPaymu menyatakan lunas.
 // ============================================================
 
 const RECEIPT_WINDOW_NAME = "tersaji-receipt";
-
-function receiptHrefFor(orderNumber: string, autoprint: boolean): string {
-  const path = `/admin/orders/${encodeURIComponent(orderNumber)}/receipt`;
-  return autoprint ? `${path}?autoprint=1` : path;
-}
 
 function openReceiptWindow(): Window | null {
   try {
     return window.open("", RECEIPT_WINDOW_NAME);
   } catch {
     return null;
-  }
-}
-
-/** Placeholder in the blank tab while a QRIS payment is still pending. */
-function primeReceiptWindow(win: Window | null): void {
-  if (!win || win.closed) return;
-  try {
-    win.document.title = "Menunggu pembayaran";
-    const note = win.document.createElement("p");
-    note.textContent =
-      "Menunggu pembayaran QRIS. Struk akan terbuka dan tercetak otomatis setelah pembayaran diterima.";
-    note.style.cssText =
-      "font-family:system-ui,sans-serif;padding:24px;color:#475569;font-size:14px;line-height:1.5";
-    win.document.body.appendChild(note);
-  } catch {
-    // The tab is usable for the redirect even when it cannot be painted.
   }
 }
 
@@ -964,6 +951,20 @@ export default function KasirManualOrderPage() {
     if (win && !win.closed) win.close();
   }, []);
 
+  // QRIS only — open the receipt tab on a server-confirmed PAID order. No tab
+  // is opened (and no placeholder painted) while the QRIS is still pending.
+  const openConfirmedReceipt = useCallback((orderNumber: string) => {
+    const { outcome } = openConfirmedReceiptTab(orderNumber, (url, name) =>
+      window.open(url, name)
+    );
+    // The tab is already on the autoprint receipt URL, so the reference is
+    // dropped right away — nothing here may close the cashier's receipt.
+    receiptWindowRef.current = null;
+    setReceiptPopupBlocked(outcome === "blocked");
+    if (outcome === "blocked") setReceiptOpen(true);
+    return outcome;
+  }, []);
+
   const redirectReceiptTab = useCallback((orderNumber: string): boolean => {
     const win = receiptWindowRef.current;
     receiptWindowRef.current = null;
@@ -985,8 +986,8 @@ export default function KasirManualOrderPage() {
     }
   }, []);
 
-  // A QRIS payment that never completes must not leave a blank tab behind
-  // when the cashier leaves this page.
+  // A blank receipt tab pre-opened for a cash payment must not be left behind
+  // when the cashier leaves this page before it is redirected.
   useEffect(
     () => () => {
       const win = receiptWindowRef.current;
@@ -1031,11 +1032,8 @@ export default function KasirManualOrderPage() {
       );
       return;
     }
-    // QRIS is paid later via polling, so the receipt tab has to be opened NOW,
-    // inside this click gesture; it shows a placeholder until payment lands.
-    if (paymentMethod === "QRIS") {
-      primeReceiptWindow(openReceiptTab());
-    }
+    // QRIS opens NO receipt tab here: the tab is opened only in `onPaid`, after
+    // the webhook-confirmed PAID status lands.
     setSubmitting(true);
     try {
       // 1. Find-or-create the customer (restaurant from session, server-side).
@@ -1189,14 +1187,29 @@ export default function KasirManualOrderPage() {
           backHref="/admin/orders"
           backLabel="Kembali ke Pesanan"
           onPaid={async () => {
+            // `onPaid` only fires from the server-side payment status (iPaymu
+            // webhook → PAID). Re-read the order and require a server-confirmed
+            // PAID before any receipt tab is opened — the client signal alone
+            // is never enough.
+            let confirmed: Order | null = null;
             try {
-              setCreatedOrder(await orderService.getOrderByNumberScoped(createdOrder.orderNumber));
+              const fresh = await orderService.getOrderByNumberScoped(
+                createdOrder.orderNumber
+              );
+              if (fresh.paymentStatus === "PAID") confirmed = fresh;
             } catch {
-              setCreatedOrder({ ...createdOrder, paymentStatus: "PAID" });
+              confirmed = null;
             }
-            const redirected = redirectReceiptTab(createdOrder.orderNumber);
+            if (confirmed) setCreatedOrder(confirmed);
             setPhase("paid-success");
-            if (!redirected) setReceiptOpen(true);
+            if (confirmed) {
+              openConfirmedReceipt(createdOrder.orderNumber);
+            } else {
+              // PAID could not be verified yet: no auto tab, but the cashier
+              // can still open the autoprint receipt from the dialog link.
+              setReceiptPopupBlocked(true);
+              setReceiptOpen(true);
+            }
             toast.success("Pembayaran QRIS berhasil");
           }}
         />
