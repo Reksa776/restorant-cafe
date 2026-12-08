@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Sparkles, Store } from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import {
   PLAN_CATALOG,
   PLAN_ORDER,
@@ -17,8 +17,8 @@ import { formatRupiah } from "./landing-data";
 // PRICING — interactive monthly/yearly toggle.
 //
 // Every number on this section is read from PLAN_CATALOG, exactly like
-// /admin/billing. Extra branches follow ONE rule: 1× the active plan price of
-// the selected cycle. No fixed add-on tariff is hardcoded here.
+// /admin/billing. Branch add-on pricing is intentionally NOT described here;
+// it stays in /admin/billing and the branch-billing service.
 //
 // Prices shown here are marketing PREVIEWS; the invoice amount is always
 // recomputed server-side from the same catalog.
@@ -67,14 +67,6 @@ export default function PricingSection({
   const [cycle, setCycle] = useState<BillingCycleCode>("MONTHLY");
   const isYearly = cycle === "YEARLY";
   const displayPlans = plans && plans.length > 0 ? plans : fallbackPlans();
-  const planByCode = (code: string) =>
-    displayPlans.find((plan) => plan.code === code);
-  // One uniform branch rule: every extra branch costs 1× the ACTIVE plan
-  // price of the selected cycle (never a fixed add-on tariff / strike price).
-  const proPlan = planByCode("PRO") ?? PLAN_CATALOG.PRO;
-  const proUnitPrice = isYearly ? proPlan.yearlyPrice : proPlan.monthlyPrice;
-  const cycleLabel = isYearly ? "tahun" : "bulan";
-
   return (
     <section
       id="harga"
@@ -93,10 +85,6 @@ export default function PricingSection({
                 tersembunyi
               </em>
             </h2>
-            <p className="mt-4 text-[15px] leading-[1.85] text-[#6E655D]">
-              Semua paket sudah termasuk 1 cabang utama. Tambah cabang baru
-              lewat Add-On kapan saja dari menu Paket &amp; Billing.
-            </p>
           </div>
 
           <div
@@ -285,20 +273,6 @@ export default function PricingSection({
                           : `${plan.maxStaff} akun`}
                       </dd>
                     </div>
-                    {plan.maxOutlets !== null ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <dt>Batas cabang</dt>
-                        <dd
-                          className={`font-semibold ${
-                            isPro ? "text-[#F4EFE6]" : "text-[#1F1B18]"
-                          }`}
-                        >
-                          {plan.maxOutlets === 1
-                            ? "1 cabang utama"
-                            : `${plan.maxOutlets} cabang`}
-                        </dd>
-                      </div>
-                    ) : null}
                   </dl>
 
                   <ul className="mt-4 flex-1 space-y-2">
@@ -349,74 +323,7 @@ export default function PricingSection({
           })}
         </div>
 
-        {/* Branch add-on — ONE uniform rule for every plan. */}
-        <div className="mt-10 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] p-6 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#1F1B18]">
-              <Store className="h-4 w-4 text-[#B08D57]" />
-              Cabang Tambahan
-            </h3>
-            <span className="rounded-full border border-[#C5A46D]/50 bg-[#FFFDF9] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8A5A19]">
-              +1× harga paket / cabang
-            </span>
-          </div>
-
-          <p className="mt-3 max-w-3xl text-xs leading-[1.85] text-[#6E655D]">
-            Semua paket sudah termasuk{" "}
-            <strong className="text-[#1F1B18]">1 cabang utama</strong>. Setiap
-            cabang tambahan di atas kuota bawaan ditagih berulang sebesar{" "}
-            <strong className="text-[#1F1B18]">1× harga paket aktif</strong> pada
-            siklus yang sama — bukan tarif tetap yang berbeda-beda per paket.
-            Tagihan disesuaikan otomatis saat jumlah cabang berubah; tagihan yang
-            sudah lunas tidak diubah.
-          </p>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3">
-              <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
-                Contoh {proPlan.name}
-              </p>
-              <p className="display-number mt-1 text-xl text-[#1F1B18]">
-                {formatRupiah(proUnitPrice)}{" "}
-                <span className="font-sans text-[11px] font-normal text-[#8B8175]">
-                  /{cycleLabel} + 1 cabang = {formatRupiah(proUnitPrice * 2)}
-                </span>
-              </p>
-              <p className="text-[11px] text-[#A69B8E]">
-                2 cabang tambahan = 3× harga paket ({formatRupiah(proUnitPrice * 3)})
-              </p>
-            </div>
-            <div className="rounded-lg border border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3">
-              <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
-                Paket {planByCode("STARTER")?.name ?? PLAN_CATALOG.STARTER.name}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#6E655D]">
-                Hanya 1 cabang utama. Upgrade ke Basic atau lebih tinggi untuk
-                membuka cabang tambahan.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* KYC: Duitku reviewers need the business model in plain language. */}
-        <div className="mt-10 rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-6 sm:p-7">
-          <h3 className="font-serif text-xl font-semibold text-[#1F1B18]">
-            Model layanan SaaS
-          </h3>
-          <p className="mt-2 max-w-3xl text-xs leading-[1.85] text-[#6E655D]">
-            Layanan ini adalah perangkat lunak operasional restoran/kafe
-            berbasis langganan B2B. Pemilik usaha membayar biaya paket kepada
-            pengelola platform untuk akses fitur POS, QR meja, dapur, stok/HPP,
-            dan laporan. Biaya langganan bukan pembayaran pesanan pelanggan.
-            Platform bukan marketplace, dompet digital, atau penampungan dana
-            antar-pengguna. Pembayaran pesanan pelanggan di outlet/toko online
-            merchant adalah transaksi merchant; dana diproses melalui payment
-            gateway dan diselesaikan ke merchant melalui mekanisme payout yang
-            tercatat.
-          </p>
-        </div>
-
-        <p className="mt-6 text-center text-[11px] tracking-wide text-[#A69B8E]">
+        <p className="mt-10 text-center text-[11px] tracking-wide text-[#A69B8E]">
           Harga di atas adalah pratinjau. Nominal tagihan selalu dihitung ulang
           oleh server dari katalog paket saat invoice dibuat.
         </p>
