@@ -11,8 +11,10 @@ import {
   MessageCircle,
   RefreshCw,
   Search,
+  ShieldAlert,
   StickyNote,
   Store,
+  Trash2,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -262,6 +264,21 @@ export default function SuperAdminTenantsPage() {
     null
   );
 
+  // Close + anonymize (UU PDP; preserves financial history).
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [closeSlug, setCloseSlug] = useState("");
+  const [closeReason, setCloseReason] = useState("");
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
+
+  // Permanent clean-up (test tenants only). Password is component state only
+  // and is cleared on close/success — never localStorage or a global store.
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteSlug, setDeleteSlug] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [notesDraft, setNotesDraft] = useState("");
   const [tagsDraft, setTagsDraft] = useState<string[]>([]);
   const [savingMarketing, setSavingMarketing] = useState(false);
@@ -461,6 +478,109 @@ export default function SuperAdminTenantsPage() {
       );
     } finally {
       setResetting(false);
+    }
+  };
+
+  const openCloseDialog = () => {
+    setCloseSlug("");
+    setCloseReason("");
+    setCloseError(null);
+    setCloseDialogOpen(true);
+  };
+
+  const submitCloseTenant = async () => {
+    if (!detail || closing) return;
+    setClosing(true);
+    setCloseError(null);
+    try {
+      const response = await fetch(
+        `/api/super-admin/tenants/${detail.tenant.id}/close`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            confirmSlug: closeSlug,
+            ...(closeReason.trim() ? { reason: closeReason.trim() } : {}),
+          }),
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+      } | null;
+      if (!response.ok || !payload?.success) {
+        setCloseError(payload?.message ?? "Gagal menutup tenant.");
+        return;
+      }
+      toast.success(
+        `${detail.tenant.name} ditutup & dianonimkan. Riwayat transaksi tetap tersimpan.`
+      );
+      setCloseDialogOpen(false);
+      setSelectedId(null);
+      setDetail(null);
+      await load(appliedQuery);
+    } catch {
+      setCloseError(
+        "Terjadi gangguan sementara, silakan coba beberapa saat lagi."
+      );
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  const openDeleteDialog = () => {
+    setDeleteSlug("");
+    setDeletePassword("");
+    setDeleteError(null);
+    setDeleteDialogOpen(true);
+  };
+
+  const submitDeleteTenant = async () => {
+    if (!detail || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const response = await fetch(
+        `/api/super-admin/tenants/${detail.tenant.id}`,
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            confirmSlug: deleteSlug,
+            password: deletePassword,
+          }),
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      } | null;
+      if (!response.ok || !payload?.success) {
+        // Keep the dialog open and show the server's exact reason (wrong
+        // password, rate limit, slug mismatch, etc.).
+        setDeleteError(
+          payload?.message ?? "Gagal menghapus tenant secara permanen."
+        );
+        return;
+      }
+      toast.success(`${detail.tenant.name} dihapus permanen.`);
+      setDeleteDialogOpen(false);
+      setDeleteSlug("");
+      setDeletePassword("");
+      setSelectedId(null);
+      setDetail(null);
+      await load(appliedQuery);
+    } catch {
+      setDeleteError(
+        "Terjadi gangguan sementara, silakan coba beberapa saat lagi."
+      );
+    } finally {
+      setDeleting(false);
+      // Never keep the password after a request, even on failure.
+      setDeletePassword("");
     }
   };
 
@@ -741,6 +861,14 @@ export default function SuperAdminTenantsPage() {
             setSelectedId(null);
             setDetail(null);
             setTemporaryPassword(null);
+            setCloseDialogOpen(false);
+            setCloseSlug("");
+            setCloseReason("");
+            setCloseError(null);
+            setDeleteDialogOpen(false);
+            setDeleteSlug("");
+            setDeletePassword("");
+            setDeleteError(null);
           }
         }}
       >
@@ -1401,6 +1529,277 @@ export default function SuperAdminTenantsPage() {
                   </p>
                 )}
               </section>
+
+              <section className="rounded-xl border border-red-200 bg-red-50/30 p-4">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-red-600" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Zona Berbahaya
+                  </h3>
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Dua tindakan berbeda: menutup toko tetap menyimpan riwayat
+                  keuangan, sedangkan menghapus permanen membuang seluruh data.
+                </p>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col rounded-lg border border-amber-200 bg-white p-3">
+                    <p className="text-xs font-bold text-slate-900">
+                      Tutup &amp; Anonimkan
+                    </p>
+                    <p className="mt-1 flex-1 text-[11px] leading-relaxed text-slate-500">
+                      Untuk toko produksi. Menonaktifkan toko, mencabut sesi &
+                      kredensial staf, dan menganonimkan data pelanggan. Omzet,
+                      HPP, dan laporan keuangan tetap utuh (UU PDP).
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-3 self-start border-amber-300 text-amber-800 hover:bg-amber-50"
+                      onClick={openCloseDialog}
+                    >
+                      <Ban className="mr-1.5 h-3.5 w-3.5" />
+                      Tutup &amp; Anonimkan
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-col rounded-lg border border-red-200 bg-white p-3">
+                    <p className="text-xs font-bold text-red-700">
+                      Hapus Permanen
+                    </p>
+                    <p className="mt-1 flex-1 text-[11px] leading-relaxed text-slate-500">
+                      Khusus bersih-bersih akun uji. Menghapus toko beserta
+                      seluruh order, menu, cabang, staf, tagihan, dan riwayat
+                      keuangan secara permanen. Tidak dapat dibatalkan.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="mt-3 self-start"
+                      onClick={openDeleteDialog}
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      Hapus Permanen
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Tutup & Anonimkan — preserves every financial row. */}
+      <Dialog
+        open={closeDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCloseDialogOpen(false);
+            setCloseSlug("");
+            setCloseReason("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Ban className="h-4 w-4 text-amber-600" />
+              Tutup &amp; Anonimkan Tenant
+            </DialogTitle>
+            <DialogDescription>
+              Toko akan dinonaktifkan dan data pelanggan dianonimkan. Seluruh
+              order, pembayaran, HPP, dan laporan keuangan tetap tersimpan.
+            </DialogDescription>
+          </DialogHeader>
+
+          {detail ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                Tindakan ini mencabut akses seluruh akun staf dan tidak dapat
+                dibuka kembali dari panel ini. Gunakan untuk tenant yang sudah
+                berhenti beroperasi.
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="close-slug" className="text-xs">
+                  Ketik slug tenant{" "}
+                  <span className="font-mono font-bold">
+                    {detail.tenant.slug}
+                  </span>{" "}
+                  untuk konfirmasi
+                </Label>
+                <Input
+                  id="close-slug"
+                  value={closeSlug}
+                  onChange={(event) => setCloseSlug(event.target.value)}
+                  autoComplete="off"
+                  placeholder={detail.tenant.slug}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="close-reason" className="text-xs">
+                  Alasan (opsional)
+                </Label>
+                <textarea
+                  id="close-reason"
+                  value={closeReason}
+                  onChange={(event) => setCloseReason(event.target.value)}
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Contoh: toko tutup permanen sejak November."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                />
+              </div>
+
+              {closeError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                >
+                  {closeError}
+                </div>
+              ) : null}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={closing}
+                  onClick={() => setCloseDialogOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={
+                    closing ||
+                    closeSlug !== detail.tenant.slug
+                  }
+                  onClick={() => void submitCloseTenant()}
+                >
+                  {closing ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Tutup &amp; Anonimkan
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Hapus Permanen — test-tenant clean-up; irreversible. */}
+      <Dialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteDialogOpen(false);
+            setDeleteSlug("");
+            setDeletePassword("");
+            setDeleteError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-700">
+              <Trash2 className="h-4 w-4" />
+              Hapus Permanen Tenant
+            </DialogTitle>
+            <DialogDescription>
+              Khusus membersihkan akun uji. Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+
+          {detail ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+                <p className="font-bold">
+                  Semua data berikut akan hilang permanen:
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  <li>seluruh order dan riwayat pembayaran;</li>
+                  <li>menu, kategori, resep, dan stok;</li>
+                  <li>cabang, meja, dan seluruh akun staf;</li>
+                  <li>tagihan SaaS, langganan, dan saldo dompet.</li>
+                </ul>
+                <p className="mt-2 font-semibold">
+                  Untuk tenant produksi gunakan &quot;Tutup &amp;
+                  Anonimkan&quot; agar laporan keuangan tetap aman.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="delete-slug" className="text-xs">
+                  Ketik ulang slug tenant{" "}
+                  <span className="font-mono font-bold text-red-700">
+                    {detail.tenant.slug}
+                  </span>
+                </Label>
+                <Input
+                  id="delete-slug"
+                  value={deleteSlug}
+                  onChange={(event) => setDeleteSlug(event.target.value)}
+                  autoComplete="off"
+                  placeholder={detail.tenant.slug}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="delete-password" className="text-xs">
+                  Password akun Super Admin Anda
+                </Label>
+                <Input
+                  id="delete-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(event) => setDeletePassword(event.target.value)}
+                  placeholder="Masukkan password untuk konfirmasi"
+                />
+                <p className="text-[10px] text-slate-500">
+                  Password hanya dipakai untuk verifikasi ulang dan tidak
+                  disimpan.
+                </p>
+              </div>
+
+              {deleteError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                >
+                  {deleteError}
+                </div>
+              ) : null}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => setDeleteDialogOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={
+                    deleting ||
+                    deleteSlug !== detail.tenant.slug ||
+                    deletePassword.length === 0
+                  }
+                  onClick={() => void submitDeleteTenant()}
+                >
+                  {deleting ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Hapus Permanen
+                </Button>
+              </div>
             </div>
           ) : null}
         </DialogContent>

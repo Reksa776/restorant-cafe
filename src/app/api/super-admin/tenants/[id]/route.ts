@@ -8,9 +8,17 @@ import {
   updateTenant,
 } from "@/lib/super-admin-data";
 import { requireSuperAdmin } from "@/lib/superadmin";
+import { deleteTenantPermanently } from "@/services/privacy/tenant-delete.service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const DeleteTenantSchema = z.object({
+  // Must match Restaurant.slug exactly (server compares again).
+  confirmSlug: z.string().trim().min(1, "Ketik slug tenant untuk konfirmasi"),
+  // Password of the currently signed-in SUPER_ADMIN. Never logged/stored.
+  password: z.string().min(1, "Password akun Super Admin wajib diisi"),
+});
 
 const PatchTenantSchema = z
   .object({
@@ -211,5 +219,54 @@ export async function PATCH(
     });
   } catch (error) {
     return handleError(error, "PATCH /api/super-admin/tenants/[id] failed:");
+  }
+}
+
+/**
+ * DELETE /api/super-admin/tenants/[id] — PERMANENT tenant deletion.
+ *
+ * Body: { confirmSlug: string, password: string }
+ *
+ * `confirmSlug` must equal Restaurant.slug and `password` is re-verified
+ * against the signed-in SUPER_ADMIN's bcrypt hash. This endpoint is for
+ * cleaning up test accounts; production tenants should use
+ * POST /api/super-admin/tenants/[id]/close instead (which preserves finance).
+ */
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const platform = await requireSuperAdmin();
+    const { id } = await params;
+
+    const body = (await request.json().catch(() => null)) as unknown;
+    const parsed = DeleteTenantSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            parsed.error.issues[0]?.message ?? "Data konfirmasi tidak valid",
+          error: "VALIDATION_ERROR",
+        },
+        { status: 400 }
+      );
+    }
+
+    const result = await deleteTenantPermanently({
+      restaurantId: id,
+      actorUserId: platform.userId,
+      confirmSlug: parsed.data.confirmSlug,
+      password: parsed.data.password,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Tenant ${result.name} beserta seluruh datanya berhasil dihapus permanen.`,
+      data: result,
+    });
+  } catch (error) {
+    return handleError(error, "DELETE /api/super-admin/tenants/[id] failed:");
   }
 }

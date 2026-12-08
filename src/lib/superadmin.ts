@@ -1,5 +1,11 @@
+import bcrypt from "bcryptjs";
 import { requireAuth } from "@/lib/auth-helpers";
-import { ForbiddenError, UnauthorizedError } from "@/lib/errors";
+import {
+  AppError,
+  ForbiddenError,
+  UnauthorizedError,
+  ValidationError,
+} from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 
 // ============================================================
@@ -89,4 +95,49 @@ export async function requireSuperAdmin(): Promise<SuperAdminContext> {
     email: user.email,
     role: user.role,
   };
+}
+
+/**
+ * Re-verify the currently signed-in SUPER_ADMIN's password.
+ *
+ * Sensitive platform actions (permanent tenant deletion) must not rely on the
+ * session cookie alone. The hash is read from the DB row identified by the
+ * SESSION user id — never from the request body — and compared with the same
+ * bcrypt helper the login flow uses.
+ *
+ * Missing password  → 400 VALIDATION_ERROR
+ * Wrong password    → 403 INVALID_PASSWORD (does not touch tenant data)
+ * Non-platform role → 403 FORBIDDEN
+ */
+export async function verifySuperAdminPassword(
+  sessionUserId: string,
+  password?: string
+): Promise<void> {
+  if (!password) {
+    throw new ValidationError("Password akun Super Admin wajib diisi");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: sessionUserId },
+    select: { password: true, role: true, isActive: true },
+  });
+
+  if (!user || !user.isActive) {
+    throw new UnauthorizedError("Sesi sudah berakhir, silakan masuk kembali");
+  }
+
+  if (!isSuperAdminRole(user.role)) {
+    throw new ForbiddenError(
+      "Hanya akun SUPER_ADMIN yang dapat melakukan tindakan ini"
+    );
+  }
+
+  const valid = await bcrypt.compare(password, user.password);
+  if (!valid) {
+    throw new AppError(
+      "Password akun Super Admin salah",
+      403,
+      "INVALID_PASSWORD"
+    );
+  }
 }
