@@ -257,12 +257,39 @@ export const UpdateOrderStatusSchema = z.object({
     .optional(),
 });
 
+/** Every order status a list filter may select. */
+export const ORDER_STATUS_VALUES = [
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "READY",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
+
 export const GetOrdersSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
-  status: z
-    .enum(["PENDING", "CONFIRMED", "PROCESSING", "READY", "COMPLETED", "CANCELLED"])
-    .optional(),
+  status: z.enum(ORDER_STATUS_VALUES).optional(),
+  /**
+   * Comma-separated status list (e.g. the KDS active board:
+   * `PENDING,CONFIRMED,PROCESSING,READY`). Filtered server-side so finished
+   * orders never reach the kitchen screen at all.
+   */
+  statuses: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value
+        ? value
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean)
+        : undefined
+    )
+    .pipe(z.array(z.enum(ORDER_STATUS_VALUES)).min(1).optional()),
+  /** `oldest` = longest-waiting first (kitchen board). Default newest. */
+  sort: z.enum(["newest", "oldest"]).default("newest"),
   search: z.string().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),

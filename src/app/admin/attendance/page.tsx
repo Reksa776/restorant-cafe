@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/saas-surface";
 import {
   attendanceService,
+  type AttendanceLog,
   type AttendanceRecord,
   type AttendanceStatus,
   type AttendanceSummary,
@@ -45,9 +46,12 @@ import { userService } from "@/services/shift.service";
 // ============================================================
 // ABSENSI — papan jam kehadiran karyawan.
 //
-// Dua tombol saja: "Absen Masuk" dan "Absen Pulang". Riwayat di bawahnya
-// adalah kehadiran MILIK SENDIRI (server memfilter per sesi), jadi halaman ini
-// aman dibuka kasir maupun staf dapur.
+// Dua peran, dua tampilan (server tetap penentu akhirnya):
+//   - Staf operasional (CASHIER/KITCHEN): form "Absen Masuk" / "Absen Pulang"
+//     dengan PIN + riwayat MILIK SENDIRI (server memfilter per sesi).
+//   - ADMIN: HANYA memantau — log absensi cabang + rekap + export CSV. Form
+//     PIN tidak ditampilkan, dan POST clock-in/out menolak ADMIN dengan 403
+//     ADMIN_MONITORING_ONLY di server.
 // ============================================================
 
 const STATUS_META: Record<
@@ -133,6 +137,11 @@ export default function AttendancePage() {
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
+  // Admin monitoring log (raw rows of the selected branch).
+  const [log, setLog] = useState<AttendanceLog | null>(null);
+  const [logLoading, setLogLoading] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
+
   // Jam berjalan untuk durasi shift & jam besar di kartu absen.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -209,19 +218,44 @@ export default function AttendancePage() {
     }
   }, [isAdmin, recapBranchId, recapFrom, recapTo, recapUserId]);
 
+  const loadLog = useCallback(async () => {
+    if (!isAdmin || !recapBranchId) return;
+    if (!recapFrom || !recapTo || recapFrom > recapTo) return;
+    setLogLoading(true);
+    setLogError(null);
+    try {
+      const data = await attendanceService.getLog({
+        branchId: recapBranchId,
+        from: recapFrom,
+        to: recapTo,
+        userId: recapUserId === "ALL" ? undefined : recapUserId,
+      });
+      setLog(data);
+    } catch (error) {
+      const message = (error as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      setLog(null);
+      setLogError(message || "Gagal memuat log absensi");
+    } finally {
+      setLogLoading(false);
+    }
+  }, [isAdmin, recapBranchId, recapFrom, recapTo, recapUserId]);
+
   useEffect(() => {
     // Defer past the effect body so the fetch does not synchronously set state
     // (keeps the React compiler's cascading-render check clean).
     let active = true;
     const run = async () => {
       await Promise.resolve();
-      if (active) await loadSummary();
+      if (active) {
+        await Promise.all([loadLog(), loadSummary()]);
+      }
     };
     void run();
     return () => {
       active = false;
     };
-  }, [loadSummary]);
+  }, [loadLog, loadSummary]);
 
   const exportSummary = async () => {
     if (!recapBranchId || recapFrom > recapTo) return;
@@ -318,21 +352,36 @@ export default function AttendancePage() {
       <PageHeader
         eyebrow="Kehadiran"
         title="Absensi"
-        description="Catat jam masuk dan jam pulang Anda hari ini. Riwayat 30 hari terakhir tersimpan otomatis."
+        description={
+          isAdmin
+            ? "Monitor kehadiran staf: log absensi per cabang/tanggal/staf, rekap jam kerja, dan export CSV. Absen masuk/pulang dilakukan staf operasional."
+            : "Catat jam masuk dan jam pulang Anda hari ini. Riwayat 30 hari terakhir tersimpan otomatis."
+        }
         actions={
           <Button
             variant="outline"
-            onClick={() => void load(true)}
-            disabled={refreshing || submitting}
+            onClick={() => {
+              if (isAdmin) {
+                void loadLog();
+                void loadSummary();
+              } else {
+                void load(true);
+              }
+            }}
+            disabled={refreshing || submitting || logLoading || summaryLoading}
           >
             <RefreshCw
-              className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              className={`mr-2 h-4 w-4 ${
+                refreshing || logLoading || summaryLoading ? "animate-spin" : ""
+              }`}
             />
             Muat Ulang
           </Button>
         }
       />
 
+      {!isAdmin ? (
+        <>
       <SummaryStatGrid columns={3}>
         <StatCard
           label="Hari Tercatat"
@@ -494,11 +543,13 @@ export default function AttendancePage() {
           </div>
         </div>
       </SectionCard>
+        </>
+      ) : null}
 
       {isAdmin ? (
         <SectionCard
-          title="Rekap Absensi"
-          description="Agregasi per staf dari catatan absensi cabang yang dipilih. Total jam hanya menghitung sesi yang sudah absen pulang; sesi terbuka dihitung terpisah."
+          title="Log Absensi Cabang"
+          description="Catatan masuk/pulang staf di cabang terpilih. Admin hanya memantau — absen dilakukan staf operasional dengan PIN."
           action={
             <Button
               variant="outline"
@@ -585,6 +636,88 @@ export default function AttendancePage() {
           </div>
 
           <div className="mt-5">
+            {!recapRangeValid ? (
+              <p className="rounded-lg bg-[#FBECEB] px-3 py-2 text-xs text-[#8E2E2B]">
+                Tanggal mulai tidak boleh setelah tanggal akhir.
+              </p>
+            ) : logLoading ? (
+              <div className="flex items-center justify-center py-10 text-[#8B8175]">
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </div>
+            ) : logError ? (
+              <p className="rounded-lg bg-[#FBECEB] px-3 py-2 text-xs text-[#8E2E2B]">
+                {logError}
+              </p>
+            ) : !log || log.rows.length === 0 ? (
+              <p className="rounded-lg bg-[#F4EFE6]/70 px-3 py-4 text-center text-xs text-[#6E655D]">
+                Belum ada absensi staf pada rentang tanggal ini.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-[#EFE8DC]">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[#EFE8DC] text-left text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                      <th className="px-4 py-3">Tanggal</th>
+                      <th className="px-4 py-3">Staf</th>
+                      <th className="px-4 py-3">Masuk</th>
+                      <th className="px-4 py-3">Pulang</th>
+                      <th className="px-4 py-3">Durasi</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {log.rows.map((row) => {
+                      const meta = STATUS_META[row.status as AttendanceStatus];
+                      return (
+                        <tr
+                          key={row.id}
+                          className="border-b border-[#F4EFE6] last:border-0"
+                        >
+                          <td className="whitespace-nowrap px-4 py-3 font-medium text-[#1F1B18]">
+                            {formatTanggal(row.workDate)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <p className="text-[#1F1B18]">{row.userName}</p>
+                            <p className="text-[11px] text-[#8B8175]">
+                              {ROLE_LABEL[row.userRole] ?? row.userRole}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {jam(row.clockInAt)}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums">
+                            {jam(row.clockOutAt)}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-[#6E655D]">
+                            {durasi(row.clockInAt, row.clockOutAt, now)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusBadge
+                              label={meta?.label ?? row.status}
+                              tone={meta?.tone ?? "neutral"}
+                            />
+                          </td>
+                          <td className="max-w-[18rem] truncate px-4 py-3 text-[#6E655D]">
+                            {row.notes || "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </SectionCard>
+      ) : null}
+
+      {isAdmin ? (
+        <SectionCard
+          title="Rekap Absensi"
+          description="Agregasi per staf dari catatan absensi cabang yang dipilih. Total jam hanya menghitung sesi yang sudah absen pulang; sesi terbuka dihitung terpisah."
+        >
+          <div>
             {!recapRangeValid ? (
               <p className="rounded-lg bg-[#FBECEB] px-3 py-2 text-xs text-[#8E2E2B]">
                 Tanggal mulai tidak boleh setelah tanggal akhir.
@@ -689,6 +822,7 @@ export default function AttendancePage() {
         </SectionCard>
       ) : null}
 
+      {!isAdmin ? (
       <SectionCard
         title="Riwayat Kehadiran Saya"
         description="30 hari terakhir"
@@ -761,6 +895,7 @@ export default function AttendancePage() {
           </div>
         )}
       </SectionCard>
+      ) : null}
     </div>
   );
 }

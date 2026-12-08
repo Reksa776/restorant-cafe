@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Printer } from "lucide-react";
+import { ExternalLink, Printer } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatPhoneDisplay } from "@/lib/phone";
@@ -283,10 +283,13 @@ function ProductTicket({
 }
 
 // ============================================================
-// Full bill ("Cetak Semua") — unchanged behavior.
+// Full bill ("Cetak Semua") — shared with the standalone receipt page.
+//
+// The receipt NEVER recalculates totals/tax/discount: every number below is
+// read straight from the server-priced Order row returned by the API.
 // ============================================================
 
-function FullBill({
+export function OrderReceipt({
   order,
   siteName,
   logoUrl,
@@ -566,12 +569,19 @@ export function PrintBillDialog({
   open,
   onOpenChange,
   autoPrint = false,
+  receiptHref,
 }: {
   order: Order | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Opens the browser print dialog once for a newly paid order. */
   autoPrint?: boolean;
+  /**
+   * Direct link to the standalone receipt page. Rendered as a real
+   * `target="_blank"` anchor (never window.open), so the receipt can still be
+   * opened when the browser blocks popups.
+   */
+  receiptHref?: string | null;
 }) {
   const [mode, setMode] = useState<PrintMode>("all");
   const autoPrintedOrder = useRef<string | null>(null);
@@ -622,7 +632,7 @@ export function PrintBillDialog({
       <div
         className={`bill-inner mx-auto bg-white text-slate-900 ${paperWidthClass()} px-1 py-2 text-[13px] leading-relaxed`}
       >
-        <FullBill
+        <OrderReceipt
           order={order}
           siteName={siteName}
           logoUrl={logoUrl}
@@ -675,10 +685,23 @@ export function PrintBillDialog({
             ))}
           </div>
           <span className="rounded-full border border-gray-300 px-3 py-1 text-xs text-slate-600">Thermal 80 mm</span>
-          <Button onClick={() => void printReceiptSmart()}>
-            <Printer className="h-4 w-4 mr-1" />
-            Cetak
-          </Button>
+          <div className="flex items-center gap-2">
+            {receiptHref ? (
+              <a
+                href={receiptHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              >
+                <ExternalLink className="h-4 w-4 mr-1" />
+                Buka di Tab Baru
+              </a>
+            ) : null}
+            <Button onClick={() => void printReceiptSmart()}>
+              <Printer className="h-4 w-4 mr-1" />
+              Cetak
+            </Button>
+          </div>
         </div>
 
         {/* Hint (never printed) */}

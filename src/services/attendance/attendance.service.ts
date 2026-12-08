@@ -243,6 +243,26 @@ export interface AttendanceSummary {
   };
 }
 
+/** One raw row of the admin monitoring log (no PIN field exists here). */
+export interface AttendanceLogRow {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  workDate: string;
+  clockInAt: string;
+  clockOutAt: string | null;
+  status: string;
+  notes: string | null;
+}
+
+export interface AttendanceLog {
+  from: string;
+  to: string;
+  branch: { id: string; name: string; code: string };
+  rows: AttendanceLogRow[];
+}
+
 const includeBranch = {
   branch: { select: { id: true, name: true, code: true } },
 } as const;
@@ -310,6 +330,27 @@ export function defaultAttendanceSummaryRange(now: Date = new Date()): {
 function isPresentStatus(status: string): boolean {
   return status === "PRESENT" || status === "LATE";
 }
+
+/**
+ * Clock-in/out is for OPERATIONAL staff only.
+ *
+ * ADMIN (and the cross-tenant SUPER_ADMIN) monitors attendance — it never
+ * clocks itself in. A clear 403 `ADMIN_MONITORING_ONLY` is returned BEFORE any
+ * PIN parsing/verification, so an owner never sees a misleading
+ * "PIN salah / PIN belum diatur" error when they try to use the staff form.
+ */
+function assertClockableRole(ctx: AuthenticatedContext): void {
+  if (ctx.role === "ADMIN" || ctx.role === "SUPER_ADMIN") {
+    throw new AppError(
+      "Admin hanya memantau absensi. Absen masuk/pulang dilakukan staf operasional dengan PIN.",
+      403,
+      "ADMIN_MONITORING_ONLY"
+    );
+  }
+}
+
+/** Max rows returned by the admin monitoring log for one filter request. */
+const MAX_LOG_ROWS = 500;
 
 /**
  * CSV text for a summary. Uses the shared `buildCsv` helper, so text cells
@@ -583,6 +624,97 @@ export const attendanceService = {
   },
 
   /**
+   * Admin monitoring log: the raw attendance rows of ONE branch and a date
+   * range, newest day first. Same authorization as `getSummary` (ADMIN only,
+   * branch proven inside the tenant), and no PIN column is ever selected.
+   */
+  async getBranchLog(
+    ctx: AuthenticatedContext,
+    input: {
+      branchId: string;
+      from?: string | null;
+      to?: string | null;
+      userId?: string | null;
+    }
+  ): Promise<AttendanceLog> {
+    if (ctx.role !== "ADMIN") {
+      throw new ForbiddenError("Log absensi hanya dapat dibuka oleh admin");
+    }
+
+    const branchId = (input.branchId || "").trim();
+    if (!branchId) {
+      throw new ValidationError("Cabang wajib dipilih untuk log absensi");
+    }
+    await assertBranchInScope(ctx, branchId);
+
+    const defaults = defaultAttendanceSummaryRange();
+    const from = parseDateOnly(input.from || defaults.from, "Tanggal mulai");
+    const to = parseDateOnly(input.to || defaults.to, "Tanggal akhir");
+    if (from > to) {
+      throw new ValidationError("Tanggal mulai tidak boleh setelah tanggal akhir");
+    }
+    if ((to.getTime() - from.getTime()) / 86_400_000 + 1 > MAX_SUMMARY_DAYS) {
+      throw new ValidationError(
+        `Rentang log maksimal ${MAX_SUMMARY_DAYS} hari`
+      );
+    }
+
+    const userId = input.userId?.trim() || null;
+    if (userId) {
+      const staff = await prisma.user.findFirst({
+        where: { id: userId, restaurantId: ctx.restaurantId },
+        select: { id: true },
+      });
+      if (!staff) throw new NotFoundError("Staf tidak ditemukan");
+    }
+
+    const [branch, rows] = await Promise.all([
+      prisma.branch.findFirst({
+        where: { id: branchId, restaurantId: ctx.restaurantId },
+        select: { id: true, name: true, code: true },
+      }),
+      prisma.attendance.findMany({
+        where: {
+          restaurantId: ctx.restaurantId,
+          branchId,
+          workDate: { gte: from, lte: to },
+          ...(userId ? { userId } : {}),
+        },
+        select: {
+          id: true,
+          userId: true,
+          workDate: true,
+          clockInAt: true,
+          clockOutAt: true,
+          status: true,
+          notes: true,
+          user: { select: { name: true, role: true } },
+        },
+        orderBy: [{ workDate: "desc" }, { clockInAt: "desc" }],
+        take: MAX_LOG_ROWS,
+      }),
+    ]);
+    if (!branch) throw new ForbiddenError("Cabang tidak ditemukan");
+
+    return {
+      from: dateKey(from),
+      to: dateKey(to),
+      branch,
+      rows: rows.map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        userName: row.user.name,
+        userRole: row.user.role,
+        workDate: dateKey(row.workDate),
+        clockInAt: row.clockInAt.toISOString(),
+        clockOutAt: row.clockOutAt ? row.clockOutAt.toISOString() : null,
+        status: row.status,
+        notes: row.notes,
+      })),
+    };
+  },
+
+  /**
    * Absen Masuk.
    *
    * Writes the branch the employee is ACTUALLY working in — resolved
@@ -622,6 +754,7 @@ export const attendanceService = {
     ctx: AuthenticatedContext,
     input: { pin: unknown; notes?: string | null }
   ): Promise<AttendanceDto> {
+    assertClockableRole(ctx);
     await requireFeature(ctx.restaurantId, "attendancePin");
     const pin = normalizePin(input.pin);
     const branchId = await resolvePinBranch(ctx);
@@ -640,6 +773,7 @@ export const attendanceService = {
     ctx: AuthenticatedContext,
     input: { pin: unknown; notes?: string | null }
   ): Promise<AttendanceDto> {
+    assertClockableRole(ctx);
     await requireFeature(ctx.restaurantId, "attendancePin");
     const pin = normalizePin(input.pin);
     const branchId = await resolvePinBranch(ctx);

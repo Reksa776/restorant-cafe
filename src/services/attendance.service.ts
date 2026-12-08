@@ -30,6 +30,25 @@ export interface AttendanceSummaryRow {
   openSessions: number;
 }
 
+export interface AttendanceLogRow {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  workDate: string;
+  clockInAt: string;
+  clockOutAt: string | null;
+  status: string;
+  notes: string | null;
+}
+
+export interface AttendanceLog {
+  from: string;
+  to: string;
+  branch: { id: string; name: string; code: string };
+  rows: AttendanceLogRow[];
+}
+
 export interface AttendanceSummary {
   from: string;
   to: string;
@@ -77,6 +96,20 @@ export const attendanceService = {
     userId?: string;
   }): Promise<AttendanceSummary> {
     const response = await api.get("/attendance/summary", { params });
+    return response.data.data;
+  },
+
+  /**
+   * Admin monitoring log: raw attendance rows of ONE branch (ADMIN only).
+   * Never contains PIN data.
+   */
+  async getLog(params: {
+    branchId: string;
+    from: string;
+    to: string;
+    userId?: string;
+  }): Promise<AttendanceLog> {
+    const response = await api.get("/attendance/log", { params });
     return response.data.data;
   },
 

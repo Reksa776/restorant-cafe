@@ -129,6 +129,8 @@ export interface OrdersResponse {
   page: number;
   limit: number;
   totalPages: number;
+  /** Server clock at query time (ISO) — used for server-based wait timers. */
+  serverTime?: string;
 }
 
 export const orderService = {
@@ -136,6 +138,10 @@ export const orderService = {
     page?: number;
     limit?: number;
     status?: string;
+    /** Comma-separated status list, e.g. the KDS active statuses. */
+    statuses?: string;
+    /** `oldest` = longest-waiting first. */
+    sort?: "newest" | "oldest";
     search?: string;
   }): Promise<OrdersResponse> {
     const response = await api.get("/orders", { params });

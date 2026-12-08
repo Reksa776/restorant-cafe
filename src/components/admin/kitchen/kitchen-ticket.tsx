@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import {
   UtensilsCrossed,
   ShoppingBag,
@@ -47,29 +47,42 @@ function parseCustomizations(
 }
 
 // ============================================================
-// Elapsed time
+// Wait time (server clock) + urgency thresholds
+//
+// `nowMs` is the SERVER clock (device clock + measured offset), so a tablet
+// whose clock is off still shows the true wait duration.
 // ============================================================
 
-function formatElapsed(createdAt: string): string {
-  const diff = Date.now() - new Date(createdAt).getTime();
-  const mins = Math.floor(diff / 60000);
+const WAIT_WARNING_MS = 10 * 60_000;
+const WAIT_URGENT_MS = 20 * 60_000;
+
+type WaitLevel = "normal" | "warning" | "urgent";
+
+export function waitLevelFor(elapsedMs: number): WaitLevel {
+  if (elapsedMs >= WAIT_URGENT_MS) return "urgent";
+  if (elapsedMs >= WAIT_WARNING_MS) return "warning";
+  return "normal";
+}
+
+function formatWait(elapsedMs: number): string {
+  const mins = Math.floor(Math.max(0, elapsedMs) / 60_000);
   if (mins < 1) return "<1m";
   if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  const remMins = mins % 60;
-  return `${hrs}h ${remMins}m`;
+  return `${hrs}h ${mins % 60}m`;
 }
 
-function ElapsedTimer({ createdAt }: { createdAt: string }) {
-  const [, setTick] = useState(0);
+const WAIT_BADGE_CLASS: Record<WaitLevel, string> = {
+  normal: "text-muted-foreground",
+  warning: "rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800",
+  urgent: "rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700",
+};
 
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 30_000);
-    return () => clearInterval(id);
-  }, []);
-
-  return <span>{formatElapsed(createdAt)}</span>;
-}
+const WAIT_CARD_CLASS: Record<WaitLevel, string> = {
+  normal: "",
+  warning: "border-amber-300",
+  urgent: "border-red-400 ring-1 ring-red-200",
+};
 
 // ============================================================
 // Order type badge
@@ -102,6 +115,8 @@ const TYPE_META: Record<
 
 interface KitchenTicketProps {
   order: Order;
+  /** Server-based "now" in epoch ms (never the raw device clock). */
+  nowMs: number;
   /** What the action button does for this ticket. */
   action: {
     label: string;
@@ -118,6 +133,7 @@ interface KitchenTicketProps {
 
 export function KitchenTicket({
   order,
+  nowMs,
   action,
   accentClass,
   onActionDone,
@@ -153,9 +169,13 @@ export function KitchenTicket({
 
   const typeMeta = TYPE_META[order.orderType] || TYPE_META.DINE_IN;
   const TypeIcon = typeMeta.Icon;
+  const elapsedMs = Math.max(0, nowMs - new Date(order.createdAt).getTime());
+  const level = waitLevelFor(elapsedMs);
 
   return (
-    <div className="rounded-xl border bg-white shadow-sm overflow-hidden flex flex-col">
+    <div
+      className={`rounded-xl border bg-white shadow-sm overflow-hidden flex flex-col ${WAIT_CARD_CLASS[level]}`}
+    >
       {/* Header accent strip */}
       <div className={`h-1.5 ${accentClass || "bg-gray-200"}`} />
 
@@ -165,9 +185,13 @@ export function KitchenTicket({
           <span className="font-mono font-bold text-base text-slate-900 truncate">
             #{order.orderNumber}
           </span>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+          <span
+            className={`flex items-center gap-1 text-xs shrink-0 ${WAIT_BADGE_CLASS[level]}`}
+            title="Waktu tunggu dihitung dari jam server"
+          >
             <Clock className="h-3 w-3" />
-            <ElapsedTimer createdAt={order.createdAt} />
+            {formatWait(elapsedMs)}
+            {level === "urgent" ? " · URGENT" : level === "warning" ? " · LAMA" : ""}
           </span>
         </div>
 

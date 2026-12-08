@@ -19,7 +19,11 @@ import { PageHeader, StatusBadge } from "@/components/ui/saas-surface";
 // Pesanan yang masih berjalan di dapur.
 // ============================================================
 
-const KDS_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "READY"];
+const KDS_STATUSES = ["PENDING", "CONFIRMED", "PROCESSING", "READY"] as const;
+const KDS_STATUS_FILTER = KDS_STATUSES.join(",");
+
+/** Local tick for the wait badges; the real clock stays server-based. */
+const TICK_MS = 15_000;
 
 export default function KitchenPage() {
   const { isLoading: branchCtxLoading } = useBranchContext();
@@ -27,15 +31,35 @@ export default function KitchenPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<NormalizedApiError | null>(null);
+  // Server clock − device clock. wait duration = (Date.now() + offset) − createdAt,
+  // so a tablet with a wrong clock cannot distort the wait time.
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), TICK_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   const loadOrders = useCallback(async () => {
     setError(null);
     try {
-      const result = await orderService.getOrders({ limit: 100 });
+      // Active statuses are filtered AND sorted (oldest first) in SQL — the
+      // kitchen board never receives finished/cancelled orders.
+      const result = await orderService.getOrders({
+        limit: 100,
+        statuses: KDS_STATUS_FILTER,
+        sort: "oldest",
+      });
+      if (result.serverTime) {
+        const parsed = Date.parse(result.serverTime);
+        if (!Number.isNaN(parsed)) setServerOffsetMs(parsed - Date.now());
+      }
       setOrders(
         result.items.filter(
           (order) =>
-            KDS_STATUSES.includes(order.status) && !order.fullyRefunded
+            (KDS_STATUSES as readonly string[]).includes(order.status) &&
+            !order.fullyRefunded
         )
       );
     } catch (err) {
@@ -117,7 +141,11 @@ export default function KitchenPage() {
       </div>
 
       <div className="min-h-0 flex-1">
-        <KitchenBoard orders={orders} onActionDone={loadOrders} />
+        <KitchenBoard
+          orders={orders}
+          nowMs={nowMs + serverOffsetMs}
+          onActionDone={loadOrders}
+        />
       </div>
     </div>
   );

@@ -6,8 +6,10 @@ import {
   ArrowLeft,
   Banknote,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   Minus,
+  Printer,
   Plus,
   QrCode,
   Search,
@@ -639,6 +641,9 @@ export default function KasirManualOrderPage() {
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [cashierPaymentId, setCashierPaymentId] = useState<string | null>(null);
   const [cashReceivedRaw, setCashReceivedRaw] = useState("");
+  // Receipt preview dialog. Closing it (button / Esc / click outside) returns
+  // the cashier to a fresh order form — the paid order itself is untouched.
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const workingBranch =
     branchId
@@ -891,6 +896,12 @@ export default function KasirManualOrderPage() {
   // bill is exactly the subtotal, so the preview matches what is persisted.
   const grandTotal = subtotal;
 
+  // Halaman struk khusus (tab baru) — auth + restaurantId/branchId divalidasi
+  // server oleh /api/orders/by-number/[orderNumber].
+  const receiptHref = createdOrder
+    ? `/admin/orders/${createdOrder.orderNumber}/receipt`
+    : null;
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
@@ -1020,6 +1031,7 @@ export default function KasirManualOrderPage() {
     setCashReceivedRaw("");
     setCashierPaymentId(null);
     setCreatedOrder(null);
+    setReceiptOpen(false);
     setPhase("pick");
   };
 
@@ -1179,14 +1191,46 @@ export default function KasirManualOrderPage() {
           </div>
         </div>
         <div className="mt-4 flex flex-col gap-2">
+          {/* Aksi struk di tab baru: anchor asli (target=_blank) supaya tidak
+              pernah diblokir popup blocker. */}
+          <a
+            href={receiptHref ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Button className="w-full">
+              <ExternalLink className="mr-2 h-4 w-4" />
+              Buka Struk di Tab Baru
+            </Button>
+          </a>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setReceiptOpen(true)}
+          >
+            <Printer className="mr-2 h-4 w-4" />
+            Lihat &amp; Cetak Struk
+          </Button>
           <Link href={`/admin/orders/${createdOrder.orderNumber}`}>
-            <Button className="w-full">Lihat Pesanan</Button>
+            <Button variant="outline" className="w-full">
+              Lihat Pesanan
+            </Button>
           </Link>
-          <Button variant="outline" onClick={resetAll}>
+          <Button variant="ghost" onClick={resetAll}>
             Buat Pesanan Baru
           </Button>
         </div>
-        <PrintBillDialog order={createdOrder} open onOpenChange={() => undefined} autoPrint />
+        <PrintBillDialog
+          order={createdOrder}
+          open={receiptOpen}
+          receiptHref={receiptHref}
+          onOpenChange={(open) => {
+            setReceiptOpen(open);
+            // Tutup/Esc/klik luar selalu melepas kasir ke form pesanan baru;
+            // order yang sudah lunas tidak dibatalkan.
+            if (!open) resetAll();
+          }}
+        />
       </div>
     );
   }

@@ -1562,7 +1562,16 @@ export class OrderService {
     restaurantId: string,
     branchFilters?: string[] | null
   ) {
-    const { page, limit, status, search, startDate, endDate } = input;
+    const {
+      page,
+      limit,
+      status,
+      statuses,
+      sort = "newest",
+      search,
+      startDate,
+      endDate,
+    } = input;
     const skip = (page - 1) * limit;
 
     // Build where clause
@@ -1574,7 +1583,12 @@ export class OrderService {
       where.branchId = { in: branchFilters };
     }
 
-    if (status) {
+    // `statuses` wins when present: it is the KDS active filter (PENDING /
+    // CONFIRMED / PROCESSING / READY), applied in SQL so COMPLETED and
+    // CANCELLED rows are never fetched.
+    if (statuses?.length) {
+      where.status = { in: statuses };
+    } else if (status) {
       where.status = status;
     }
 
@@ -1629,7 +1643,8 @@ export class OrderService {
             select: { amount: true },
           },
         },
-        orderBy: { createdAt: "desc" },
+        // Longest-waiting-first for the kitchen board; newest-first elsewhere.
+        orderBy: { createdAt: sort === "oldest" ? "asc" : "desc" },
         skip,
         take: limit,
       }),
@@ -1652,6 +1667,10 @@ export class OrderService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+      // Server clock for wait-duration badges: the client offsets its ticking
+      // local timer by this value, so a skewed tablet clock cannot make an
+      // order look younger/older than it is.
+      serverTime: new Date().toISOString(),
     };
   }
 

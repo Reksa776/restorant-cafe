@@ -83,10 +83,12 @@ const COLUMNS: ColumnDef[] = [
 
 interface KitchenBoardProps {
   orders: Order[];
+  /** Server-based "now" in epoch ms, used for the wait-duration badges. */
+  nowMs: number;
   onActionDone: () => void;
 }
 
-export function KitchenBoard({ orders, onActionDone }: KitchenBoardProps) {
+export function KitchenBoard({ orders, nowMs, onActionDone }: KitchenBoardProps) {
   // Group orders into columns
   const grouped = COLUMNS.map((col) => ({
     ...col,
@@ -152,6 +154,7 @@ export function KitchenBoard({ orders, onActionDone }: KitchenBoardProps) {
                   <KitchenTicket
                     key={order.id}
                     order={order}
+                    nowMs={nowMs}
                     action={col.getAction(order)}
                     accentClass={col.ticketAccent}
                     onActionDone={onActionDone}
