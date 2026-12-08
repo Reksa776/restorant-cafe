@@ -8,9 +8,11 @@ import HowItWorksSection from "@/components/landing/how-it-works-section";
 import LandingFooter from "@/components/landing/landing-footer";
 import LandingNavbar from "@/components/landing/landing-navbar";
 import PricingSection from "@/components/landing/pricing-section";
+import HardwareAddonsSection from "@/components/landing/hardware-addons-section";
 import { extractSubdomainSlug } from "@/lib/tenant-url";
 import { getPublicPlatformSettings } from "@/lib/platform-settings";
 import { getPublicPlans } from "@/services/saas/plan-catalog.service";
+import { getPublicHardwareAddons } from "@/services/saas/hardware-addon.service";
 
 // ============================================================
 // "/" — TWO different pages, chosen by the request HOST.
@@ -72,9 +74,12 @@ export default async function HomePage() {
   // Prices come from the DB catalog managed in /super-admin/pricing/plans;
   // `getPublicPlans` falls back to the static defaults if the DB is
   // unreachable, so this page never renders without a price list.
-  const [plans, settings] = await Promise.all([
+  const [plans, settings, hardwareAddons] = await Promise.all([
     getPublicPlans(),
     getPublicPlatformSettings(),
+    // Catalog add-on hardware: active rows only, already ordered by
+    // sortOrder ASC, createdAt ASC. Sold separately from the subscription.
+    getPublicHardwareAddons(),
   ]);
 
   return (
@@ -89,6 +94,7 @@ export default async function HomePage() {
           registrationOpen={settings.registrationOpen}
           trialDays={settings.defaultTrialDays}
         />
+        <HardwareAddonsSection addons={hardwareAddons} />
         <FaqSection />
       </main>
       <LandingFooter settings={settings} />

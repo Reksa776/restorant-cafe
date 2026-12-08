@@ -12,6 +12,7 @@ import {
   paidAmountMatches,
 } from "@/lib/saas-billing-policy";
 import {
+  INCLUDED_BRANCHES,
   MAX_ADDON_BRANCHES_PER_INVOICE,
   PLAN_ORDER,
   branchQuota,
@@ -21,6 +22,8 @@ import {
   type InvoiceType,
   type PlanCode,
 } from "@/lib/subscription";
+import { computeBranchCharges } from "@/lib/branch-billing";
+import { getBranchBillingBreakdown } from "./branch-billing.service";
 import {
   priceFromCatalog,
   resolvePlanCatalog,
@@ -140,6 +143,9 @@ export class BillingService {
     const monthStart = startOfMonth();
     const graceDays = resolveSubscriptionGraceDays();
     const usability = evaluateSubscriptionUsability(sub, new Date(), graceDays);
+    // Server-side recurring breakdown: base plan + 1× plan price per active
+    // branch above the bundled quota. Never derived from strike prices.
+    const branchBilling = await getBranchBillingBreakdown(restaurantId);
 
     const [branchesUsed, staffUsed, transactionsUsed, invoices] =
       await Promise.all([
@@ -187,6 +193,9 @@ export class BillingService {
           periodStart: monthStart,
         },
       },
+      // Recurring charges shown to the owner: paket utama + N cabang tambahan
+      // × harga paket aktif. Hardware add-ons are NOT part of this total.
+      branchBilling,
       // Prices/limits shown to the owner come from the DB catalog managed in
       // /super-admin/pricing/plans (static defaults as a fallback).
       catalog: PLAN_ORDER.map((code) => catalog[code]).filter(Boolean),
@@ -232,7 +241,7 @@ export class BillingService {
           `Jumlah cabang tambahan harus antara 1 dan ${MAX_ADDON_BRANCHES_PER_INVOICE}.`
         );
       }
-    } else {
+    } else if (input.type === "PLAN_UPGRADE") {
       if (input.planCode === "STARTER") {
         throw new ValidationError(
           "Paket Starter adalah free trial dan tidak dapat dibeli."
@@ -252,19 +261,36 @@ export class BillingService {
         );
       }
     }
+    // RENEWAL may target the currently active plan (it extends the period).
 
     // BRANCH_ADDON is priced by the CURRENT plan tier; upgrades by the target.
-    // The amount is ALWAYS computed here from the DB catalog — never from the
-    // client payload.
+    // The unit price is ALWAYS the ACTIVE plan price for the cycle
+    // (monthlyPrice / yearlyPrice) — never a strike price, and never the
+    // legacy per-plan add-on column. The client payload is ignored.
     const targetPlanCode = isAddon ? sub.planCode : input.planCode;
-    const unitPrice = isAddon
-      ? input.billingCycle === "YEARLY"
-        ? (catalog[targetPlanCode]?.addonBranchYearly ??
-            getPlan(targetPlanCode as PlanCode).addonBranchYearly)
-        : (catalog[targetPlanCode]?.addonBranchMonthly ??
-            getPlan(targetPlanCode as PlanCode).addonBranchMonthly)
-      : priceFromCatalog(catalog, targetPlanCode, input.billingCycle);
-    const amount = isAddon ? unitPrice * Math.max(1, qty) : unitPrice;
+    const unitPrice = priceFromCatalog(
+      catalog,
+      targetPlanCode,
+      input.billingCycle
+    );
+    let amount = unitPrice;
+    if (isAddon) {
+      // One extra branch = exactly 1× the active plan price.
+      amount = unitPrice * Math.max(1, qty);
+    } else {
+      // Plan upgrade / renewal bills the whole recurring total for the new
+      // period: paket utama + every active branch above the bundled quota at
+      // 1× the plan price. Changing plan therefore reprices extra branches
+      // immediately (they follow the NEW plan price).
+      const billableBranchCount = await prisma.branch.count({
+        where: { restaurantId, isActive: true },
+      });
+      amount = computeBranchCharges({
+        includedBranches: INCLUDED_BRANCHES,
+        billableBranchCount,
+        unitPlanPrice: unitPrice,
+      }).totalRecurring;
+    }
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: restaurantId },
@@ -301,7 +327,7 @@ export class BillingService {
     const targetPlanName =
       catalog[targetPlanCode]?.name ?? getPlan(targetPlanCode as PlanCode).name;
     const description = isAddon
-      ? `Add-On ${qty} Cabang — ${plan.name} (${input.billingCycle})`
+      ? `Add-On ${qty} Cabang × harga paket — ${plan.name} (${input.billingCycle})`
       : `Paket ${targetPlanName} (${input.billingCycle})`;
 
     try {
@@ -335,6 +361,88 @@ export class BillingService {
         });
       throw error;
     }
+  }
+
+  /**
+   * Keep PENDING recurring invoices in sync with the CURRENT branch count.
+   *
+   * Only BRANCH_ADDON / RENEWAL invoices that are still unpaid are touched:
+   * a stale amount is cancelled (EXPIRED) and a fresh invoice is created
+   * through the normal checkout/payment flow, so the payment URL always
+   * matches the amount. PAID invoices are historical snapshots and are never
+   * modified. With no billable extra branch, the stale invoice is simply
+   * cancelled.
+   */
+  async syncPendingBranchInvoices(restaurantId: string) {
+    const breakdown = await getBranchBillingBreakdown(restaurantId);
+    if (!breakdown.subscriptionUsable) {
+      return { checked: 0, cancelled: 0, recreated: false };
+    }
+
+    const pending = await prisma.saasInvoice.findMany({
+      where: {
+        restaurantId,
+        status: "PENDING",
+        type: { in: ["BRANCH_ADDON", "RENEWAL"] },
+      },
+      select: {
+        id: true,
+        type: true,
+        amount: true,
+        addonBranchesQty: true,
+      },
+    });
+    if (pending.length === 0) {
+      return { checked: 0, cancelled: 0, recreated: false };
+    }
+
+    const stale = pending.filter((invoice) => {
+      if (invoice.type === "RENEWAL") {
+        return invoice.amount !== breakdown.totalRecurring;
+      }
+      return (
+        invoice.amount !== breakdown.extraBranchAmount ||
+        invoice.addonBranchesQty !== breakdown.extraBranches
+      );
+    });
+    if (stale.length === 0) {
+      return { checked: pending.length, cancelled: 0, recreated: false };
+    }
+
+    const cancelled = await prisma.saasInvoice.updateMany({
+      where: {
+        id: { in: stale.map((invoice) => invoice.id) },
+        status: "PENDING",
+      },
+      data: { status: "EXPIRED" },
+    });
+
+    // Recreate with the SAME invoice type so a renewal keeps billing the base
+    // plan (totalRecurring) while an add-on only bills the extra branches.
+    const recreateType = stale.some((invoice) => invoice.type === "RENEWAL")
+      ? "RENEWAL"
+      : "BRANCH_ADDON";
+    let recreated = false;
+    const canRecreate =
+      recreateType === "RENEWAL" ||
+      (breakdown.extraBranches > 0 &&
+        breakdown.extraBranches <= MAX_ADDON_BRANCHES_PER_INVOICE);
+    if (canRecreate) {
+      await this.checkout(restaurantId, {
+        type: recreateType,
+        planCode: breakdown.planCode,
+        billingCycle: breakdown.billingCycle,
+        addonBranchesQty:
+          recreateType === "BRANCH_ADDON" ? breakdown.extraBranches : 0,
+      });
+      recreated = true;
+    }
+
+    return {
+      checked: pending.length,
+      cancelled: cancelled.count,
+      recreated,
+    };
   }
 
   /** Platform-scoped invoice lookup (super-admin simulation only). */

@@ -85,8 +85,6 @@ interface FormState {
   yearlyPrice: string;
   monthlyStrikePrice: string;
   yearlyStrikePrice: string;
-  addonBranchMonthly: string;
-  addonBranchYearly: string;
   maxStaff: string;
   /** Entitlement keys from the central catalog, checked = included. */
   selectedFeatures: string[];
@@ -104,8 +102,6 @@ const EMPTY_FORM: FormState = {
   yearlyPrice: "0",
   monthlyStrikePrice: "",
   yearlyStrikePrice: "",
-  addonBranchMonthly: "",
-  addonBranchYearly: "",
   maxStaff: "",
   // Absensi wajah stays UNCHECKED by default: the slot is opt-in so a plan
   // never promises biometrics before verification/consent is ready.
@@ -176,10 +172,6 @@ export default function SuperAdminPlansPage() {
         plan.monthlyStrikePrice !== null ? String(plan.monthlyStrikePrice) : "",
       yearlyStrikePrice:
         plan.yearlyStrikePrice !== null ? String(plan.yearlyStrikePrice) : "",
-      addonBranchMonthly:
-        plan.addonBranchMonthly > 0 ? String(plan.addonBranchMonthly) : "",
-      addonBranchYearly:
-        plan.addonBranchYearly > 0 ? String(plan.addonBranchYearly) : "",
       maxStaff: plan.maxStaff === null ? "" : String(plan.maxStaff),
       selectedFeatures: plan.featureList
         .filter(
@@ -249,13 +241,9 @@ export default function SuperAdminPlansPage() {
       yearlyStrikePrice: form.yearlyStrikePrice.trim()
         ? Number(form.yearlyStrikePrice)
         : null,
-      // Every plan bundles exactly ONE branch. Add-ons are priced separately.
-      addonBranchMonthly: form.addonBranchMonthly.trim()
-        ? Number(form.addonBranchMonthly)
-        : null,
-      addonBranchYearly: form.addonBranchYearly.trim()
-        ? Number(form.addonBranchYearly)
-        : null,
+      // Every plan bundles exactly ONE branch. Extra branches are billed at
+      // 1× the active plan price, so the legacy per-plan add-on tariff is
+      // never sent (and therefore never reset by this form).
       maxStaff: form.maxStaff.trim() ? Number(form.maxStaff) : null,
       features,
       isActive: form.isActive,
@@ -427,10 +415,10 @@ export default function SuperAdminPlansPage() {
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt>Add-On cabang</dt>
+                  <dt>Cabang tambahan</dt>
                   <dd className="font-semibold text-slate-900">
-                    {plan.addonBranchMonthly > 0
-                      ? `${formatRupiah(plan.addonBranchMonthly)}/bulan`
+                    {plan.monthlyPrice > 0
+                      ? `1× harga paket (${formatRupiah(plan.monthlyPrice)}/bulan)`
                       : "Tidak dijual"}
                   </dd>
                 </div>
@@ -609,45 +597,6 @@ export default function SuperAdminPlansPage() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label="Harga Add-On Cabang / Bulan (Rp)"
-                hint="Kosongkan untuk memakai harga bawaan paket."
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  value={form.addonBranchMonthly}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      addonBranchMonthly: event.target.value,
-                    }))
-                  }
-                  placeholder="Mengikuti harga bawaan"
-                  className="h-10"
-                />
-              </Field>
-              <Field
-                label="Harga Add-On Cabang / Tahun (Rp)"
-                hint="Kosongkan untuk memakai harga bawaan paket."
-              >
-                <Input
-                  type="number"
-                  min={0}
-                  value={form.addonBranchYearly}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      addonBranchYearly: event.target.value,
-                    }))
-                  }
-                  placeholder="Mengikuti harga bawaan"
-                  className="h-10"
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Batas Akun Karyawan" hint="Kosongkan untuk tanpa batas.">
                 <Input
                   type="number"
@@ -666,8 +615,8 @@ export default function SuperAdminPlansPage() {
                 </p>
                 <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
                   <strong className="text-slate-900">1 cabang utama</strong>{" "}
-                  untuk semua paket. Cabang berikutnya hanya lewat Add-On Cabang
-                  yang sudah lunas.
+                  untuk semua paket. Cabang berikutnya ditagih 1× harga paket
+                  aktif per siklus setelah Add-On Cabang lunas.
                 </div>
               </div>
             </div>

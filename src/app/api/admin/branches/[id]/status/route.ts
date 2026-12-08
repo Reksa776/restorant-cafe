@@ -3,6 +3,7 @@ import { successResponse, errorResponse } from "@/lib/api-response";
 import { AppError } from "@/lib/errors";
 import { requireAdmin, branchHintFrom, assertBranchInScope } from "@/lib/auth-helpers";
 import { branchService } from "@/services/branch/branch.service";
+import { billingService } from "@/services/billing/billing.service";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,6 +29,15 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       ctx.userId,
       body.isActive
     );
+
+    // The billable branch count just changed: refresh any unpaid recurring
+    // invoice so its amount/payment URL never goes stale. A sync failure must
+    // not roll back the status change.
+    await billingService
+      .syncPendingBranchInvoices(ctx.restaurantId)
+      .catch((error) => {
+        console.error("Failed to sync pending branch invoices:", error);
+      });
 
     return successResponse(
       branch,

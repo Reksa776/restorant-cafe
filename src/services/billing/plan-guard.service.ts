@@ -146,6 +146,10 @@ export async function assertSubscriptionUsable(
  * quota; a PENDING/FAILED/EXPIRED invoice does not. The check counts ALL
  * branch rows (active or not) because a deactivated outlet still occupies a
  * slot in the commercial quota.
+ *
+ * Each extra branch is billed at 1× the ACTIVE plan price of the current
+ * cycle (`monthlyPrice` / `yearlyPrice`); the legacy per-plan add-on tariff
+ * and the display-only strike prices are never used.
  */
 export async function assertCanCreateBranch(
   restaurantId: string
@@ -160,9 +164,9 @@ export async function assertCanCreateBranch(
     throw new PlanLimitError(
       "PLAN_LIMIT_REACHED",
       `Kuota cabang paket ${quota.planName} sudah penuh (${quota.used} dari ${quota.limit} cabang). ` +
-        `Setiap paket termasuk ${quota.includedBranches} cabang utama; cabang berikutnya memerlukan Add-On Cabang yang sudah lunas. ` +
+        `Setiap paket termasuk ${quota.includedBranches} cabang utama; cabang berikutnya memerlukan Add-On Cabang yang sudah lunas sebesar 1× harga paket aktif (Rp${priceLabel}/bulan per cabang). ` +
         (quota.canBuyAddon
-          ? `Beli Add-On Cabang (Rp${priceLabel}/bulan per cabang) di menu Paket & Tagihan.`
+          ? "Beli Add-On Cabang di menu Paket & Tagihan."
           : "Upgrade ke paket BASIC atau lebih tinggi, lalu beli Add-On Cabang di menu Paket & Tagihan."),
       {
         code: "BRANCH_QUOTA_EXCEEDED",
@@ -171,6 +175,8 @@ export async function assertCanCreateBranch(
         used: quota.used,
         limit: quota.limit,
         canBuyAddon: quota.canBuyAddon,
+        // 1× active plan price of the same cycle (never a strike price).
+        extraBranchUnitPrice: quota.addonBranchMonthly,
         addonBranchMonthly: quota.addonBranchMonthly,
         addonBranchYearly: quota.addonBranchYearly,
       }

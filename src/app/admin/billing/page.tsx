@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { computeBranchCharges } from "@/lib/branch-billing";
 import {
   billingService,
   type BillingCycleCode,
@@ -191,10 +192,19 @@ export default function BillingPage() {
   const isMock = data.paymentMode === "MOCK";
   // The SERVER decides this (flag + gateway environment + role policy).
   const canConfirmMock = data.simulation.tenantCanConfirm;
+  // Every extra branch costs exactly 1× the ACTIVE plan price of the cycle
+  // (never the strike price). Preview only: the server recomputes it.
   const addonUnitPrice =
     cycle === "YEARLY"
-      ? (currentPlan?.addonBranchYearly ?? 0)
-      : (currentPlan?.addonBranchMonthly ?? 0);
+      ? (currentPlan?.yearlyPrice ?? 0)
+      : (currentPlan?.monthlyPrice ?? 0);
+  const branchBilling = data.branchBilling;
+  const branchPreview = computeBranchCharges({
+    includedBranches: branchBilling?.includedBranches ?? 1,
+    billableBranchCount:
+      branchBilling?.billableBranchCount ?? usage.branches.used,
+    unitPlanPrice: addonUnitPrice,
+  });
 
   return (
     <div className="space-y-6">
@@ -425,24 +435,54 @@ export default function BillingPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Store className="h-5 w-5" /> Tambah Kuota Cabang (Add-On)
+            <Store className="h-5 w-5" /> Cabang Tambahan (1× Harga Paket)
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Rincian berulang: paket utama + cabang tambahan × harga paket. */}
+          <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-sm">
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-600">
+                Paket utama ({subscription.planName})
+              </span>
+              <span className="font-semibold">
+                {formatRupiah(branchPreview.baseAmount)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-slate-600">
+                {branchPreview.extraBranches} cabang tambahan ×{" "}
+                {formatRupiah(branchPreview.unitPlanPrice)}
+              </span>
+              <span className="font-semibold">
+                {formatRupiah(branchPreview.extraBranchAmount)}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3 border-t border-slate-200 pt-1.5">
+              <span className="font-medium text-slate-700">Total berulang</span>
+              <span className="font-bold text-slate-900">
+                {formatRupiah(branchPreview.totalRecurring)}
+                /{cycle === "YEARLY" ? "tahun" : "bulan"}
+              </span>
+            </div>
+          </div>
+
           {!currentPlan?.canBuyBranchAddon ? (
             <p className="text-sm text-slate-600">
               Paket Starter hanya mendukung 1 cabang utama. Upgrade ke Basic
-              atau lebih tinggi untuk membeli Add-On Cabang Baru.
+              atau lebih tinggi untuk cabang tambahan (1× harga paket).
             </p>
           ) : (
             <>
               <p className="text-sm text-slate-600">
-                Setiap add-on menambah 1 kuota cabang baru di luar cabang utama.
-                Harga per cabang untuk paket {subscription.planName}:{" "}
+                Setiap cabang tambahan di atas {branchPreview.includedBranches}{" "}
+                cabang utama ditagih 1× harga paket aktif ({" "}
                 <span className="font-semibold">
                   {formatRupiah(addonUnitPrice)}
                 </span>
-                /{cycle === "YEARLY" ? "tahun" : "bulan"}.
+                /{cycle === "YEARLY" ? "tahun" : "bulan"} per cabang). Beli
+                Add-On Cabang untuk menambah kuota; cabang baru bisa dibuat
+                setelah add-on lunas.
               </p>
 
               <div className="flex flex-wrap items-center gap-2">

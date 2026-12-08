@@ -271,6 +271,9 @@ export interface TenantBranchQuota {
  * PAID (never for PENDING/FAILED/EXPIRED invoices) and is reset to 0 by the
  * lifecycle cron on downgrade, so it is the paid-add-on counter. When the
  * subscription is unusable the add-ons are inert → 0.
+ *
+ * Prices reported for an extra branch are the ACTIVE plan price of the same
+ * cycle (1×), never the legacy add-on column and never a strike price.
  */
 export async function getTenantBranchQuota(
   restaurantId: string,
@@ -321,8 +324,10 @@ export async function getTenantBranchQuota(
     used,
     remaining: Math.max(0, limit - used),
     canBuyAddon: plan.canBuyBranchAddon,
-    addonBranchMonthly: plan.addonBranchMonthly,
-    addonBranchYearly: plan.addonBranchYearly,
+    // Every extra branch is billed at 1× the ACTIVE plan price of the same
+    // cycle. The legacy per-plan add-on tariffs are intentionally ignored.
+    addonBranchMonthly: plan.monthlyPrice,
+    addonBranchYearly: plan.yearlyPrice,
     planCode: subscription.planCode,
     planName: plan.name,
     subscriptionBlocked: !usability.usable,

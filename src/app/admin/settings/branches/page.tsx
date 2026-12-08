@@ -26,6 +26,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+function formatRupiahLocal(value: number): string {
+  return `Rp${Number(value || 0).toLocaleString("id-ID")}`;
+}
+
 type BranchForm = {
   code: string;
   name: string;
@@ -205,6 +209,9 @@ export default function BranchSettingsPage() {
     limit: number;
     planName: string;
     canBuyAddon: boolean;
+    /** Active plan price: one extra branch costs exactly 1× this per cycle. */
+    unitMonthly: number;
+    unitYearly: number;
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -224,6 +231,9 @@ export default function BranchSettingsPage() {
           limit: overview.usage.branches.limit,
           planName: overview.subscription.planName || plan?.name || "",
           canBuyAddon: plan?.canBuyBranchAddon ?? false,
+          unitMonthly:
+            overview.branchBilling?.unitPlanPrice ?? plan?.monthlyPrice ?? 0,
+          unitYearly: plan?.yearlyPrice ?? 0,
         });
       }
     } catch (err) {
@@ -506,13 +516,45 @@ export default function BranchSettingsPage() {
           </DialogHeader>
           {quota && quota.used >= quota.limit && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Kuota cabang penuh ({quota.used}/{quota.limit}).{" "}
-              <Link href="/admin/billing" className="font-semibold underline">
-                {quota.canBuyAddon ? "Beli Add-On Cabang Baru" : "Tingkatkan Paket"}
-              </Link>{" "}
-              {quota.canBuyAddon
-                ? "untuk menambah kuota sebelum membuat cabang baru."
-                : `— paket ${quota.planName} hanya mencakup satu cabang.`}
+              <p>
+                Kuota bawaan paket {quota.planName} sudah penuh ({quota.used}/
+                {quota.limit}). Cabang berikutnya menaikkan tagihan berulang
+                sebesar <strong>1× harga paket aktif</strong>:
+              </p>
+              <ul className="mt-1 list-disc pl-4">
+                <li>
+                  {formatRupiahLocal(quota.unitMonthly)}/bulan per cabang
+                  tambahan
+                </li>
+                <li>
+                  {formatRupiahLocal(quota.unitYearly)}/tahun per cabang
+                  tambahan (siklus tahunan)
+                </li>
+              </ul>
+              <p className="mt-1">
+                {quota.canBuyAddon ? (
+                  <>
+                    <Link
+                      href="/admin/billing"
+                      className="font-semibold underline"
+                    >
+                      Beli Add-On Cabang Baru
+                    </Link>{" "}
+                    untuk membuka kuota sebelum membuat cabang baru.
+                  </>
+                ) : (
+                  <>
+                    Paket ini belum mendukung cabang tambahan.{" "}
+                    <Link
+                      href="/admin/billing"
+                      className="font-semibold underline"
+                    >
+                      Tingkatkan Paket
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
             </div>
           )}
           <div className="space-y-3">

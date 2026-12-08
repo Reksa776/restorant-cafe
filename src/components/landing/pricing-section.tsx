@@ -7,10 +7,8 @@ import {
   PLAN_CATALOG,
   PLAN_ORDER,
   STARTER_TRIAL_DAYS,
-  addonBranchPrice,
   usableStrikePrice,
   type BillingCycleCode,
-  type PlanCode,
 } from "@/lib/subscription";
 import type { PublicPlan } from "@/services/saas/plan-catalog.service";
 import { formatRupiah } from "./landing-data";
@@ -18,9 +16,9 @@ import { formatRupiah } from "./landing-data";
 // ============================================================
 // PRICING — interactive monthly/yearly toggle.
 //
-// Every number on this section is read from PLAN_CATALOG through the
-// `planPrice` / `addonBranchPrice` helpers, exactly like /admin/billing. No
-// price, limit or add-on amount is hardcoded in this component.
+// Every number on this section is read from PLAN_CATALOG, exactly like
+// /admin/billing. Extra branches follow ONE rule: 1× the active plan price of
+// the selected cycle. No fixed add-on tariff is hardcoded here.
 //
 // Prices shown here are marketing PREVIEWS; the invoice amount is always
 // recomputed server-side from the same catalog.
@@ -28,8 +26,6 @@ import { formatRupiah } from "./landing-data";
 // Visual: paket unggulan tampil seperti kartu VIP — espresso dengan bingkai
 // emas dan badge "Pilihan Terfavorit", bukan kartu SaaS generik.
 // ============================================================
-
-const ADDON_PLANS: PlanCode[] = ["BASIC", "PRO", "ENTERPRISE"];
 
 /** Static catalog shape used when the page renders without DB data. */
 function fallbackPlans(): PublicPlan[] {
@@ -73,6 +69,11 @@ export default function PricingSection({
   const displayPlans = plans && plans.length > 0 ? plans : fallbackPlans();
   const planByCode = (code: string) =>
     displayPlans.find((plan) => plan.code === code);
+  // One uniform branch rule: every extra branch costs 1× the ACTIVE plan
+  // price of the selected cycle (never a fixed add-on tariff / strike price).
+  const proPlan = planByCode("PRO") ?? PLAN_CATALOG.PRO;
+  const proUnitPrice = isYearly ? proPlan.yearlyPrice : proPlan.monthlyPrice;
+  const cycleLabel = isYearly ? "tahun" : "bulan";
 
   return (
     <section
@@ -348,56 +349,53 @@ export default function PricingSection({
           })}
         </div>
 
-        {/* Branch add-on — amounts straight from PLAN_CATALOG. */}
+        {/* Branch add-on — ONE uniform rule for every plan. */}
         <div className="mt-10 rounded-xl border border-[#E6DFD3] bg-[#FAF7F2] p-6 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#1F1B18]">
-                <Store className="h-4 w-4 text-[#B08D57]" />
-                Add-On Tambah Cabang Baru
-              </h3>
-              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#6E655D]">
-                Satu add-on = satu kuota cabang baru, di luar cabang utama.
-                Dapat dibeli setelah berlangganan Basic ke atas.
+            <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#1F1B18]">
+              <Store className="h-4 w-4 text-[#B08D57]" />
+              Cabang Tambahan
+            </h3>
+            <span className="rounded-full border border-[#C5A46D]/50 bg-[#FFFDF9] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8A5A19]">
+              +1× harga paket / cabang
+            </span>
+          </div>
+
+          <p className="mt-3 max-w-3xl text-xs leading-[1.85] text-[#6E655D]">
+            Semua paket sudah termasuk{" "}
+            <strong className="text-[#1F1B18]">1 cabang utama</strong>. Setiap
+            cabang tambahan di atas kuota bawaan ditagih berulang sebesar{" "}
+            <strong className="text-[#1F1B18]">1× harga paket aktif</strong> pada
+            siklus yang sama — bukan tarif tetap yang berbeda-beda per paket.
+            Tagihan disesuaikan otomatis saat jumlah cabang berubah; tagihan yang
+            sudah lunas tidak diubah.
+          </p>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-lg border border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                Contoh {proPlan.name}
+              </p>
+              <p className="display-number mt-1 text-xl text-[#1F1B18]">
+                {formatRupiah(proUnitPrice)}{" "}
+                <span className="font-sans text-[11px] font-normal text-[#8B8175]">
+                  /{cycleLabel} + 1 cabang = {formatRupiah(proUnitPrice * 2)}
+                </span>
+              </p>
+              <p className="text-[11px] text-[#A69B8E]">
+                2 cabang tambahan = 3× harga paket ({formatRupiah(proUnitPrice * 3)})
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3">
+              <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                Paket {planByCode("STARTER")?.name ?? PLAN_CATALOG.STARTER.name}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#6E655D]">
+                Hanya 1 cabang utama. Upgrade ke Basic atau lebih tinggi untuk
+                membuka cabang tambahan.
               </p>
             </div>
           </div>
-
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            {ADDON_PLANS.map((code) => {
-              const plan = planByCode(code) ?? PLAN_CATALOG[code];
-              const addon = addonBranchPrice(code, cycle);
-              return (
-                <div
-                  key={code}
-                  className="rounded-lg border border-[#E6DFD3] bg-[#FFFDF9] px-4 py-3"
-                >
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
-                    Paket {plan.name}
-                  </p>
-                  <p className="display-number mt-1 text-xl text-[#1F1B18]">
-                    +{formatRupiah(addon)}
-                  </p>
-                  <p className="text-[11px] text-[#A69B8E]">
-                    per cabang / {isYearly ? "tahun" : "bulan"}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          <p className="mt-5 text-[11px] leading-relaxed text-[#8B8175]">
-            Paket {planByCode("STARTER")?.name ?? PLAN_CATALOG.STARTER.name} hanya
-            mendukung 1 cabang utama — upgrade dulu untuk membeli add-on.
-            Contoh: {planByCode("PRO")?.name ?? PLAN_CATALOG.PRO.name} +1 cabang ={" "}
-            {formatRupiah(
-              cycle === "YEARLY"
-                ? (planByCode("PRO")?.yearlyPrice ?? PLAN_CATALOG.PRO.yearlyPrice)
-                : (planByCode("PRO")?.monthlyPrice ?? PLAN_CATALOG.PRO.monthlyPrice)
-            )}{" "}
-            + {formatRupiah(addonBranchPrice("PRO", cycle))} /{" "}
-            {isYearly ? "tahun" : "bulan"}.
-          </p>
         </div>
 
         {/* KYC: Duitku reviewers need the business model in plain language. */}

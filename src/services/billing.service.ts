@@ -52,6 +52,22 @@ export interface BillingOverview {
       periodStart: string;
     };
   };
+  /** Recurring total: paket utama + 1× harga paket per cabang tambahan. */
+  branchBilling: {
+    includedBranches: number;
+    billableBranchCount: number;
+    extraBranches: number;
+    unitPlanPrice: number;
+    baseAmount: number;
+    extraBranchAmount: number;
+    totalRecurring: number;
+    planCode: PlanCode;
+    planName: string;
+    billingCycle: BillingCycleCode;
+    subscriptionUsable: boolean;
+    activeBranchCount: number;
+    inactiveBranchCount: number;
+  };
   catalog: PlanDefinition[];
   paymentMode: "MOCK" | "IPAYMU";
   simulation: {

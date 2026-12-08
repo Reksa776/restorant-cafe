@@ -59,7 +59,8 @@
     "20261214000000_add_feature_entitlements",
     "20261215000000_add_platform_logo",
     "20261216000000_add_attendance_pin",
-    "20261217000000_add_payroll_and_plan_strike_price"
+    "20261217000000_add_payroll_and_plan_strike_price",
+    "20261218000000_add_hardware_addons"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -108,6 +109,7 @@
     "20261214000000_add_feature_entitlements": "a9b024b537a5934d7c0051dcd8ae5f9caa614fc553c23bb34203910f3708a9b4",
     "20261215000000_add_platform_logo": "3b725aabe0ada1af8de9cf0bb21e1043d1427eeabfa3b0e2ebe85a484ed8f1bb",
     "20261216000000_add_attendance_pin": "56d087e63f04dfe0fa537b303c29f981074db8ea73c661a6eede1610a3ae3487",
-    "20261217000000_add_payroll_and_plan_strike_price": "7c98edfb6b066cc0655e943881d0ef534aac05da5753e92d818623cea473b7c8"
+    "20261217000000_add_payroll_and_plan_strike_price": "7c98edfb6b066cc0655e943881d0ef534aac05da5753e92d818623cea473b7c8",
+    "20261218000000_add_hardware_addons": "7d48c1228f61b09158b58656ab4d45662972e9af5e858088384ac2386fa5458c"
   }
 }

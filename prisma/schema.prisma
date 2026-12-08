@@ -431,6 +431,29 @@ model SaaSServicePrice {
   @@map("saasserviceprice")
 }
 
+/// Add-on HARDWARE yang dijual TERPISAH dari langganan (mis. tablet kasir,
+/// printer struk, laci uang). Pembelian sekali beli dan tidak pernah masuk
+/// total langganan, invoice SaaS, atau payload payment gateway. Hanya
+/// Super Admin yang boleh mengelola katalog ini.
+model HardwareAddon {
+  id          String   @id @default(cuid())
+  name        String
+  /// Identifier stabil untuk tautan/analitik, unik global.
+  slug        String   @unique
+  /// Harga integer Rupiah, wajib > 0.
+  price       Int
+  /// Satuan tampilan, mis. "unit" atau "paket".
+  unitLabel   String   @default("unit")
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+  @@map("hardwareaddon")
+}
+
 /// Kode promo & diskon pemasaran. `targetPlanCode` NULL = berlaku semua paket.
 model SaaSMarketingPromo {
   id             String           @id @default(cuid())

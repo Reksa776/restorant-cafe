@@ -38,8 +38,9 @@ export async function GET() {
         includedBranches: entitlements.subscription.includedBranches,
         activeAddons: entitlements.subscription.extraBranchesCount,
         limit: entitlements.subscription.branchLimit,
-        addonBranchMonthly: entitlements.plan.addonBranchMonthly,
-        addonBranchYearly: entitlements.plan.addonBranchYearly,
+        // 1× active plan price per extra branch.
+        addonBranchMonthly: entitlements.plan.monthlyPrice,
+        addonBranchYearly: entitlements.plan.yearlyPrice,
         canBuyAddon: entitlements.plan.canBuyBranchAddon,
       },
     });

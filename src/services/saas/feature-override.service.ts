@@ -63,8 +63,9 @@ export async function getTenantFeatureState(restaurantId: string) {
       code: entitlements.plan.code,
       name: entitlements.plan.name,
       includedBranches: entitlements.plan.includedBranches,
-      addonBranchMonthly: entitlements.plan.addonBranchMonthly,
-      addonBranchYearly: entitlements.plan.addonBranchYearly,
+      // 1× active plan price per extra branch (legacy add-on tariff ignored).
+      addonBranchMonthly: entitlements.plan.monthlyPrice,
+      addonBranchYearly: entitlements.plan.yearlyPrice,
     },
     branchQuota: quota,
     features: entitlements.list.map((feature) => ({

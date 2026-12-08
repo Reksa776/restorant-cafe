@@ -12,6 +12,7 @@ import {
   Loader2,
   LogOut,
   Menu,
+  Package,
   Receipt,
   Settings,
   ShieldCheck,
@@ -89,6 +90,12 @@ const NAVIGATION = [
         name: "Harga Layanan Tambahan",
         href: "/super-admin/pricing/services",
         icon: Boxes,
+        exact: false,
+      },
+      {
+        name: "Add-On Hardware",
+        href: "/super-admin/pricing/hardware",
+        icon: Package,
         exact: false,
       },
       {
