@@ -26,6 +26,8 @@ const AddonSchema = z.object({
     .max(1_000_000_000),
   unitLabel: z.string().trim().min(1).max(24).optional(),
   description: z.string().trim().max(1000).nullable().optional(),
+  // Hanya path upload internal atau null — bentuknya divalidasi di service.
+  imageUrl: z.string().trim().max(191).nullable().optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
 });

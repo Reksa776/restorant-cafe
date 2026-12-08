@@ -338,6 +338,12 @@ class S3StorageAdapter implements StorageAdapter {
   private keyFromUrl(value: string): string | null {
     const config = s3Config();
     try {
+      // Root-relative path = the canonical key we expose through our own
+      // serving routes (`/uploads/<kind>/...`), independent of the bucket URL.
+      if (value.startsWith("/")) {
+        const relativeKey = decodeURIComponent(value.replace(/^\/+/, ""));
+        return relativeKey.startsWith(`${this.prefix}/`) ? relativeKey : null;
+      }
       if (config.publicBaseUrl && value.startsWith(`${config.publicBaseUrl}/`)) {
         return decodeURIComponent(
           value.slice(config.publicBaseUrl.length + 1)

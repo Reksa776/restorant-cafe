@@ -6,6 +6,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from "@/lib/errors";
+import { parseHardwareAddonImageUrl } from "@/lib/hardware-addon-image";
 import { isSuperAdminRole } from "@/lib/superadmin";
 import { logPlatformAudit } from "@/services/saas/platform-audit.service";
 
@@ -25,6 +26,8 @@ export interface HardwareAddonInput {
   price: number;
   unitLabel?: string | null;
   description?: string | null;
+  /** Opsional: hanya URL upload internal atau null (divalidasi di bawah). */
+  imageUrl?: string | null;
   isActive?: boolean;
   sortOrder?: number;
 }
@@ -136,6 +139,7 @@ export async function createHardwareAddon(
         price,
         unitLabel: input.unitLabel?.trim() || "unit",
         description: input.description?.trim() || null,
+        imageUrl: parseHardwareAddonImageUrl(input.imageUrl),
         isActive: input.isActive !== false,
         sortOrder,
       },
@@ -176,6 +180,9 @@ export async function updateHardwareAddon(
   }
   if (input.description !== undefined) {
     data.description = input.description?.trim() || null;
+  }
+  if (input.imageUrl !== undefined) {
+    data.imageUrl = parseHardwareAddonImageUrl(input.imageUrl);
   }
   if (input.isActive !== undefined) data.isActive = input.isActive;
   if (input.sortOrder !== undefined) {

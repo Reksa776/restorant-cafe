@@ -16,6 +16,7 @@ export interface PublicHardwareAddon {
   price: number;
   unitLabel: string;
   description: string | null;
+  imageUrl: string | null;
 }
 
 export default function HardwareAddonsSection({
@@ -53,6 +54,26 @@ export default function HardwareAddonsSection({
               key={addon.id}
               className="flex flex-col rounded-xl border border-[#E6DFD3] bg-[#FFFDF9] p-5"
             >
+              {/* Rasio tetap + object-cover: kartu tidak "loncat" saat gambar
+                  ada/tiada. Baris lama tanpa gambar memakai placeholder netral. */}
+              <div className="mb-4 aspect-[4/3] overflow-hidden rounded-lg border border-[#EDE6DA] bg-[#F2ECE2]">
+                {addon.imageUrl ? (
+                  // Plain <img>: the URL is a local upload path (or S3 public
+                  // object) validated server-side, and the landing page is
+                  // static-friendly — no image optimizer round trip.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={addon.imageUrl}
+                    alt={addon.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <Cpu className="h-7 w-7 text-[#C0AE95]" aria-hidden="true" />
+                  </div>
+                )}
+              </div>
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-sm font-semibold text-[#1F1B18]">
                   {addon.name}

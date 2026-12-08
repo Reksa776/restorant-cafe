@@ -445,6 +445,8 @@ model HardwareAddon {
   /// Satuan tampilan, mis. "unit" atau "paket".
   unitLabel   String   @default("unit")
   description String?  @db.Text
+  /// Gambar katalog opsional: HANYA path upload internal atau NULL.
+  imageUrl    String?
   isActive    Boolean  @default(true)
   sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())

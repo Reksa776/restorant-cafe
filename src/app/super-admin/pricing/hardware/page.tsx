@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ interface HardwareAddon {
   price: number;
   unitLabel: string;
   description: string | null;
+  imageUrl: string | null;
   isActive: boolean;
   sortOrder: number;
 }
@@ -38,6 +39,7 @@ interface FormState {
   price: string;
   unitLabel: string;
   description: string;
+  imageUrl: string | null;
   isActive: boolean;
   sortOrder: string;
 }
@@ -48,9 +50,13 @@ const EMPTY_FORM: FormState = {
   price: "",
   unitLabel: "unit",
   description: "",
+  imageUrl: null,
   isActive: true,
   sortOrder: "0",
 };
+
+/** Batas gambar katalog (sama dengan validasi server). */
+const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
 // ============================================================
 // /super-admin/pricing/hardware
@@ -67,6 +73,7 @@ export default function SuperAdminHardwareAddonsPage() {
   const [editing, setEditing] = useState<HardwareAddon | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,6 +118,7 @@ export default function SuperAdminHardwareAddonsPage() {
       price: String(item.price),
       unitLabel: item.unitLabel,
       description: item.description ?? "",
+      imageUrl: item.imageUrl,
       isActive: item.isActive,
       sortOrder: String(item.sortOrder),
     });
@@ -144,6 +152,7 @@ export default function SuperAdminHardwareAddonsPage() {
             price,
             unitLabel: form.unitLabel.trim() || "unit",
             description: form.description.trim() || null,
+            imageUrl: form.imageUrl,
             isActive: form.isActive,
             sortOrder: Number(form.sortOrder) || 0,
           }),
@@ -165,6 +174,45 @@ export default function SuperAdminHardwareAddonsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadImage = async (file: File) => {
+    if (uploading) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast.error("Gunakan gambar JPEG, PNG, atau WebP.");
+      return;
+    }
+    if (file.size > IMAGE_MAX_BYTES) {
+      toast.error("Gambar maksimal 2 MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      const response = await fetch("/api/super-admin/hardware-addons/image", {
+        method: "POST",
+        credentials: "include",
+        // Content-Type is set by the browser for multipart bodies.
+        body: data,
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        data?: { url: string };
+      } | null;
+      if (!response.ok || !payload?.success || !payload.data?.url) {
+        throw new Error(payload?.message ?? "Gagal mengunggah gambar.");
+      }
+      // The URL is saved together with the add-on on submit; an abandoned
+      // form therefore never changes the catalog.
+      setForm((prev) => ({ ...prev, imageUrl: payload.data!.url }));
+      toast.success("Gambar siap disimpan bersama add-on.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunggah gambar.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -244,17 +292,38 @@ export default function SuperAdminHardwareAddonsPage() {
                 items.map((item) => (
                   <tr key={item.id} className="align-top hover:bg-slate-50/60">
                     <td className="px-4 py-3">
-                      <p className="text-xs font-semibold text-slate-900">
-                        {item.name}
-                      </p>
-                      <p className="font-mono text-[10px] text-slate-400">
-                        {item.slug}
-                      </p>
-                      {item.description ? (
-                        <p className="mt-0.5 max-w-md text-[11px] text-slate-500">
-                          {item.description}
-                        </p>
-                      ) : null}
+                      <div className="flex items-start gap-2.5">
+                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+                          {item.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={item.imageUrl}
+                              alt={item.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center">
+                              <ImagePlus
+                                className="h-4 w-4 text-slate-300"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-900">
+                            {item.name}
+                          </p>
+                          <p className="font-mono text-[10px] text-slate-400">
+                            {item.slug}
+                          </p>
+                          {item.description ? (
+                            <p className="mt-0.5 max-w-md text-[11px] text-slate-500">
+                              {item.description}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-xs font-bold text-slate-900">
                       {formatRupiah(item.price)}
@@ -317,6 +386,67 @@ export default function SuperAdminHardwareAddonsPage() {
           </DialogHeader>
 
           <div className="space-y-3">
+            <Field
+              label="Gambar Katalog"
+              hint="Opsional · JPEG/PNG/WebP, maks 2 MB."
+            >
+              <div className="space-y-2">
+                <div className="aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  {form.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={form.imageUrl}
+                      alt="Pratinjau gambar add-on"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-400">
+                      <ImagePlus className="h-6 w-6" aria-hidden="true" />
+                      <span className="text-[11px]">Belum ada gambar</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                    {uploading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="h-3.5 w-3.5" />
+                    )}
+                    {form.imageUrl ? "Ganti Gambar" : "Unggah Gambar"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) void uploadImage(file);
+                      }}
+                    />
+                  </label>
+                  {form.imageUrl ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, imageUrl: null }))
+                      }
+                    >
+                      <Trash2 className="mr-1 h-3.5 w-3.5" />
+                      Hapus Gambar
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="text-[10px] leading-relaxed text-slate-500">
+                  Hapus gambar hanya mengosongkan katalog; file lama tidak
+                  dihapus otomatis.
+                </p>
+              </div>
+            </Field>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Nama Add-On">
                 <Input
