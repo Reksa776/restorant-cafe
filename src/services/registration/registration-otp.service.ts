@@ -41,10 +41,11 @@ import {
 // REGISTRATION OTP — request + verify
 //
 // STEP 1 (request): validate the signup, refuse a duplicate email (409), apply
-// per-(identifier, channel) resend cooldown + per-identifier hourly cap, then
-// store ONLY the HMAC of a fresh 6-digit code and the AES-256-GCM encrypted
-// signup payload, and send the code over the chosen channel. The code is never
-// stored plaintext, logged, or returned by the API.
+// the 60-second resend cooldown + hourly cap, then store ONLY the HMAC of a
+// fresh 6-digit code and the AES-256-GCM encrypted signup payload, and email
+// the code to the LOGIN EMAIL. The code is never stored plaintext, logged, or
+// returned by the API. There is no channel switch: signup is always verified by
+// email, so the UI never asks the visitor to pick one.
 //
 // STEP 2 (verify): the newest unconsumed code for that destination is checked
 // (expiry, single use, ≤5 wrong guesses, constant-time hash compare). On
@@ -53,6 +54,8 @@ import {
 // ============================================================
 
 const OTP_EXPIRES_MINUTES = Math.round(OTP_TTL_MS / 60_000);
+/** Merchant signup is verified through the login email only. */
+const REGISTRATION_OTP_CHANNEL: OtpChannel = "EMAIL";
 
 export interface RequestRegistrationOtpInput {
   name: string;
@@ -61,7 +64,6 @@ export interface RequestRegistrationOtpInput {
   email: string;
   phone: string;
   password: string;
-  channel: OtpChannel;
   address?: string;
   city?: string;
   businessType?: string;
@@ -69,8 +71,7 @@ export interface RequestRegistrationOtpInput {
 }
 
 export interface RequestRegistrationOtpResult {
-  channel: OtpChannel;
-  /** Masked destination: `bu***@example.com` / `6281***89`. */
+  /** Masked login email, e.g. `bu***@example.com`. */
   identifier: string;
   expiresInSeconds: number;
   resendAfterSeconds: number;
@@ -88,20 +89,11 @@ function assertOtpAvailable(): void {
   }
 }
 
-function destinationFor(input: {
-  channel: OtpChannel;
-  email: string;
-  phone: string;
-}): string {
-  const identifier = normalizeOtpIdentifier(
-    input.channel,
-    input.channel === "EMAIL" ? input.email : input.phone
-  );
+function emailDestination(email: string): string {
+  const identifier = normalizeOtpIdentifier(REGISTRATION_OTP_CHANNEL, email);
   if (!identifier) {
     throw new ValidationError(
-      input.channel === "EMAIL"
-        ? "Email tidak valid untuk menerima kode verifikasi."
-        : "Nomor WhatsApp tidak valid. Gunakan format Indonesia, mis. 081234567890."
+      "Email tidak valid untuk menerima kode verifikasi."
     );
   }
   return identifier;
@@ -120,7 +112,7 @@ export async function requestRegistrationOtp(
     );
   }
 
-  const identifier = destinationFor({ channel: input.channel, email, phone });
+  const identifier = emailDestination(email);
 
   const existing = await prisma.user.findUnique({
     where: { email },
@@ -141,25 +133,27 @@ export async function requestRegistrationOtp(
 
   const now = new Date();
 
-  // Cooldown is per (identifier, channel): switching channel stays possible
-  // immediately (e.g. the WhatsApp code never arrived), while hammering the
-  // same channel is blocked for 60 seconds.
-  const lastOnChannel = await prisma.registrationOtp.findFirst({
-    where: { identifier, channel: input.channel },
+  // Resending to the same email is blocked for 60 seconds, so the "Kirim ulang
+  // kode" button cannot be used to flood an inbox.
+  const lastForEmail = await prisma.registrationOtp.findFirst({
+    where: { identifier },
     orderBy: { createdAt: "desc" },
     select: { createdAt: true },
   });
-  if (lastOnChannel) {
-    const elapsed = now.getTime() - lastOnChannel.createdAt.getTime();
+  if (lastForEmail) {
+    const elapsed = now.getTime() - lastForEmail.createdAt.getTime();
     if (elapsed < OTP_RESEND_COOLDOWN_MS) {
-      const wait = Math.max(1, Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsed) / 1000));
+      const wait = Math.max(
+        1,
+        Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsed) / 1000)
+      );
       throw new RateLimitError(
-        `Tunggu ${wait} detik sebelum meminta kode baru di channel yang sama.`
+        `Tunggu ${wait} detik sebelum meminta kode baru.`
       );
     }
   }
 
-  // Hourly cap across BOTH channels for this identifier.
+  // Hourly cap for this email.
   const hourlyCount = await prisma.registrationOtp.count({
     where: {
       identifier,
@@ -173,7 +167,11 @@ export async function requestRegistrationOtp(
   }
 
   const code = generateOtpCode();
-  const codeHash = hashOtpCode({ identifier, channel: input.channel, code });
+  const codeHash = hashOtpCode({
+    identifier,
+    channel: REGISTRATION_OTP_CHANNEL,
+    code,
+  });
   const payload: RegistrationPayload = {
     name: input.name.trim(),
     restaurantName: input.restaurantName.trim(),
@@ -199,7 +197,7 @@ export async function requestRegistrationOtp(
     return tx.registrationOtp.create({
       data: {
         identifier,
-        channel: input.channel,
+        channel: REGISTRATION_OTP_CHANNEL,
         codeHash,
         payloadJson: encryptRegistrationPayload(
           payload
@@ -213,7 +211,7 @@ export async function requestRegistrationOtp(
   let delivery: OtpDeliveryResult;
   try {
     delivery = await deliverRegistrationOtp({
-      channel: input.channel,
+      channel: REGISTRATION_OTP_CHANNEL,
       to: identifier,
       name: payload.name,
       code,
@@ -223,7 +221,7 @@ export async function requestRegistrationOtp(
     delivery = {
       delivered: false,
       queued: false,
-      provider: input.channel === "EMAIL" ? "smtp" : "whatsapp",
+      provider: "smtp",
       error: error instanceof Error ? error.message : "Pengiriman kode gagal.",
     };
   }
@@ -237,15 +235,14 @@ export async function requestRegistrationOtp(
     });
     throw new AppError(
       delivery.error ||
-        "Kode verifikasi gagal dikirim. Silakan coba lagi atau pilih channel lain.",
+        "Kode verifikasi gagal dikirim ke email Anda. Silakan coba lagi.",
       503,
       "OTP_DELIVERY_FAILED"
     );
   }
 
   return {
-    channel: input.channel,
-    identifier: maskOtpIdentifier(input.channel, identifier),
+    identifier: maskOtpIdentifier(REGISTRATION_OTP_CHANNEL, identifier),
     expiresInSeconds: OTP_EXPIRES_MINUTES * 60,
     resendAfterSeconds: Math.round(OTP_RESEND_COOLDOWN_MS / 1000),
     delivery: delivery.delivered ? "sent" : "queued",
@@ -253,13 +250,12 @@ export async function requestRegistrationOtp(
 }
 
 export interface VerifyRegistrationOtpInput {
+  /** The login email the code was sent to. */
   identifier: string;
-  channel: OtpChannel;
   code: string;
 }
 
 export interface VerifyRegistrationOtpResult extends CreatedTenant {
-  channel: OtpChannel;
   emailVerified: boolean;
   /** Only for creating the Auth.js session right after the commit. */
   session: { email: string; password: string };
@@ -270,7 +266,10 @@ export async function verifyRegistrationOtp(
 ): Promise<VerifyRegistrationOtpResult> {
   assertOtpAvailable();
 
-  const identifier = normalizeOtpIdentifier(input.channel, input.identifier);
+  const identifier = normalizeOtpIdentifier(
+    REGISTRATION_OTP_CHANNEL,
+    input.identifier
+  );
   if (!identifier) {
     throw new ValidationError("Tujuan verifikasi tidak valid.");
   }
@@ -280,7 +279,11 @@ export async function verifyRegistrationOtp(
 
   const now = new Date();
   const row = await prisma.registrationOtp.findFirst({
-    where: { identifier, channel: input.channel, consumedAt: null },
+    where: {
+      identifier,
+      channel: REGISTRATION_OTP_CHANNEL,
+      consumedAt: null,
+    },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
@@ -316,7 +319,7 @@ export async function verifyRegistrationOtp(
   if (
     !otpCodeMatches(row.codeHash, {
       identifier,
-      channel: input.channel,
+      channel: REGISTRATION_OTP_CHANNEL,
       code: input.code,
     })
   ) {
@@ -385,7 +388,7 @@ export async function verifyRegistrationOtp(
           city: payload.city,
           businessType: payload.businessType,
           referralSource: payload.referralSource,
-          emailVerifiedAt: input.channel === "EMAIL" ? new Date() : null,
+          emailVerifiedAt: new Date(),
         },
         policy.trialDays
       );
@@ -417,7 +420,7 @@ export async function verifyRegistrationOtp(
             city: payload.city,
             businessType: payload.businessType,
             referralSource: payload.referralSource,
-            emailVerifiedAt: input.channel === "EMAIL" ? new Date() : null,
+            emailVerifiedAt: new Date(),
           },
           policy.trialDays
         );
@@ -434,16 +437,15 @@ export async function verifyRegistrationOtp(
     entityType: "Restaurant",
     entityId: created.restaurant.id,
     details: {
-      channel: input.channel,
-      emailVerified: input.channel === "EMAIL",
+      channel: REGISTRATION_OTP_CHANNEL,
+      emailVerified: true,
       otpVerified: true,
     },
   });
 
   return {
     ...created,
-    channel: input.channel,
-    emailVerified: input.channel === "EMAIL",
+    emailVerified: true,
     session: { email: payload.email, password: payload.password },
   };
 }

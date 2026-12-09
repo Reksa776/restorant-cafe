@@ -8,14 +8,15 @@ import { requestRegistrationOtp } from "@/services/registration/registration-otp
 // ============================================================
 // POST /api/auth/register/request-otp
 //
-// Step 1 of the verified merchant signup. Validates the form, checks the email
-// is not already an account (409), enforces the resend cooldown / hourly cap
-// (429) and sends a 6-digit code over EMAIL or WHATSAPP.
+// Step 1 of the verified merchant signup. The visitor only fills the form and
+// presses "Daftar": this endpoint validates it, checks the email is not already
+// an account (409), enforces the resend cooldown / hourly cap (429) and emails a
+// 6-digit code to the login email (SMTP + REGISTRATION_OTP_SECRET). No channel
+// is chosen — email is the only destination.
 //
-// The response NEVER contains the code — only a masked destination, the
-// validity window and how long until a resend is allowed. A failed delivery is
-// reported as 503 so the UI can offer the other channel instead of showing a
-// false "kode terkirim".
+// The response NEVER contains the code — only a masked email, the validity
+// window and how long until a resend is allowed. A failed delivery is reported
+// as 503 so the UI does not show a false "kode terkirim".
 // ============================================================
 
 const RequestOtpSchema = z.object({
@@ -45,7 +46,6 @@ const RequestOtpSchema = z.object({
     .string()
     .min(8, "Password minimal 8 karakter")
     .max(72, "Password maksimal 72 karakter"),
-  channel: z.enum(["EMAIL", "WHATSAPP"]),
   address: z.string().trim().max(300).optional(),
   city: z.string().trim().max(120).optional(),
   businessType: z.string().trim().max(60).optional(),

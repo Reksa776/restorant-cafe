@@ -28,7 +28,6 @@ const VerifyOtpSchema = z.object({
     .trim()
     .min(3, "Tujuan verifikasi tidak valid")
     .max(190),
-  channel: z.enum(["EMAIL", "WHATSAPP"]),
   code: z.string().trim().regex(/^\d{6}$/, "Kode verifikasi harus 6 digit angka"),
 });
 
@@ -74,7 +73,6 @@ export async function POST(request: NextRequest) {
         },
         branch: result.branch,
         emailVerified: result.emailVerified,
-        verifiedVia: result.channel,
         sessionIssued,
         loginUrl: "/login",
         storeUrl: `/r/${result.restaurant.slug}`,

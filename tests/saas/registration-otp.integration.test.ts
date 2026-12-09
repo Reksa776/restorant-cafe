@@ -14,15 +14,12 @@ import { setOtpDeliveryOverrideForTests } from "@/services/registration/otp-deli
 // REGISTRATION OTP — integration (real rows, real transaction)
 //
 // Proves:
-//   1. request stores only the HMAC of the code (+ encrypted payload), refuses
-//      a resend on the same channel within 60s (429), and never returns the code;
+//   1. request stores only the HMAC of the code (+ encrypted payload) for the
+//      LOGIN EMAIL, refuses a resend within 60s (429), and never returns the code;
 //   2. a valid code creates Restaurant + Branch PUSAT + ADMIN User, marks the
 //      code consumed, and can never be replayed;
 //   3. 5 wrong guesses burn the code, and an expired code is rejected (400);
-//   4. an email that already belongs to an account is refused with 409;
-//   5. the WhatsApp channel stores a normalized `628…` identifier and creates
-//      the account without marking the email verified;
-//   6. switching channel is possible immediately (per-channel cooldown).
+//   4. an email that already belongs to an account is refused with 409.
 // ============================================================
 
 const tag = `Otp${Date.now()}`;
@@ -31,8 +28,7 @@ const createdRestaurantIds: string[] = [];
 const otpIdentifiers: string[] = [];
 
 /** Every code the delivery layer was asked to send (stubbed — no SMTP/WA). */
-const outbox: Array<{ channel: "EMAIL" | "WHATSAPP"; to: string; code: string }> =
-  [];
+const outbox: Array<{ to: string; code: string }> = [];
 
 function emailFor(suffix: string): string {
   const value = `otp-${tag}-${suffix}@test.local`.toLowerCase();
@@ -69,23 +65,18 @@ function baseInput(
     email: emailFor("utama"),
     phone: phoneFor(0),
     password: "RahasiaAwal-123",
-    channel: "EMAIL",
     city: "Bandung",
     ...overrides,
   };
 }
 
 before(() => {
-  // Stub both channels: no SMTP connection and no WhatsApp socket in tests.
-  // The service still stores only the hash — the captured code exists purely
-  // in this process to simulate what the user received.
+  // Stub the email sender: no SMTP connection in tests. The service still
+  // stores only the hash — the captured code exists purely in this process to
+  // simulate what the user received.
   setOtpDeliveryOverrideForTests({
     EMAIL: async (message) => {
-      outbox.push({ channel: "EMAIL", to: message.to, code: message.code });
-      return { delivered: true, queued: false, provider: "test" };
-    },
-    WHATSAPP: async (message) => {
-      outbox.push({ channel: "WHATSAPP", to: message.to, code: message.code });
+      outbox.push({ to: message.to, code: message.code });
       return { delivered: true, queued: false, provider: "test" };
     },
   });
@@ -148,7 +139,6 @@ describe("Registration OTP — request + verify", () => {
     const result = await requestRegistrationOtp(input);
     const code = lastCodeFor(input.email);
 
-    assert.equal(result.channel, "EMAIL");
     assert.equal(result.delivery, "sent");
     assert.equal(result.resendAfterSeconds, 60);
     assert.match(result.identifier, /@test\.local$/);
@@ -178,7 +168,7 @@ describe("Registration OTP — request + verify", () => {
       "the signup password must never be stored in plaintext"
     );
 
-    // Same channel, inside the cooldown window → 429 and NO second email.
+    // Same email, inside the cooldown window → 429 and NO second email.
     const emailsBefore = outbox.filter((item) => item.to === input.email).length;
     await assert.rejects(
       () =>
@@ -198,11 +188,7 @@ describe("Registration OTP — request + verify", () => {
     const email = emailFor("utama");
     const code = lastCodeFor(email);
 
-    const verified = await verifyRegistrationOtp({
-      identifier: email,
-      channel: "EMAIL",
-      code,
-    });
+    const verified = await verifyRegistrationOtp({ identifier: email, code });
 
     createdRestaurantIds.push(verified.restaurant.id);
     assert.equal(verified.restaurant.name, `${tag} Kafe`);
@@ -236,7 +222,7 @@ describe("Registration OTP — request + verify", () => {
 
     // Replay of the same code must fail — no second tenant.
     await assert.rejects(
-      () => verifyRegistrationOtp({ identifier: email, channel: "EMAIL", code }),
+      () => verifyRegistrationOtp({ identifier: email, code }),
       (error: unknown) => (error as { statusCode?: number }).statusCode === 400
     );
     assert.equal(
@@ -249,11 +235,7 @@ describe("Registration OTP — request + verify", () => {
     await assert.rejects(
       () =>
         requestRegistrationOtp(
-          baseInput({
-            email: emailFor("utama"),
-            phone: phoneFor(1),
-            channel: "EMAIL",
-          })
+          baseInput({ email: emailFor("utama"), phone: phoneFor(1) })
         ),
       (error: unknown) => (error as { code?: string }).code === "CONFLICT"
     );
@@ -272,11 +254,7 @@ describe("Registration OTP — request + verify", () => {
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       await assert.rejects(
         () =>
-          verifyRegistrationOtp({
-            identifier: input.email,
-            channel: "EMAIL",
-            code: wrong,
-          }),
+          verifyRegistrationOtp({ identifier: input.email, code: wrong }),
         (error: unknown) => (error as { statusCode?: number }).statusCode === 400
       );
     }
@@ -288,11 +266,7 @@ describe("Registration OTP — request + verify", () => {
     // Even the CORRECT code is now rejected.
     await assert.rejects(
       () =>
-        verifyRegistrationOtp({
-          identifier: input.email,
-          channel: "EMAIL",
-          code: correct,
-        }),
+        verifyRegistrationOtp({ identifier: input.email, code: correct }),
       (error: unknown) => (error as { statusCode?: number }).statusCode === 400
     );
     assert.equal(
@@ -317,74 +291,11 @@ describe("Registration OTP — request + verify", () => {
 
     await assert.rejects(
       () =>
-        verifyRegistrationOtp({
-          identifier,
-          channel: "EMAIL",
-          code: "123456",
-        }),
+        verifyRegistrationOtp({ identifier, code: "123456" }),
       (error: unknown) => (error as { statusCode?: number }).statusCode === 400
     );
 
     const row = await rowFor(identifier);
     assert.ok(row?.consumedAt, "an expired code is retired");
-  });
-
-  it("supports WhatsApp signup with a normalized 628… identifier", async () => {
-    const phone = phoneFor(3);
-    const email = emailFor("wa");
-    const input = baseInput({
-      email,
-      phone,
-      channel: "WHATSAPP",
-      restaurantName: `${tag} Kafe WA`,
-    });
-
-    const requested = await requestRegistrationOtp(input);
-    assert.equal(requested.channel, "WHATSAPP");
-    assert.equal(requested.delivery, "sent");
-
-    const identifier = phone;
-    const row = await rowFor(identifier, "WHATSAPP");
-    assert.ok(row, "WhatsApp OTP row must use the 628… number");
-    assert.match(row.identifier, /^628\d{8,10}$/);
-    assert.equal(row.identifier.startsWith("0"), false);
-
-    const code = lastCodeFor(identifier);
-    const verified = await verifyRegistrationOtp({
-      identifier,
-      channel: "WHATSAPP",
-      code,
-    });
-    createdRestaurantIds.push(verified.restaurant.id);
-
-    assert.equal(verified.emailVerified, false, "WhatsApp does not prove email");
-    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
-    assert.equal(user.phone, identifier);
-    assert.equal(user.emailVerifiedAt, null);
-  });
-
-  it("allows switching channel immediately without re-typing the form", async () => {
-    const email = emailFor("ganti");
-    const phone = phoneFor(4);
-    const input = baseInput({
-      email,
-      phone,
-      restaurantName: `${tag} Kafe Ganti Channel`,
-    });
-
-    const emailRequest = await requestRegistrationOtp(input);
-    assert.equal(emailRequest.channel, "EMAIL");
-
-    // The destination for WHATSAPP is the phone, so the email cooldown does not
-    // block a channel switch — the user can move to WhatsApp right away.
-    const waRequest = await requestRegistrationOtp({
-      ...input,
-      channel: "WHATSAPP",
-    });
-    assert.equal(waRequest.channel, "WHATSAPP");
-    assert.equal(waRequest.delivery, "sent");
-
-    assert.ok(await rowFor(email, "EMAIL"));
-    assert.ok(await rowFor(phone, "WHATSAPP"));
   });
 });
