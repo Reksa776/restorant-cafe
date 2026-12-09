@@ -18,8 +18,11 @@ import {
   ArrowUpRight,
   ChefHat,
   CreditCard,
+  Eye,
+  EyeOff,
   KeyRound,
   Loader2,
+  Pencil,
   ShieldCheck,
   Store,
   UserPlus,
@@ -126,6 +129,17 @@ export default function UsersPage() {
   const [pinItems, setPinItems] = useState<
     Array<{ branchId: string; lockedUntil: string | null; updatedAt: string }>
   >([]);
+
+  // Edit-profile + password-reset dialog state.
+  const [editUser, setEditUser] = useState<StaffUser | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editRole, setEditRole] = useState<StaffRoleCode>("CASHIER");
+  const [editBranchId, setEditBranchId] = useState("");
+  const [editBranchLocked, setEditBranchLocked] = useState(false);
+  const [editPassword, setEditPassword] = useState("");
+  const [showEditPassword, setShowEditPassword] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   // Form state
   const [name, setName] = useState("");
@@ -295,6 +309,67 @@ export default function UsersPage() {
       );
     } finally {
       setPinSaving(false);
+    }
+  };
+
+  const openEditDialog = (user: StaffUser) => {
+    const assigned = branchAssignments[user.id] ?? [];
+    setEditUser(user);
+    setEditName(user.name);
+    setEditEmail(user.email);
+    setEditRole(user.role);
+    setEditBranchId(assigned[0] ?? "");
+    // A multi-branch assignment must be edited with the dedicated "Cabang"
+    // dialog — this single select would otherwise collapse it to one branch.
+    setEditBranchLocked(assigned.length > 1);
+    setEditPassword("");
+    setShowEditPassword(false);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editUser) return;
+    const name = editName.trim();
+    const email = editEmail.trim();
+    if (name.length < 2) {
+      toast.error("Nama minimal 2 karakter");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast.error("Email tidak valid");
+      return;
+    }
+    const resetPassword = editPassword.length > 0;
+    if (resetPassword && editPassword.length < 8) {
+      toast.error("Password baru minimal 8 karakter");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await userService.updateUser(editUser.id, {
+        name,
+        email,
+        role: editRole,
+        ...(editBranchLocked ? {} : { branchId: editBranchId || null }),
+        ...(resetPassword ? { newPassword: editPassword } : {}),
+      });
+      if (resetPassword) {
+        toast.success(
+          `Password ${editUser.name} berhasil direset. Sampaikan password baru ke karyawan — sesi lama otomatis keluar.`
+        );
+      } else {
+        toast.success("Data karyawan berhasil disimpan");
+      }
+      setEditUser(null);
+      setEditPassword("");
+      await load();
+    } catch (err) {
+      toast.error(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (err as any)?.response?.data?.message || "Gagal menyimpan data karyawan"
+      );
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -485,6 +560,14 @@ export default function UsersPage() {
                       Nonaktif
                     </Badge>
                   )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditDialog(u)}
+                  >
+                    <Pencil className="h-3.5 w-3.5 mr-1" />
+                    Edit
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -751,6 +834,145 @@ export default function UsersPage() {
                 <Loader2 className="h-4 w-4 mr-1 animate-spin" />
               ) : null}
               Simpan PIN
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editUser !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditUser(null);
+            setEditPassword("");
+            setShowEditPassword(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Data Karyawan</DialogTitle>
+            <DialogDescription>
+              Perbarui data akun{" "}
+              {editUser ? <b>{editUser.name}</b> : "-"}. Kosongkan bagian
+              password bila tidak ingin mengubahnya.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-name">Nama Lengkap</Label>
+              <Input
+                id="edit-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Nama karyawan"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-email">Email Login</Label>
+              <Input
+                id="edit-email"
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="kasir@restoran.com"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-role">Peran</Label>
+              <select
+                id="edit-role"
+                value={editRole}
+                onChange={(e) => setEditRole(e.target.value as StaffRoleCode)}
+                className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {ROLE_ORDER.map((code) => (
+                  <option key={code} value={code}>
+                    {ROLE_META[code].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-branch">Cabang Penugasan</Label>
+              <select
+                id="edit-branch"
+                value={editBranchId}
+                disabled={editBranchLocked}
+                onChange={(e) => setEditBranchId(e.target.value)}
+                className="h-10 w-full rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+              >
+                <option value="">Semua Cabang (tanpa pembatasan)</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.code})
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                {editBranchLocked
+                  ? "Karyawan ini bertugas di beberapa cabang — ubah penugasan lewat tombol Cabang."
+                  : "Pilih satu cabang untuk membatasi akses karyawan ke cabang tersebut."}
+              </p>
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Reset Password Karyawan
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Opsional. Password lama tidak dapat ditampilkan (tersimpan
+                  sebagai hash). Setelah direset, semua sesi lama karyawan
+                  otomatis keluar.
+                </p>
+              </div>
+              <div className="relative">
+                <Input
+                  id="edit-password"
+                  type={showEditPassword ? "text" : "password"}
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  placeholder="Kosongkan jika tidak ingin mengubah password"
+                  autoComplete="new-password"
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowEditPassword((v) => !v)}
+                  aria-label={
+                    showEditPassword
+                      ? "Sembunyikan password"
+                      : "Tampilkan password"
+                  }
+                  className="absolute inset-y-0 right-0 grid w-10 place-items-center text-slate-500 hover:text-slate-700"
+                >
+                  {showEditPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Minimal 8 karakter. Password baru tidak dikirim lewat email/WA
+                — sampaikan langsung ke karyawan.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setEditUser(null)}
+              disabled={savingEdit}
+            >
+              Batal
+            </Button>
+            <Button onClick={() => void handleSaveEdit()} disabled={savingEdit}>
+              {savingEdit ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : null}
+              Simpan Perubahan
             </Button>
           </DialogFooter>
         </DialogContent>

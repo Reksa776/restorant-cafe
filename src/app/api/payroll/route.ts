@@ -5,8 +5,17 @@ import { branchHintFrom, requireRoles } from "@/lib/auth-helpers";
 import { requireFeature } from "@/services/billing/feature-entitlement.service";
 import { payrollService } from "@/services/payroll/payroll.service";
 
+/** "false"/"0" = mati, "true"/"1" = hidup, lainnya null (pakai default). */
+function parseBooleanFlag(value: string | null): boolean | null {
+  const normalized = (value || "").trim().toLowerCase();
+  if (["false", "0", "off"].includes(normalized)) return false;
+  if (["true", "1", "on"].includes(normalized)) return true;
+  return null;
+}
+
 /**
  * GET /api/payroll?branchId=&periodStart=YYYY-MM-DD&periodEnd=YYYY-MM-DD
+ *     &autoSyncNationalHolidays=true|false
  *
  * ADMIN-only payroll board for ONE branch + period. The `payroll` entitlement
  * is enforced at the route AND inside the service, so a locked slot (or a
@@ -23,6 +32,9 @@ export async function GET(request: NextRequest) {
       branchId,
       periodStart: searchParams.get("periodStart"),
       periodEnd: searchParams.get("periodEnd"),
+      autoSyncNationalHolidays: parseBooleanFlag(
+        searchParams.get("autoSyncNationalHolidays")
+      ),
     });
     return successResponse(board);
   } catch (error) {
@@ -36,7 +48,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/payroll
- * Body: { branchId, periodStart, periodEnd }
+ * Body: { branchId, periodStart, periodEnd, autoSyncNationalHolidays? }
  * Creates/refreshes the DRAFT snapshot from attendance + rate cards.
  */
 export async function POST(request: NextRequest) {
@@ -45,6 +57,7 @@ export async function POST(request: NextRequest) {
       branchId?: string;
       periodStart?: string;
       periodEnd?: string;
+      autoSyncNationalHolidays?: boolean;
     } | null;
     const branchId = (body?.branchId || "").trim();
     const ctx = await requireRoles(["ADMIN"], branchId || branchHintFrom(request));
@@ -54,6 +67,10 @@ export async function POST(request: NextRequest) {
       branchId,
       periodStart: body?.periodStart ?? null,
       periodEnd: body?.periodEnd ?? null,
+      autoSyncNationalHolidays:
+        typeof body?.autoSyncNationalHolidays === "boolean"
+          ? body.autoSyncNationalHolidays
+          : null,
     });
     return successResponse(board, "Draft payroll tersimpan");
   } catch (error) {

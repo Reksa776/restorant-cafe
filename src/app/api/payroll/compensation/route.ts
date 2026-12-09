@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/payroll/compensation
- * Body: { branchId, userId, scheme, baseRate, effectiveFrom }
+ * Body: { branchId, userId, scheme, baseRate, weeklyOffDay, effectiveFrom }
  * Upserts one integer-Rupiah rate card. Validated server-side.
  */
 export async function POST(request: NextRequest) {
@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
       userId?: string;
       scheme?: string;
       baseRate?: number;
+      weeklyOffDay?: number | null;
       effectiveFrom?: string;
     } | null;
     const branchId = (body?.branchId || "").trim();
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
       userId: body?.userId ?? null,
       scheme: body?.scheme ?? null,
       baseRate: body?.baseRate ?? null,
+      weeklyOffDay: body?.weeklyOffDay ?? null,
       effectiveFrom: body?.effectiveFrom ?? null,
     });
     return successResponse(row, "Skema gaji tersimpan");

@@ -5,9 +5,13 @@ import {
   applyPayrollAdjustments,
   buildPayrollCsv,
   computeGrossAmount,
+  computePaidDays,
   defaultPayrollPeriod,
+  isHolidayDateKey,
+  parseHolidayDatesJson,
   parseStoredPayrollItems,
   payrollNetAmount,
+  payrollPeriodDateKeys,
   payrollPeriodDays,
   payrollTotals,
   type PayrollItem,
@@ -28,6 +32,11 @@ const baseItem: PayrollItem = {
   scheme: "MONTHLY",
   baseRate: 3_100_000,
   presentDays: 20,
+  paidHolidayDays: 0,
+  paidDays: 20,
+  calendarDays: 31,
+  holidayDates: [],
+  weeklyOffDay: null,
   totalWorkedMinutes: 9_600,
   openSessions: 0,
   grossAmount: 2_000_000,
@@ -162,6 +171,158 @@ describe("payroll calculations", () => {
   });
 });
 
+describe("paid days — libur mingguan & libur nasional", () => {
+  // January 2026: 31 days; Mondays are 5, 12, 19, 26.
+  const periodStart = new Date("2026-01-01T00:00:00.000Z");
+  const periodEnd = new Date("2026-01-31T00:00:00.000Z");
+  const presentDates = ["2026-01-05", "2026-01-12", "2026-01-20"];
+
+  it("pays a MONTHLY staff for off days and national holidays not worked", () => {
+    const breakdown = computePaidDays({
+      scheme: "MONTHLY",
+      periodStart,
+      periodEnd,
+      presentDates,
+      weeklyOffDay: 1, // Senin
+      nationalHolidayDates: ["2026-01-01", "2026-02-17"],
+      autoSyncNationalHolidays: true,
+    });
+
+    assert.equal(breakdown.calendarDays, 31);
+    assert.equal(breakdown.presentDays, 3);
+    // 19 & 26 Jan (Senin, tidak masuk) + 1 Jan (libur nasional).
+    assert.deepEqual(breakdown.paidHolidayDates, [
+      "2026-01-01",
+      "2026-01-19",
+      "2026-01-26",
+    ]);
+    assert.equal(breakdown.paidHolidayDays, 3);
+    assert.equal(breakdown.paidDays, 6);
+
+    assert.equal(
+      computeGrossAmount({
+        scheme: "MONTHLY",
+        baseRate: 3_100_000,
+        presentDays: breakdown.presentDays,
+        paidDays: breakdown.paidDays,
+        totalWorkedMinutes: 0,
+        periodDays: breakdown.calendarDays,
+      }),
+      600_000
+    );
+  });
+
+  it("never double-counts a holiday the staff actually worked", () => {
+    const workedOnMonday = [...presentDates, "2026-01-19"];
+    const breakdown = computePaidDays({
+      scheme: "MONTHLY",
+      periodStart,
+      periodEnd,
+      presentDates: workedOnMonday,
+      weeklyOffDay: 1,
+      nationalHolidayDates: ["2026-01-01"],
+    });
+
+    assert.equal(breakdown.presentDays, 4);
+    assert.deepEqual(breakdown.paidHolidayDates, [
+      "2026-01-01",
+      "2026-01-26",
+    ]);
+    assert.equal(breakdown.paidHolidayDays, 2);
+    // Same total as without working the off day: 4 present + 2 holidays.
+    assert.equal(breakdown.paidDays, 6);
+  });
+
+  it("honours the auto-sync toggle: weekly off stays, national holidays do not", () => {
+    const breakdown = computePaidDays({
+      scheme: "MONTHLY",
+      periodStart,
+      periodEnd,
+      presentDates,
+      weeklyOffDay: 1,
+      nationalHolidayDates: ["2026-01-01"],
+      autoSyncNationalHolidays: false,
+    });
+
+    assert.deepEqual(breakdown.paidHolidayDates, [
+      "2026-01-19",
+      "2026-01-26",
+    ]);
+    assert.equal(breakdown.paidHolidayDays, 2);
+    assert.equal(breakdown.paidDays, 5);
+  });
+
+  it("keeps DAILY and HOURLY attendance-only", () => {
+    for (const scheme of ["DAILY", "HOURLY"] as const) {
+      const breakdown = computePaidDays({
+        scheme,
+        periodStart,
+        periodEnd,
+        presentDates,
+        weeklyOffDay: 1,
+        nationalHolidayDates: ["2026-01-01"],
+        autoSyncNationalHolidays: true,
+      });
+      assert.equal(breakdown.presentDays, 3);
+      assert.equal(breakdown.paidHolidayDays, 0);
+      assert.deepEqual(breakdown.paidHolidayDates, []);
+      assert.equal(breakdown.paidDays, 3);
+    }
+
+    assert.equal(
+      computeGrossAmount({
+        scheme: "DAILY",
+        baseRate: 150_000,
+        presentDays: 3,
+        paidDays: 3,
+        totalWorkedMinutes: 0,
+        periodDays: 31,
+      }),
+      450_000
+    );
+    assert.equal(
+      computeGrossAmount({
+        scheme: "HOURLY",
+        baseRate: 25_000,
+        presentDays: 3,
+        paidDays: 3,
+        totalWorkedMinutes: 240,
+        periodDays: 31,
+      }),
+      100_000
+    );
+  });
+
+  it("caps paid days at the calendar days of the period", () => {
+    const everyDay = payrollPeriodDateKeys(periodStart, periodEnd);
+    const breakdown = computePaidDays({
+      scheme: "MONTHLY",
+      periodStart,
+      periodEnd,
+      presentDates: everyDay,
+      weeklyOffDay: 1,
+      nationalHolidayDates: ["2026-01-01"],
+    });
+    assert.equal(breakdown.calendarDays, 31);
+    assert.equal(breakdown.paidDays, 31);
+    assert.equal(breakdown.paidHolidayDays, 0);
+  });
+
+  it("ignores present dates outside the period", () => {
+    const breakdown = computePaidDays({
+      scheme: "MONTHLY",
+      periodStart,
+      periodEnd,
+      presentDates: ["2025-12-31", "2026-02-01"],
+      weeklyOffDay: null,
+      nationalHolidayDates: ["2026-02-17"],
+    });
+    assert.equal(breakdown.presentDays, 0);
+    assert.equal(breakdown.paidHolidayDays, 0);
+    assert.equal(breakdown.paidDays, 0);
+  });
+});
+
 describe("payroll snapshot", () => {
   it("applies adjustments to known staff only and recomputes net", () => {
     const items = [baseItem, { ...baseItem, userId: "u2", netAmount: 2_000_000 }];
@@ -177,6 +338,64 @@ describe("payroll snapshot", () => {
     // Untouched staff keep their numbers.
     assert.equal(next[1].bonus, 0);
     assert.equal(next[1].netAmount, 2_000_000);
+  });
+
+  it("keeps the paid-day breakdown and defaults legacy snapshots", () => {
+    const parsed = parseStoredPayrollItems([
+      {
+        ...baseItem,
+        paidHolidayDays: 5,
+        paidDays: 25,
+        calendarDays: 31,
+        holidayDates: ["2026-01-26", "2026-01-01", "bukan-tanggal"],
+        weeklyOffDay: 1,
+      },
+    ]);
+    assert.equal(parsed[0].paidHolidayDays, 5);
+    assert.equal(parsed[0].paidDays, 25);
+    assert.equal(parsed[0].calendarDays, 31);
+    assert.deepEqual(parsed[0].holidayDates, ["2026-01-01", "2026-01-26"]);
+    assert.equal(parsed[0].weeklyOffDay, 1);
+
+    // Legacy row: no holiday fields at all → paidDays falls back to presentDays.
+    const legacy = parseStoredPayrollItems([
+      {
+        userId: "u9",
+        userName: "Lama",
+        userRole: "CASHIER",
+        scheme: "MONTHLY",
+        baseRate: 3_100_000,
+        presentDays: 20,
+        totalWorkedMinutes: 0,
+        openSessions: 0,
+        grossAmount: 2_000_000,
+      },
+    ]);
+    assert.equal(legacy[0].paidDays, 20);
+    assert.equal(legacy[0].paidHolidayDays, 0);
+    assert.equal(legacy[0].calendarDays, 0);
+    assert.deepEqual(legacy[0].holidayDates, []);
+    assert.equal(legacy[0].weeklyOffDay, null);
+  });
+
+  it("sanitises the stored holiday calendar", () => {
+    assert.deepEqual(
+      parseHolidayDatesJson([
+        { date: "2026-01-01", name: "Tahun Baru" },
+        { date: "2026-01-01", name: "Duplikat" },
+        { date: "2026-02-30", name: "Tanggal mustahil" },
+        { date: "2026-01-16" },
+        "junk",
+        null,
+      ]),
+      [
+        { date: "2026-01-01", name: "Tahun Baru" },
+        { date: "2026-01-16", name: "Libur Nasional" },
+      ]
+    );
+    assert.deepEqual(parseHolidayDatesJson(null), []);
+    assert.equal(isHolidayDateKey("2026-02-29"), false);
+    assert.equal(isHolidayDateKey("2026-02-28"), true);
   });
 
   it("parses persisted JSON through a strict whitelist", () => {

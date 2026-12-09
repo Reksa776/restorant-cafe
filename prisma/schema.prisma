@@ -925,6 +925,10 @@ model StaffCompensation {
   /// Tarif integer Rupiah: per bulan (MONTHLY), per hari hadir (DAILY),
   /// atau per jam kerja (HOURLY). Tidak pernah Float.
   baseRate     Int
+  /// Hari libur mingguan tetap: 0 = Minggu … 6 = Sabtu, NULL = tidak ada.
+  /// Hanya berlaku untuk skema MONTHLY: hari ini tetap dibayar bila staf tidak
+  /// masuk, dan TIDAK dihitung dua kali bila staf tetap masuk.
+  weeklyOffDay Int?
   /// Skema berlaku mulai tanggal ini (DATE-only, waktu selalu 00:00).
   effectiveFrom DateTime     @db.Date
   createdAt    DateTime      @default(now())
@@ -947,6 +951,14 @@ model PayrollRun {
   periodStart DateTime         @db.Date
   periodEnd   DateTime         @db.Date
   status      PayrollRunStatus @default(DRAFT)
+  /// Ikut menghitung libur nasional Indonesia sebagai hari dibayar (MONTHLY).
+  /// Dapat dimatikan per run; nilai ini ikut dibekukan saat FINALIZED.
+  autoSyncNationalHolidays Boolean @default(true)
+  /// Snapshot kalender libur nasional yang dipakai saat run dibuat/refresh:
+  /// [{ "date": "YYYY-MM-DD", "name": "..." }]. Run FINALIZED tidak pernah
+  /// menulis ulang kolom ini, sehingga perubahan kalender eksternal di masa
+  /// depan tidak dapat mengubah angka yang sudah dikunci.
+  holidayDatesJson Json?
   /// Validated snapshot items: presentDays, totalWorkedMinutes, baseRate,
   /// grossAmount, bonus, deduction, note, netAmount per staff. Once FINALIZED
   /// this JSON is the locked source of truth.

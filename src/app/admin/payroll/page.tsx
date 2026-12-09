@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Banknote,
@@ -54,6 +54,41 @@ const SCHEME_LABEL: Record<PayrollSchemeCode, string> = {
   DAILY: "Harian",
   HOURLY: "Per jam",
 };
+
+/** 0 = Minggu … 6 = Sabtu (sama dengan kolom `weeklyOffDay`). */
+const WEEKDAY_LABEL: Record<number, string> = {
+  0: "Minggu",
+  1: "Senin",
+  2: "Selasa",
+  3: "Rabu",
+  4: "Kamis",
+  5: "Jumat",
+  6: "Sabtu",
+};
+
+const WEEKLY_OFF_OPTIONS = [
+  { value: "none", label: "Tidak ada" },
+  { value: "1", label: "Senin" },
+  { value: "2", label: "Selasa" },
+  { value: "3", label: "Rabu" },
+  { value: "4", label: "Kamis" },
+  { value: "5", label: "Jumat" },
+  { value: "6", label: "Sabtu" },
+  { value: "0", label: "Minggu" },
+];
+
+function weeklyOffLabel(value: number | null): string {
+  if (value === null || value === undefined) return "Tidak ada";
+  return WEEKDAY_LABEL[value] ?? "Tidak ada";
+}
+
+function formatHolidayDate(value: string): string {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Admin",
@@ -118,6 +153,10 @@ export default function PayrollPage() {
   const [periodEnd, setPeriodEnd] = useState(monthEndValue);
 
   const [board, setBoard] = useState<PayrollBoard | null>(null);
+  const [autoSyncHolidays, setAutoSyncHolidays] = useState(true);
+  // Only adopt the run's own toggle when the branch/period selection changes:
+  // otherwise every reload would overwrite what the owner just chose.
+  const loadedBoardKey = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<
@@ -134,11 +173,13 @@ export default function PayrollPage() {
     userId: string;
     scheme: PayrollSchemeCode;
     baseRate: string;
+    weeklyOffDay: string;
     effectiveFrom: string;
   }>({
     userId: "",
     scheme: "MONTHLY",
     baseRate: "",
+    weeklyOffDay: "none",
     effectiveFrom: dateInputValue(new Date()),
   });
 
@@ -167,8 +208,14 @@ export default function PayrollPage() {
         branchId: activeBranchId,
         periodStart,
         periodEnd,
+        autoSyncNationalHolidays: autoSyncHolidays,
       });
       setBoard(data);
+      const boardKey = `${data.branch.id}|${data.periodStart}|${data.periodEnd}`;
+      if (loadedBoardKey.current !== boardKey) {
+        loadedBoardKey.current = boardKey;
+        setAutoSyncHolidays(data.autoSyncNationalHolidays);
+      }
       setAdjustments(initialAdjustments(data));
     } catch (err) {
       const message = (err as { response?: { data?: { message?: string } } })
@@ -178,7 +225,7 @@ export default function PayrollPage() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, activeBranchId, periodStart, periodEnd, rangeValid]);
+  }, [isAdmin, activeBranchId, periodStart, periodEnd, rangeValid, autoSyncHolidays]);
 
   const loadCompensations = useCallback(async () => {
     if (!isAdmin || !activeBranchId) return;
@@ -261,6 +308,7 @@ export default function PayrollPage() {
         branchId: activeBranchId,
         periodStart,
         periodEnd,
+        autoSyncNationalHolidays: autoSyncHolidays,
       });
       setBoard(data);
       setAdjustments(initialAdjustments(data));
@@ -365,6 +413,10 @@ export default function PayrollPage() {
         userId: compForm.userId,
         scheme: compForm.scheme,
         baseRate: rate,
+        weeklyOffDay:
+          compForm.weeklyOffDay === "none"
+            ? null
+            : Number(compForm.weeklyOffDay),
         effectiveFrom: compForm.effectiveFrom,
       });
       toast.success("Skema gaji tersimpan");
@@ -385,6 +437,10 @@ export default function PayrollPage() {
       userId,
       scheme: row?.scheme ?? prev.scheme,
       baseRate: row ? String(row.baseRate) : "",
+      weeklyOffDay:
+        row && row.weeklyOffDay !== null
+          ? String(row.weeklyOffDay)
+          : "none",
       effectiveFrom: row?.effectiveFrom ?? prev.effectiveFrom,
     }));
   };
@@ -511,6 +567,63 @@ export default function PayrollPage() {
               Tampilkan Payroll
             </Button>
           </div>
+        </div>
+
+        <div className="mt-4 space-y-2 rounded-lg bg-[#F4EFE6]/60 px-3 py-3">
+          <label className="flex items-center gap-2 text-sm font-medium text-[#1F1B18]">
+            <input
+              type="checkbox"
+              checked={autoSyncHolidays}
+              onChange={(event) => setAutoSyncHolidays(event.target.checked)}
+              disabled={board?.status === "FINALIZED"}
+              className="h-4 w-4 accent-[#1F1B18] disabled:opacity-50"
+            />
+            Sinkron Libur Nasional Otomatis
+          </label>
+          <p className="text-[11px] leading-relaxed text-[#8B8175]">
+            Staf bulanan tetap dibayar pada libur nasional yang tidak dia
+            masuki. Bila staf tetap masuk di hari libur, hari itu dihitung satu
+            kali lewat kehadiran (tidak dobel). Daftar tanggal yang dipakai ikut
+            dibekukan saat payroll difinalisasi.
+          </p>
+          {board ? (
+            board.autoSyncNationalHolidays ? (
+              board.holidayDates.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
+                    Libur nasional periode ini
+                  </span>
+                  {board.holidayDates.map((holiday) => (
+                    <StatusBadge
+                      key={holiday.date}
+                      label={`${formatHolidayDate(holiday.date)} — ${holiday.name}`}
+                      tone="info"
+                    />
+                  ))}
+                  {board.holidaySource === "FALLBACK" ? (
+                    <span className="text-[11px] text-[#7A5312]">
+                      daftar cadangan (API libur sedang tidak tersedia)
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#8B8175]">
+                  Tidak ada libur nasional pada periode ini.
+                </p>
+              )
+            ) : (
+              <p className="text-[11px] text-[#8B8175]">
+                Sinkron libur nasional nonaktif untuk periode/run ini; hanya
+                libur mingguan tetap staf yang dibayar.
+              </p>
+            )
+          ) : null}
+          {board && board.status !== "FINALIZED" ? (
+            <p className="text-[11px] text-[#8B8175]">
+              Perubahan toggle berlaku saat pratinjau dihitung ulang / draft
+              disimpan; run final terkunci.
+            </p>
+          ) : null}
         </div>
       </SectionCard>
 
@@ -677,7 +790,27 @@ export default function PayrollPage() {
                           )}
                         </td>
                         <td className="px-3 py-3 tabular-nums">
-                          {item.presentDays} hari
+                          {item.scheme === "MONTHLY" ? (
+                            <>
+                              <p>
+                                Hadir {item.presentDays} hari + Libur{" "}
+                                {item.paidHolidayDays} hari = {item.paidDays}
+                                {item.calendarDays > 0
+                                  ? `/${item.calendarDays}`
+                                  : ""}{" "}
+                                hari
+                              </p>
+                              {item.paidHolidayDays > 0 ? (
+                                <p className="text-[11px] text-[#8B8175]">
+                                  {item.holidayDates
+                                    .map(formatHolidayDate)
+                                    .join(", ")}
+                                </p>
+                              ) : null}
+                            </>
+                          ) : (
+                            <p>{item.presentDays} hari</p>
+                          )}
                         </td>
                         <td className="px-3 py-3 tabular-nums text-[#6E655D]">
                           {formatMinutes(item.totalWorkedMinutes)}
@@ -754,7 +887,8 @@ export default function PayrollPage() {
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E655D]">
               <p>
-                Gaji kotor: MONTHLY diprorata per hari hadir, DAILY per hari
+                Gaji kotor: MONTHLY diprorata per hari dibayar (hadir +
+                libur mingguan/nasional yang tidak dimasuki), DAILY per hari
                 hadir, HOURLY per jam sesi tertutup.
               </p>
               <div className="flex flex-wrap items-center gap-3">
@@ -788,12 +922,12 @@ export default function PayrollPage() {
 
       <SectionCard
         title="Skema Gaji"
-        description="Tarif integer Rupiah per staf di cabang terpilih. Tarif yang berlaku adalah baris terbaru dengan tanggal berlaku ≤ akhir periode."
+        description="Tarif integer Rupiah per staf di cabang terpilih. Tarif yang berlaku adalah baris terbaru dengan tanggal berlaku ≤ akhir periode. Hari libur mingguan opsional hanya membayar hari libur untuk skema bulanan."
         action={
           compLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-1.5">
             <Label>Staf</Label>
             <Select
@@ -839,6 +973,36 @@ export default function PayrollPage() {
                 )}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Hari Libur Mingguan</Label>
+            <Select
+              value={compForm.weeklyOffDay}
+              onValueChange={(value) =>
+                setCompForm((prev) => ({
+                  ...prev,
+                  weeklyOffDay: value ?? "none",
+                }))
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue>
+                  {WEEKLY_OFF_OPTIONS.find(
+                    (option) => option.value === compForm.weeklyOffDay
+                  )?.label ?? "Tidak ada"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKLY_OFF_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-[#8B8175]">
+              Opsional, hanya untuk skema bulanan.
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="comp-rate">Tarif Dasar (Rp)</Label>
@@ -902,6 +1066,7 @@ export default function PayrollPage() {
                   <tr className="border-b border-[#EFE8DC] text-left text-[10px] uppercase tracking-[0.12em] text-[#8B8175]">
                     <th className="px-4 py-3">Staf</th>
                     <th className="px-4 py-3">Skema</th>
+                    <th className="px-4 py-3">Libur Mingguan</th>
                     <th className="px-4 py-3">Tarif Dasar</th>
                     <th className="px-4 py-3">Berlaku Sejak</th>
                   </tr>
@@ -923,6 +1088,9 @@ export default function PayrollPage() {
                       <td className="px-4 py-3 text-[#6E655D]">
                         {SCHEME_LABEL[row.scheme]}
                       </td>
+                      <td className="px-4 py-3 text-[#6E655D]">
+                        {weeklyOffLabel(row.weeklyOffDay)}
+                      </td>
                       <td className="px-4 py-3 tabular-nums">
                         {rupiah(row.baseRate)}
                       </td>
@@ -942,10 +1110,12 @@ export default function PayrollPage() {
       </SectionCard>
 
       <p className="text-[11px] leading-relaxed text-[#8B8175]">
-        Payroll v1 tidak menghitung PPh 21, BPJS, THR, cuti berbayar, kasbon,
-        atau lembur bertingkat; tidak mentransfer dana; dan tidak memposting
-        beban gaji ke jurnal accounting. Data PIN absensi tidak pernah dibaca
-        atau diekspor.
+        Payroll v1 tidak menghitung PPh 21, BPJS, THR, cuti berbayar berkuota,
+        kasbon, atau lembur bertingkat; tidak mentransfer dana; dan tidak
+        memposting beban gaji ke jurnal accounting. Libur mingguan & libur
+        nasional hanya menambah hari dibayar skema MONTHLY, tanpa upah lembur
+        ganda di tanggal merah. Data PIN absensi tidak pernah dibaca atau
+        diekspor.
       </p>
     </div>
   );

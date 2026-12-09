@@ -16,16 +16,20 @@ import {
   applyPayrollAdjustments,
   buildPayrollCsv,
   computeGrossAmount,
+  computePaidDays,
   defaultPayrollPeriod,
   isPayrollScheme,
+  parseHolidayDatesJson,
   parseStoredPayrollItems,
-  payrollPeriodDays,
   payrollTotals,
   type PayrollAdjustment,
+  type PayrollHolidayDate,
+  type PayrollHolidaySource,
   type PayrollItem,
   type PayrollSchemeCode,
   type PayrollTotals,
 } from "@/lib/payroll";
+import { getIndonesianNationalHolidaysForPeriod } from "@/lib/indonesian-holidays";
 
 // ============================================================
 // PAYROLL v1 (minimal) — server-side only.
@@ -40,6 +44,11 @@ import {
 //     recap (`attendanceService.getSummary`), i.e. the SAME rules as the
 //     Absensi screen: only PRESENT/LATE count, only closed sessions add
 //     minutes, open sessions are counted separately and never guessed.
+//   - MONTHLY staff also get paid for their fixed weekly off day and for
+//     Indonesian national holidays they did not work (never double-counted
+//     when they did work). Holiday dates are snapshotted on the run, so a
+//     FINALIZED run never changes even if the external holiday calendar or
+//     `weeklyOffDay` changes later. DAILY/HOURLY stay attendance-only.
 //   - A DRAFT run can be refreshed and adjusted. A FINALIZED run is a frozen
 //     snapshot: later baseRate/attendance changes cannot alter it.
 //   - Nothing is posted to the accounting ledger, no tax/BPJS/THR is computed,
@@ -59,6 +68,12 @@ export interface PayrollBoard {
   runId: string | null;
   canEdit: boolean;
   finalizedAt: string | null;
+  /** Kunci snapshot SEKALI ditetapkan pada run yang terbentuk. */
+  autoSyncNationalHolidays: boolean;
+  /** SNAPSHOT = daftar libur dibekukan pada run; DISABLED = toggle mati. */
+  holidaySource: PayrollHolidaySource;
+  /** Libur nasional di dalam periode yang dipakai run/pratinjau ini. */
+  holidayDates: PayrollHolidayDate[];
   items: PayrollItem[];
   totals: PayrollTotals;
   warnings: string[];
@@ -70,6 +85,8 @@ export interface CompensationRow {
   userRole: string;
   scheme: PayrollSchemeCode;
   baseRate: number;
+  /** 0 = Minggu … 6 = Sabtu; null = tidak ada libur mingguan tetap. */
+  weeklyOffDay: number | null;
   effectiveFrom: string;
 }
 
@@ -161,13 +178,17 @@ function resolvePeriod(input: {
  * Scoped by restaurantId + branchId, so a rate from another outlet/tenant can
  * never leak into this run.
  */
+type CompensationSnapshot = {
+  scheme: PayrollSchemeCode;
+  baseRate: number;
+  weeklyOffDay: number | null;
+};
+
 async function loadCompensations(
   restaurantId: string,
   branchId: string,
   periodEnd: Date
-): Promise<
-  Map<string, { scheme: PayrollSchemeCode; baseRate: number }>
-> {
+): Promise<Map<string, CompensationSnapshot>> {
   const rows = await prisma.staffCompensation.findMany({
     where: {
       restaurantId,
@@ -175,15 +196,82 @@ async function loadCompensations(
       effectiveFrom: { lte: periodEnd },
     },
     orderBy: [{ effectiveFrom: "desc" }, { updatedAt: "desc" }],
-    select: { userId: true, scheme: true, baseRate: true },
+    select: {
+      userId: true,
+      scheme: true,
+      baseRate: true,
+      weeklyOffDay: true,
+    },
   });
-  const map = new Map<string, { scheme: PayrollSchemeCode; baseRate: number }>();
+  const map = new Map<string, CompensationSnapshot>();
   for (const row of rows) {
     if (map.has(row.userId)) continue;
     if (!isPayrollScheme(row.scheme)) continue;
-    map.set(row.userId, { scheme: row.scheme, baseRate: row.baseRate });
+    map.set(row.userId, {
+      scheme: row.scheme,
+      baseRate: row.baseRate,
+      weeklyOffDay: row.weeklyOffDay,
+    });
   }
   return map;
+}
+
+/**
+ * Tanggal unik (YYYY-MM-DD) per staf dengan status PRESENT/LATE pada cabang &
+ * periode ini. Query selalu di-scope restaurantId + branchId, jadi absensi
+ * tenant/cabang lain tidak pernah ikut terhitung.
+ */
+async function loadPresentDates(
+  restaurantId: string,
+  branchId: string,
+  periodStart: Date,
+  periodEnd: Date
+): Promise<Map<string, Set<string>>> {
+  const rows = await prisma.attendance.findMany({
+    where: {
+      restaurantId,
+      branchId,
+      workDate: { gte: periodStart, lte: periodEnd },
+      status: { in: ["PRESENT", "LATE"] },
+    },
+    select: { userId: true, workDate: true },
+  });
+  const byUser = new Map<string, Set<string>>();
+  for (const row of rows) {
+    let dates = byUser.get(row.userId);
+    if (!dates) {
+      dates = new Set<string>();
+      byUser.set(row.userId, dates);
+    }
+    dates.add(dateKey(row.workDate));
+  }
+  return byUser;
+}
+
+/**
+ * Kalender libur nasional untuk periode. Helper libur tidak pernah melempar
+ * error: bila API timeout/offline ia memakai daftar statis (FALLBACK), jadi
+ * generate payroll tidak pernah gagal karena API libur down.
+ */
+async function resolveHolidayCalendar(
+  autoSyncNationalHolidays: boolean,
+  periodStart: Date,
+  periodEnd: Date
+): Promise<{ dates: PayrollHolidayDate[]; source: PayrollHolidaySource }> {
+  if (!autoSyncNationalHolidays) {
+    return { dates: [], source: "DISABLED" };
+  }
+  const calendar = await getIndonesianNationalHolidaysForPeriod(
+    dateKey(periodStart),
+    dateKey(periodEnd)
+  );
+  return {
+    dates: calendar.dates.map((holiday) => ({
+      date: holiday.date,
+      name: holiday.name,
+    })),
+    source: calendar.source,
+  };
 }
 
 function buildItems(input: {
@@ -195,19 +283,34 @@ function buildItems(input: {
     totalWorkedMinutes: number;
     openSessions: number;
   }>;
-  compensations: Map<string, { scheme: PayrollSchemeCode; baseRate: number }>;
-  periodDays: number;
+  compensations: Map<string, CompensationSnapshot>;
+  presentDatesByUser: Map<string, Set<string>>;
+  nationalHolidayDates: string[];
+  autoSyncNationalHolidays: boolean;
+  periodStart: Date;
+  periodEnd: Date;
 }): PayrollItem[] {
   return input.summaryRows.map((row) => {
     const comp = input.compensations.get(row.userId) ?? null;
     const scheme = comp?.scheme ?? null;
     const baseRate = comp?.baseRate ?? 0;
+    const weeklyOffDay = comp?.weeklyOffDay ?? null;
+    const paidDays = computePaidDays({
+      scheme,
+      periodStart: input.periodStart,
+      periodEnd: input.periodEnd,
+      presentDates: input.presentDatesByUser.get(row.userId) ?? [],
+      weeklyOffDay,
+      nationalHolidayDates: input.nationalHolidayDates,
+      autoSyncNationalHolidays: input.autoSyncNationalHolidays,
+    });
     const grossAmount = computeGrossAmount({
       scheme,
       baseRate,
-      presentDays: row.presentDays,
+      presentDays: paidDays.presentDays,
+      paidDays: paidDays.paidDays,
       totalWorkedMinutes: row.totalWorkedMinutes,
-      periodDays: input.periodDays,
+      periodDays: paidDays.calendarDays,
     });
     return {
       userId: row.userId,
@@ -215,7 +318,12 @@ function buildItems(input: {
       userRole: row.userRole,
       scheme,
       baseRate,
-      presentDays: row.presentDays,
+      presentDays: paidDays.presentDays,
+      paidHolidayDays: paidDays.paidHolidayDays,
+      paidDays: paidDays.paidDays,
+      calendarDays: paidDays.calendarDays,
+      holidayDates: paidDays.paidHolidayDates,
+      weeklyOffDay: scheme === "MONTHLY" ? weeklyOffDay : null,
       totalWorkedMinutes: row.totalWorkedMinutes,
       openSessions: row.openSessions,
       grossAmount,
@@ -256,6 +364,9 @@ function boardFromItems(input: {
   status: PayrollBoardStatus;
   runId: string | null;
   finalizedAt: Date | null;
+  autoSyncNationalHolidays: boolean;
+  holidaySource: PayrollHolidaySource;
+  holidayDates: PayrollHolidayDate[];
   items: PayrollItem[];
 }): PayrollBoard {
   const totals = payrollTotals(input.items);
@@ -267,6 +378,9 @@ function boardFromItems(input: {
     runId: input.runId,
     canEdit: input.status !== "FINALIZED",
     finalizedAt: input.finalizedAt ? input.finalizedAt.toISOString() : null,
+    autoSyncNationalHolidays: input.autoSyncNationalHolidays,
+    holidaySource: input.holidaySource,
+    holidayDates: input.holidayDates,
     items: input.items,
     totals,
     warnings: warningsFor({
@@ -284,6 +398,8 @@ type RunRow = {
   periodEnd: Date;
   status: string;
   items: Prisma.JsonValue;
+  autoSyncNationalHolidays: boolean;
+  holidayDatesJson: Prisma.JsonValue | null;
   finalizedAt: Date | null;
 };
 
@@ -331,6 +447,7 @@ export const payrollService = {
       branchId?: string | null;
       periodStart?: string | null;
       periodEnd?: string | null;
+      autoSyncNationalHolidays?: boolean | null;
     }
   ): Promise<PayrollBoard> {
     await assertPayrollAccess(ctx);
@@ -344,6 +461,9 @@ export const payrollService = {
       period.periodEnd
     );
     if (existing) {
+      // A stored run is the source of truth: the holiday calendar it used is
+      // read from its own snapshot, never re-fetched. FINALIZED therefore
+      // stays frozen even if the external holiday calendar changes.
       return boardFromItems({
         branch,
         periodStart: existing.periodStart,
@@ -351,24 +471,45 @@ export const payrollService = {
         status: existing.status === "FINALIZED" ? "FINALIZED" : "DRAFT",
         runId: existing.id,
         finalizedAt: existing.finalizedAt,
+        autoSyncNationalHolidays: existing.autoSyncNationalHolidays,
+        holidaySource: existing.autoSyncNationalHolidays
+          ? "SNAPSHOT"
+          : "DISABLED",
+        holidayDates: parseHolidayDatesJson(existing.holidayDatesJson),
         items: parseStoredPayrollItems(existing.items),
       });
     }
 
-    const summary = await attendanceService.getSummary(ctx, {
-      branchId: branch.id,
-      from: dateKey(period.periodStart),
-      to: dateKey(period.periodEnd),
-    });
-    const compensations = await loadCompensations(
-      ctx.restaurantId,
-      branch.id,
-      period.periodEnd
-    );
+    const autoSyncNationalHolidays = input.autoSyncNationalHolidays ?? true;
+    const [summary, compensations, presentDatesByUser, holidays] =
+      await Promise.all([
+        attendanceService.getSummary(ctx, {
+          branchId: branch.id,
+          from: dateKey(period.periodStart),
+          to: dateKey(period.periodEnd),
+        }),
+        loadCompensations(ctx.restaurantId, branch.id, period.periodEnd),
+        loadPresentDates(
+          ctx.restaurantId,
+          branch.id,
+          period.periodStart,
+          period.periodEnd
+        ),
+        resolveHolidayCalendar(
+          autoSyncNationalHolidays,
+          period.periodStart,
+          period.periodEnd
+        ),
+      ]);
+
     const items = buildItems({
       summaryRows: summary.rows,
       compensations,
-      periodDays: payrollPeriodDays(period.periodStart, period.periodEnd),
+      presentDatesByUser,
+      nationalHolidayDates: holidays.dates.map((holiday) => holiday.date),
+      autoSyncNationalHolidays,
+      periodStart: period.periodStart,
+      periodEnd: period.periodEnd,
     });
 
     return boardFromItems({
@@ -378,6 +519,9 @@ export const payrollService = {
       status: "PREVIEW",
       runId: null,
       finalizedAt: null,
+      autoSyncNationalHolidays,
+      holidaySource: holidays.source,
+      holidayDates: holidays.dates,
       items,
     });
   },
@@ -393,6 +537,7 @@ export const payrollService = {
       branchId?: string | null;
       periodStart?: string | null;
       periodEnd?: string | null;
+      autoSyncNationalHolidays?: boolean | null;
     }
   ): Promise<PayrollBoard> {
     await assertPayrollAccess(ctx);
@@ -412,26 +557,47 @@ export const payrollService = {
       );
     }
 
-    const summary = await attendanceService.getSummary(ctx, {
-      branchId: branch.id,
-      from: dateKey(period.periodStart),
-      to: dateKey(period.periodEnd),
-    });
+    // Explicit toggle wins; otherwise keep the draft's own setting, else the
+    // default ON.
+    const autoSyncNationalHolidays =
+      typeof input.autoSyncNationalHolidays === "boolean"
+        ? input.autoSyncNationalHolidays
+        : existing?.autoSyncNationalHolidays ?? true;
+
+    const [summary, compensations, presentDatesByUser, holidays] =
+      await Promise.all([
+        attendanceService.getSummary(ctx, {
+          branchId: branch.id,
+          from: dateKey(period.periodStart),
+          to: dateKey(period.periodEnd),
+        }),
+        loadCompensations(ctx.restaurantId, branch.id, period.periodEnd),
+        loadPresentDates(
+          ctx.restaurantId,
+          branch.id,
+          period.periodStart,
+          period.periodEnd
+        ),
+        resolveHolidayCalendar(
+          autoSyncNationalHolidays,
+          period.periodStart,
+          period.periodEnd
+        ),
+      ]);
     if (summary.rows.length === 0) {
       throw new ValidationError(
         "Belum ada data absensi staf pada periode dan cabang ini."
       );
     }
 
-    const compensations = await loadCompensations(
-      ctx.restaurantId,
-      branch.id,
-      period.periodEnd
-    );
     const fresh = buildItems({
       summaryRows: summary.rows,
       compensations,
-      periodDays: payrollPeriodDays(period.periodStart, period.periodEnd),
+      presentDatesByUser,
+      nationalHolidayDates: holidays.dates.map((holiday) => holiday.date),
+      autoSyncNationalHolidays,
+      periodStart: period.periodStart,
+      periodEnd: period.periodEnd,
     });
 
     const previous = existing ? parseStoredPayrollItems(existing.items) : [];
@@ -442,6 +608,7 @@ export const payrollService = {
       note: item.note,
     }));
     const items = applyPayrollAdjustments(fresh, adjustments);
+    const holidayDatesJson = holidays.dates as unknown as Prisma.InputJsonValue;
 
     const row = existing
       ? await prisma.payrollRun.update({
@@ -450,6 +617,8 @@ export const payrollService = {
             items: items as unknown as Prisma.InputJsonValue,
             ...totalsColumns(items),
             status: "DRAFT",
+            autoSyncNationalHolidays,
+            holidayDatesJson,
           },
         })
       : await prisma.payrollRun.create({
@@ -461,6 +630,8 @@ export const payrollService = {
             status: "DRAFT",
             items: items as unknown as Prisma.InputJsonValue,
             ...totalsColumns(items),
+            autoSyncNationalHolidays,
+            holidayDatesJson,
             createdByUserId: ctx.userId,
           },
         });
@@ -487,6 +658,9 @@ export const payrollService = {
       status: "DRAFT",
       runId: row.id,
       finalizedAt: null,
+      autoSyncNationalHolidays,
+      holidaySource: holidays.source,
+      holidayDates: holidays.dates,
       items,
     });
   },
@@ -577,6 +751,9 @@ export const payrollService = {
       status: "DRAFT",
       runId: updated.id,
       finalizedAt: null,
+      autoSyncNationalHolidays: run.autoSyncNationalHolidays,
+      holidaySource: run.autoSyncNationalHolidays ? "SNAPSHOT" : "DISABLED",
+      holidayDates: parseHolidayDatesJson(run.holidayDatesJson),
       items: next,
     });
   },
@@ -648,6 +825,9 @@ export const payrollService = {
       status: "FINALIZED",
       runId: updated.id,
       finalizedAt: now,
+      autoSyncNationalHolidays: run.autoSyncNationalHolidays,
+      holidaySource: run.autoSyncNationalHolidays ? "SNAPSHOT" : "DISABLED",
+      holidayDates: parseHolidayDatesJson(run.holidayDatesJson),
       items,
     });
   },
@@ -708,6 +888,7 @@ export const payrollService = {
           userId: true,
           scheme: true,
           baseRate: true,
+          weeklyOffDay: true,
           effectiveFrom: true,
           user: { select: { name: true, role: true } },
         },
@@ -733,6 +914,7 @@ export const payrollService = {
         userRole: row.user.role,
         scheme: row.scheme,
         baseRate: row.baseRate,
+        weeklyOffDay: row.weeklyOffDay,
         effectiveFrom: dateKey(row.effectiveFrom),
       });
     }
@@ -758,6 +940,7 @@ export const payrollService = {
       userId?: string | null;
       scheme?: string | null;
       baseRate?: number | null;
+      weeklyOffDay?: number | null;
       effectiveFrom?: string | null;
     }
   ): Promise<CompensationRow> {
@@ -791,6 +974,21 @@ export const payrollService = {
       );
     }
 
+    let weeklyOffDay: number | null = null;
+    if (input.weeklyOffDay !== null && input.weeklyOffDay !== undefined) {
+      if (
+        typeof input.weeklyOffDay !== "number" ||
+        !Number.isInteger(input.weeklyOffDay) ||
+        input.weeklyOffDay < 0 ||
+        input.weeklyOffDay > 6
+      ) {
+        throw new ValidationError(
+          "Hari libur mingguan harus 0 (Minggu) sampai 6 (Sabtu), atau kosong"
+        );
+      }
+      weeklyOffDay = input.weeklyOffDay;
+    }
+
     const effectiveFrom = parseDateOnly(
       (input.effectiveFrom || "").trim(),
       "Tanggal berlaku"
@@ -810,9 +1008,10 @@ export const payrollService = {
         userId: staff.id,
         scheme,
         baseRate,
+        weeklyOffDay,
         effectiveFrom,
       },
-      update: { scheme, baseRate },
+      update: { scheme, baseRate, weeklyOffDay },
       select: { effectiveFrom: true },
     });
 
@@ -823,7 +1022,12 @@ export const payrollService = {
       action: "PAYROLL_COMPENSATION_SET",
       entityType: "StaffCompensation",
       entityId: staff.id,
-      details: { scheme, baseRate, effectiveFrom: dateKey(row.effectiveFrom) },
+      details: {
+        scheme,
+        baseRate,
+        weeklyOffDay,
+        effectiveFrom: dateKey(row.effectiveFrom),
+      },
     });
 
     return {
@@ -832,6 +1036,7 @@ export const payrollService = {
       userRole: staff.role,
       scheme,
       baseRate,
+      weeklyOffDay,
       effectiveFrom: dateKey(row.effectiveFrom),
     };
   },

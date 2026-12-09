@@ -266,6 +266,32 @@ export const userService = {
     return response.data.data;
   },
 
+  /**
+   * Edit a staff account (ADMIN only). `newPassword` is optional — omit/empty
+   * to keep the existing password; `branchId: null` = all branches.
+   */
+  async updateUser(
+    userId: string,
+    data: {
+      name?: string;
+      email?: string;
+      role?: "ADMIN" | "CASHIER" | "KITCHEN";
+      isActive?: boolean;
+      branchId?: string | null;
+      newPassword?: string;
+    }
+  ) {
+    const response = await api.patch(`/users/${userId}`, data);
+    return response.data.data as {
+      id: string;
+      name: string;
+      email: string;
+      role: "ADMIN" | "CASHIER" | "KITCHEN";
+      isActive: boolean;
+      createdAt: string;
+    };
+  },
+
   /** Branch assignments for a staff user (empty = all branches). */
   async getUserBranches(userId: string): Promise<{ branchIds: string[] }> {
     const response = await api.get(`/users/${userId}/branches`);

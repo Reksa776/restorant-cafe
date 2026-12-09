@@ -22,6 +22,76 @@ export type PayrollSchemeCode = (typeof PAYROLL_SCHEMES)[number];
 export const PAYROLL_RUN_STATUSES = ["DRAFT", "FINALIZED"] as const;
 export type PayrollRunStatusCode = (typeof PAYROLL_RUN_STATUSES)[number];
 
+/** Nama hari untuk `weeklyOffDay` (0 = Minggu … 6 = Sabtu). */
+export const WEEKDAY_NAMES = [
+  "Minggu",
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+] as const;
+
+/** Asal kalender libur yang dipakai satu payroll run. */
+export type PayrollHolidaySource =
+  | "API"
+  | "CACHE"
+  | "FALLBACK"
+  | "DISABLED"
+  | "SNAPSHOT";
+
+/** Satu tanggal libur nasional di dalam snapshot run. */
+export interface PayrollHolidayDate {
+  /** YYYY-MM-DD, kalender Asia/Jakarta. */
+  date: string;
+  name: string;
+}
+
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `YYYY-MM-DD` yang benar-benar tanggal valid (bukan 2026-02-30). */
+export function isHolidayDateKey(value: unknown): value is string {
+  if (typeof value !== "string" || !DATE_KEY_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+/** 0 = Minggu … 6 = Sabtu; nilai lain (termasuk null) = tidak ada libur tetap. */
+export function normalizeWeeklyOffDay(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value)) return null;
+  if (value < 0 || value > 6) return null;
+  return value;
+}
+
+/**
+ * Parse `PayrollRun.holidayDatesJson` melalui whitelist ketat: tanggal valid,
+ * tanpa duplikat, terurut. Entri rusak dibuang (tidak pernah melempar error)
+ * supaya snapshot lama tetap bisa dibuka.
+ */
+export function parseHolidayDatesJson(value: unknown): PayrollHolidayDate[] {
+  if (!Array.isArray(value)) return [];
+  const byDate = new Map<string, PayrollHolidayDate>();
+  for (const entry of value) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      continue;
+    }
+    const row = entry as Record<string, unknown>;
+    if (!isHolidayDateKey(row.date)) continue;
+    // First occurrence wins (a duplicate never rewrites an existing name).
+    if (byDate.has(row.date)) continue;
+    const name =
+      typeof row.name === "string" && row.name.trim()
+        ? row.name.trim().slice(0, 120)
+        : "Libur Nasional";
+    byDate.set(row.date, { date: row.date, name });
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** Optional per-staff note on a payroll line. */
 export const MAX_PAYROLL_NOTE_LENGTH = 200;
 /** Sanity ceiling so a typo can never create an absurd snapshot amount. */
@@ -34,7 +104,18 @@ export interface PayrollItem {
   /** null = no rate card configured for this branch yet. */
   scheme: PayrollSchemeCode | null;
   baseRate: number;
+  /** Hari dengan Attendance berstatus PRESENT/LATE pada periode + cabang. */
   presentDays: number;
+  /** MONTHLY saja: hari libur/off yang tetap dibayar karena staf tidak masuk. */
+  paidHolidayDays: number;
+  /** presentDays + paidHolidayDays (MONTHLY); presentDays untuk skema lain. */
+  paidDays: number;
+  /** Jumlah hari kalender periode (penyebut prorata MONTHLY). */
+  calendarDays: number;
+  /** Tanggal libur/off yang benar-benar dibayar (tanpa double-count). */
+  holidayDates: string[];
+  /** Hari libur mingguan tetap 0..6; null = tidak ada. */
+  weeklyOffDay: number | null;
   totalWorkedMinutes: number;
   openSessions: number;
   /** Attendance-derived amount, frozen once the run is FINALIZED. */
@@ -105,12 +186,112 @@ export function defaultPayrollPeriod(now: Date = new Date()): {
   };
 }
 
+/** Semua tanggal `YYYY-MM-DD` dalam periode inklusif. */
+export function payrollPeriodDateKeys(
+  periodStart: Date,
+  periodEnd: Date
+): string[] {
+  const days = payrollPeriodDays(periodStart, periodEnd);
+  const startUtc = Date.UTC(
+    periodStart.getUTCFullYear(),
+    periodStart.getUTCMonth(),
+    periodStart.getUTCDate()
+  );
+  const keys: string[] = [];
+  for (let index = 0; index < days; index += 1) {
+    keys.push(new Date(startUtc + index * 86_400_000).toISOString().slice(0, 10));
+  }
+  return keys;
+}
+
+export interface PaidDaysBreakdown {
+  calendarDays: number;
+  presentDays: number;
+  paidHolidayDays: number;
+  paidDays: number;
+  /** Tanggal libur/off yang dibayar (terurut, tanpa double-count). */
+  paidHolidayDates: string[];
+}
+
+/**
+ * Hari dibayar untuk staf MONTHLY.
+ *
+ * `autoHolidayDates` = tanggal yang jatuh pada `weeklyOffDay` ATAU (bila
+ * `autoSyncNationalHolidays`) libur nasional Indonesia di dalam periode.
+ * `paidHolidayDates` = tanggal tersebut yang TIDAK ada di `presentDates`, jadi
+ * staf yang tetap masuk di hari libur dibayar 1 hari lewat `presentDays` dan
+ * tidak dihitung dua kali.
+ * `paidDays = min(calendarDays, presentDates.size + paidHolidayDates.size)`.
+ *
+ * DAILY dan HOURLY tidak pernah mendapat hari libur otomatis: `paidDays` =
+ * jumlah hari hadir aktual.
+ */
+export function computePaidDays(input: {
+  scheme: PayrollSchemeCode | null;
+  periodStart: Date;
+  periodEnd: Date;
+  presentDates: Iterable<string>;
+  weeklyOffDay?: number | null;
+  nationalHolidayDates?: Iterable<string>;
+  autoSyncNationalHolidays?: boolean;
+}): PaidDaysBreakdown {
+  const calendarDates = payrollPeriodDateKeys(input.periodStart, input.periodEnd);
+  const calendarDays = calendarDates.length;
+  const inPeriod = new Set(calendarDates);
+
+  const present = new Set<string>();
+  for (const date of input.presentDates) {
+    if (inPeriod.has(date)) present.add(date);
+  }
+
+  if (input.scheme !== "MONTHLY") {
+    return {
+      calendarDays,
+      presentDays: present.size,
+      paidHolidayDays: 0,
+      paidDays: present.size,
+      paidHolidayDates: [],
+    };
+  }
+
+  const autoHolidayDates = new Set<string>();
+  const weeklyOffDay = normalizeWeeklyOffDay(input.weeklyOffDay ?? null);
+  if (weeklyOffDay !== null) {
+    for (const date of calendarDates) {
+      if (new Date(`${date}T00:00:00.000Z`).getUTCDay() === weeklyOffDay) {
+        autoHolidayDates.add(date);
+      }
+    }
+  }
+  if (input.autoSyncNationalHolidays ?? true) {
+    for (const date of input.nationalHolidayDates ?? []) {
+      if (inPeriod.has(date)) autoHolidayDates.add(date);
+    }
+  }
+
+  const paidHolidayDates = [...autoHolidayDates]
+    .filter((date) => !present.has(date))
+    .sort();
+
+  return {
+    calendarDays,
+    presentDays: present.size,
+    paidHolidayDays: paidHolidayDates.length,
+    paidDays: Math.min(
+      calendarDays,
+      present.size + paidHolidayDates.length
+    ),
+    paidHolidayDates,
+  };
+}
+
 /**
  * Gross pay from attendance, per scheme.
  *
- * MONTHLY — `baseRate` prorated by present days over the calendar days of the
- *           period (20 present days in a 31-day month = 20/31 of the rate).
- * DAILY   — `baseRate` × present days.
+ * MONTHLY — `baseRate` prorated by `paidDays` (hari hadir + hari libur yang
+ *           dibayar) over the calendar days of the period. Tanpa `paidDays`
+ *           perilakunya sama seperti sebelumnya: prorata hari hadir saja.
+ * DAILY   — `baseRate` × present days (libur tidak dibayar bila tidak masuk).
  * HOURLY  — `baseRate` × closed-session hours (`totalWorkedMinutes / 60`).
  *
  * An open session contributes no minutes; it is surfaced as a warning instead
@@ -122,15 +303,20 @@ export function computeGrossAmount(input: {
   presentDays: number;
   totalWorkedMinutes: number;
   periodDays: number;
+  paidDays?: number;
 }): number {
   const rate = capped(input.baseRate);
   const presentDays = nonNegative(input.presentDays);
   const minutes = nonNegative(input.totalWorkedMinutes);
   const periodDays = Math.max(1, nonNegative(input.periodDays));
+  const paidDays =
+    input.paidDays === undefined
+      ? Math.min(periodDays, presentDays)
+      : Math.min(periodDays, nonNegative(input.paidDays));
 
   switch (input.scheme) {
     case "MONTHLY":
-      return capped(Math.round((rate * presentDays) / periodDays));
+      return capped(Math.round((rate * paidDays) / periodDays));
     case "DAILY":
       return capped(rate * presentDays);
     case "HOURLY":
@@ -231,13 +417,33 @@ export function parseStoredPayrollItems(value: unknown): PayrollItem[] {
     const grossAmount = capped(row.grossAmount);
     const bonus = capped(row.bonus);
     const deduction = capped(row.deduction);
+    const presentDays = nonNegative(row.presentDays);
+    const calendarDays = nonNegative(row.calendarDays);
+    const paidHolidayDays =
+      calendarDays > 0
+        ? Math.min(calendarDays, nonNegative(row.paidHolidayDays))
+        : nonNegative(row.paidHolidayDays);
+    const storedPaidDays = nonNegative(row.paidDays);
+    // Snapshot lama (sebelum sinkron libur) tidak punya paidDays/calendarDays:
+    // paidDays jatuh kembali ke presentDays, kalender 0 = tidak diketahui.
+    const paidDays =
+      calendarDays > 0
+        ? Math.min(calendarDays, Math.max(presentDays, storedPaidDays))
+        : Math.max(presentDays, storedPaidDays);
     items.push({
       userId: row.userId,
       userName: row.userName,
       userRole: typeof row.userRole === "string" ? row.userRole : "",
       scheme: isPayrollScheme(row.scheme) ? row.scheme : null,
       baseRate: capped(row.baseRate),
-      presentDays: nonNegative(row.presentDays),
+      presentDays,
+      paidHolidayDays,
+      paidDays,
+      calendarDays,
+      holidayDates: Array.isArray(row.holidayDates)
+        ? row.holidayDates.filter(isHolidayDateKey).sort()
+        : [],
+      weeklyOffDay: normalizeWeeklyOffDay(row.weeklyOffDay),
       totalWorkedMinutes: nonNegative(row.totalWorkedMinutes),
       openSessions: nonNegative(row.openSessions),
       grossAmount,
@@ -275,6 +481,9 @@ export function buildPayrollCsv(input: {
     "Skema",
     "Tarif Dasar",
     "Hadir (hari)",
+    "Hari Dibayar",
+    "Libur Dibayar (hari)",
+    "Hari Kalender",
     "Jam Kerja",
     "Sesi Belum Pulang",
     "Gaji Kotor",
@@ -294,6 +503,9 @@ export function buildPayrollCsv(input: {
     item.scheme ?? "BELUM DIATUR",
     item.baseRate,
     item.presentDays,
+    item.paidDays,
+    item.paidHolidayDays,
+    item.calendarDays,
     (item.totalWorkedMinutes / 60).toFixed(2),
     item.openSessions,
     item.grossAmount,

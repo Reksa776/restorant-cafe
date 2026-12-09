@@ -61,7 +61,8 @@
     "20261216000000_add_attendance_pin",
     "20261217000000_add_payroll_and_plan_strike_price",
     "20261218000000_add_hardware_addons",
-    "20261219000000_add_hardware_addon_image"
+    "20261219000000_add_hardware_addon_image",
+    "20261220000000_add_payroll_holiday_sync"
   ],
   "checksums": {
     "0000_init_schema": "6788090d6cf15380a77819e0ac0d6975d47edf0f01a45fd33ae829dd367322ee",
@@ -112,6 +113,7 @@
     "20261216000000_add_attendance_pin": "56d087e63f04dfe0fa537b303c29f981074db8ea73c661a6eede1610a3ae3487",
     "20261217000000_add_payroll_and_plan_strike_price": "7c98edfb6b066cc0655e943881d0ef534aac05da5753e92d818623cea473b7c8",
     "20261218000000_add_hardware_addons": "7d48c1228f61b09158b58656ab4d45662972e9af5e858088384ac2386fa5458c",
-    "20261219000000_add_hardware_addon_image": "31aeb42fb3da2ec3dbcf5aa47196253071f6578d243d51b51af9017d911af30f"
+    "20261219000000_add_hardware_addon_image": "31aeb42fb3da2ec3dbcf5aa47196253071f6578d243d51b51af9017d911af30f",
+    "20261220000000_add_payroll_holiday_sync": "d92aa4947bfe56a5d9059e5e738556c73b4fc769b1eb38fd2d69dd6abd754151"
   }
 }

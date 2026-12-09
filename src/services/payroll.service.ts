@@ -6,6 +6,8 @@
 import api from "@/lib/axios";
 import type {
   PayrollAdjustment,
+  PayrollHolidayDate,
+  PayrollHolidaySource,
   PayrollItem,
   PayrollSchemeCode,
   PayrollTotals,
@@ -21,6 +23,9 @@ export interface PayrollBoard {
   runId: string | null;
   canEdit: boolean;
   finalizedAt: string | null;
+  autoSyncNationalHolidays: boolean;
+  holidaySource: PayrollHolidaySource;
+  holidayDates: PayrollHolidayDate[];
   items: PayrollItem[];
   totals: PayrollTotals;
   warnings: string[];
@@ -32,6 +37,7 @@ export interface CompensationRow {
   userRole: string;
   scheme: PayrollSchemeCode;
   baseRate: number;
+  weeklyOffDay: number | null;
   effectiveFrom: string;
 }
 
@@ -46,6 +52,7 @@ export const payrollService = {
     branchId: string;
     periodStart: string;
     periodEnd: string;
+    autoSyncNationalHolidays?: boolean;
   }): Promise<PayrollBoard> {
     const response = await api.get("/payroll", { params });
     return response.data.data;
@@ -56,6 +63,7 @@ export const payrollService = {
     branchId: string;
     periodStart: string;
     periodEnd: string;
+    autoSyncNationalHolidays?: boolean;
   }): Promise<PayrollBoard> {
     const response = await api.post("/payroll", params);
     return response.data.data;
@@ -86,6 +94,7 @@ export const payrollService = {
     userId: string;
     scheme: PayrollSchemeCode;
     baseRate: number;
+    weeklyOffDay: number | null;
     effectiveFrom: string;
   }): Promise<CompensationRow> {
     const response = await api.post("/payroll/compensation", input);

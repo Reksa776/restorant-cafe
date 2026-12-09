@@ -26,4 +26,4 @@ npm-debug.log*
 # Local audit/verification harnesses (test-only, kept locally, never committed)
 /ui-audit.mjs
 /phase33-harness.ts
-/prod-verification.mjs
+/prod-verification.mjs*.deb
