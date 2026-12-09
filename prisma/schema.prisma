@@ -284,6 +284,35 @@ model EmailVerificationToken {
   @@map("emailverificationtoken")
 }
 
+/// OTP verification for a brand-new merchant signup (email OR WhatsApp).
+///
+/// The 6-digit code is NEVER stored: `codeHash` is an HMAC-SHA256 of the code
+/// (server pepper + identifier + channel), compared in constant time. The signup
+/// form is kept in `payloadJson` encrypted with AES-256-GCM, so a database dump
+/// can neither replay a code nor read a password. One row = one attempt budget;
+/// `consumedAt` makes it single-use, `attempts` locks it after 5 wrong guesses.
+model RegistrationOtp {
+  id          String                @id @default(cuid())
+  /// Email (lowercased) or WhatsApp number normalized to 628….
+  identifier  String
+  channel     RegistrationOtpChannel
+  codeHash    String
+  payloadJson Json
+  attempts    Int                   @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime              @default(now())
+
+  @@index([identifier, channel, expiresAt])
+  @@index([expiresAt])
+  @@map("registrationotp")
+}
+
+enum RegistrationOtpChannel {
+  EMAIL
+  WHATSAPP
+}
+
 /// Single-use, hashed self-service password-reset token. Consuming a token
 /// also increments User.sessionVersion, revoking every existing session.
 model PasswordResetToken {

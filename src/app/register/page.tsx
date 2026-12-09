@@ -15,7 +15,10 @@ import {
   Lock,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
+  RefreshCw,
+  ShieldCheck,
   Sparkles,
   Store,
   User,
@@ -58,6 +61,51 @@ interface RegisterResponse {
   loginUrl: string;
   storeUrl: string;
   subdomainUrl?: string;
+}
+
+type OtpChannel = "EMAIL" | "WHATSAPP";
+
+interface OtpRequestPayload {
+  name: string;
+  restaurantName: string;
+  email: string;
+  phone: string;
+  password: string;
+  channel: OtpChannel;
+  address?: string;
+  city?: string;
+  businessType?: string;
+  referralSource?: string;
+}
+
+interface OtpRequestData {
+  identifier: string;
+  resendAfterSeconds: number;
+  expiresInSeconds: number;
+  delivery: "sent" | "queued";
+  channel: OtpChannel;
+}
+
+const OTP_CHANNELS = [
+  {
+    value: "EMAIL" as const,
+    label: "Email",
+    hint: "Kode 6 digit dikirim ke email login",
+    icon: Mail,
+  },
+  {
+    value: "WHATSAPP" as const,
+    label: "WhatsApp",
+    hint: "Kode 6 digit dikirim ke nomor WhatsApp",
+    icon: MessageCircle,
+  },
+] as const;
+
+function apiErrorMessage(error: unknown, fallback: string): string {
+  return (
+    (error as { response?: { data?: { message?: string } } })?.response?.data
+      ?.message || fallback
+  );
 }
 
 /** Root domain as configured at build time (empty → path fallback preview). */
@@ -165,6 +213,20 @@ export default function RegisterPage() {
     (RegisterResponse & { email: string }) | null
   >(null);
 
+  // ===== OTP verification (step 2) =====
+  /** Channel the visitor picked for the verification code. */
+  const [channel, setChannel] = useState<OtpChannel>("EMAIL");
+  const [step, setStep] = useState<"form" | "verify">("form");
+  /** Form snapshot the code was issued for (resend/channel switch reuse it). */
+  const [pendingRequest, setPendingRequest] =
+    useState<OtpRequestPayload | null>(null);
+  /** Masked destination returned by the API, e.g. `bu***@mail.com`. */
+  const [maskedDestination, setMaskedDestination] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+
   // Read the query string from the browser (same pattern as /login) instead of
   // useSearchParams, so this page stays statically prerenderable.
   useEffect(() => {
@@ -174,6 +236,16 @@ export default function RegisterPage() {
       setRequestedPlan(plan!.toUpperCase() as PlanCode);
     }
   }, []);
+
+  // 60-second resend countdown on the verification step.
+  useEffect(() => {
+    if (step !== "verify" || resendIn <= 0) return;
+    const timer = window.setTimeout(
+      () => setResendIn((value) => Math.max(0, value - 1)),
+      1000
+    );
+    return () => window.clearTimeout(timer);
+  }, [step, resendIn]);
 
   const update = (key: keyof typeof form) => (value: string) =>
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -186,6 +258,23 @@ export default function RegisterPage() {
     ? `${slugPreview}.${ROOT_DOMAIN}`
     : `/r/${slugPreview}`;
 
+  /**
+   * Step 1 — ask the server for a 6-digit code on `payload.channel`. The code
+   * itself is never returned to the browser; only the masked destination and
+   * the resend window come back. The account does not exist until step 2.
+   */
+  const requestOtp = async (payload: OtpRequestPayload) => {
+    const res = await api.post("/auth/register/request-otp", payload);
+    const data = res.data?.data as OtpRequestData | undefined;
+    setPendingRequest(payload);
+    setChannel(payload.channel);
+    setMaskedDestination(data?.identifier || "");
+    setResendIn(data?.resendAfterSeconds ?? 60);
+    setOtpCode("");
+    setStep("verify");
+    return data;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -194,35 +283,110 @@ export default function RegisterPage() {
       return;
     }
 
+    const payload: OtpRequestPayload = {
+      name: form.ownerName.trim(),
+      restaurantName: form.restaurantName.trim(),
+      email: form.email.trim().toLowerCase(),
+      phone: form.phone.trim(),
+      password: form.password,
+      channel,
+      address: form.address.trim() || undefined,
+      city: form.city.trim() || undefined,
+      businessType: form.businessType || undefined,
+      referralSource: form.referralSource.trim() || undefined,
+    };
+
     setIsLoading(true);
     try {
-      const res = await api.post("/public/merchants/register", {
-        restaurantName: form.restaurantName.trim(),
-        ownerName: form.ownerName.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        phone: form.phone.trim(),
-        address: form.address.trim() || undefined,
-        city: form.city.trim() || undefined,
-        businessType: form.businessType || undefined,
-        referralSource: form.referralSource.trim() || undefined,
+      const data = await requestOtp(payload);
+      if (data?.delivery === "queued") {
+        toast.warning(
+          "Kode dibuat, tetapi email belum benar-benar terkirim (SMTP belum dikonfigurasi di server)."
+        );
+      } else {
+        toast.success(
+          `Kode verifikasi dikirim via ${
+            channel === "EMAIL" ? "Email" : "WhatsApp"
+          }`
+        );
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Gagal mengirim kode verifikasi"));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /** Step 2 — consume the code; success creates tenant + owner and signs in. */
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingRequest) return;
+    if (!/^\d{6}$/.test(otpCode)) {
+      toast.error("Masukkan 6 digit kode verifikasi");
+      return;
+    }
+
+    setIsVerifying(true);
+    try {
+      const res = await api.post("/auth/register/verify-otp", {
+        identifier:
+          pendingRequest.channel === "EMAIL"
+            ? pendingRequest.email
+            : pendingRequest.phone,
+        channel: pendingRequest.channel,
+        code: otpCode,
       });
       const data = res.data?.data as RegisterResponse | undefined;
       if (!data?.restaurant?.slug) {
-        toast.error("Pendaftaran tidak mengembalikan data toko. Silakan masuk.");
+        toast.error(
+          "Verifikasi berhasil, tetapi data toko tidak lengkap. Silakan masuk."
+        );
         return;
       }
-      // Show the onboarding hand-off (storefront URL + login email) instead of
-      // bouncing straight to /login, so the owner can note/copy their address.
-      setRegistered({ ...data, email: form.email.trim() });
-      toast.success("Restoran berhasil didaftarkan");
+      // Same onboarding hand-off screen as before (storefront URL + login).
+      setRegistered({ ...data, email: pendingRequest.email });
+      toast.success("Akun toko berhasil diverifikasi dan dibuat");
     } catch (error) {
-      const message =
-        (error as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Gagal mendaftarkan restoran";
-      toast.error(message);
+      toast.error(apiErrorMessage(error, "Kode verifikasi tidak valid"));
     } finally {
-      setIsLoading(false);
+      setIsVerifying(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!pendingRequest || resendIn > 0 || isResending) return;
+    setIsResending(true);
+    try {
+      const data = await requestOtp(pendingRequest);
+      toast.success(
+        data?.delivery === "queued"
+          ? "Kode baru dibuat (email belum terkirim)."
+          : "Kode verifikasi baru sudah dikirim."
+      );
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Gagal mengirim ulang kode"));
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  /** Switch channel without re-typing the form (e.g. WA code never arrived). */
+  const handleChangeChannel = async (next: OtpChannel) => {
+    if (!pendingRequest || next === pendingRequest.channel || isResending) {
+      return;
+    }
+    setIsResending(true);
+    try {
+      const data = await requestOtp({ ...pendingRequest, channel: next });
+      toast.success(
+        data?.delivery === "queued"
+          ? "Kode baru dibuat (email belum terkirim)."
+          : `Kode dikirim via ${next === "EMAIL" ? "Email" : "WhatsApp"}.`
+      );
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Gagal mengirim kode via channel itu"));
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -372,6 +536,150 @@ export default function RegisterPage() {
             saja tanpa kehilangan data — atau menambah akun karyawan bila kuota
             paket masih tersedia.
           </p>
+      </AuthSplitLayout>
+    );
+  }
+
+  // ===== Step 2: 6-digit OTP =====
+  //
+  // The account does NOT exist yet: it is created only when this code is
+  // accepted. The countdown above mirrors the server's 60-second resend
+  // cooldown, and either channel can be used without re-typing the form.
+  if (step === "verify" && pendingRequest) {
+    const activeChannel = pendingRequest.channel;
+    const channelLabel = activeChannel === "EMAIL" ? "Email" : "WhatsApp";
+
+    return (
+      <AuthSplitLayout>
+        <div className="text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#2F4F34] text-[#FAF7F2] shadow-lg shadow-[#2F4F34]/25">
+            <ShieldCheck className="h-7 w-7" />
+          </span>
+          <h1 className="mt-5 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#1F1B18]">
+            Verifikasi Pendaftaran
+          </h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
+            Kami mengirim kode 6 digit via{" "}
+            <span className="font-semibold text-slate-700">{channelLabel}</span>{" "}
+            ke{" "}
+            <span className="font-semibold text-slate-700">
+              {maskedDestination ||
+                (activeChannel === "EMAIL" ? form.email : form.phone)}
+            </span>
+            . Kode berlaku 10 menit dan hanya bisa dipakai sekali.
+          </p>
+        </div>
+
+        <form onSubmit={handleVerify} className="mt-7 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="otpCode">Kode Verifikasi 6 Digit</Label>
+            <input
+              id="otpCode"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              value={otpCode}
+              onChange={(e) =>
+                setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              placeholder="123456"
+              aria-describedby="otp-hint"
+              className="h-14 w-full rounded-xl border border-slate-200 bg-white text-center font-mono text-2xl font-bold tracking-[0.45em] text-slate-900 outline-none transition-colors placeholder:text-slate-300 focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/20"
+            />
+            <p id="otp-hint" className="text-[11px] text-slate-400">
+              Belum menerima kode? Periksa folder spam, atau kirim ulang setelah
+              hitungan selesai.
+            </p>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={otpCode.length !== 6 || isVerifying}
+            className="h-11 w-full rounded-xl bg-slate-900 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 hover:bg-slate-800"
+          >
+            {isVerifying ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Memverifikasi kode…
+              </>
+            ) : (
+              <>
+                Verifikasi &amp; Buat Akun
+                <ArrowRight className="h-4 w-4" />
+              </>
+            )}
+          </Button>
+        </form>
+
+        <div className="mt-4 flex items-center justify-between gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={resendIn > 0 || isResending || isVerifying}
+            className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 transition-colors hover:text-emerald-800 disabled:cursor-not-allowed disabled:text-slate-400"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isResending ? "animate-spin" : ""}`}
+            />
+            {resendIn > 0
+              ? `Kirim ulang dalam ${resendIn} dtk`
+              : isResending
+                ? "Mengirim…"
+                : "Kirim Ulang Kode"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStep("form");
+              setOtpCode("");
+            }}
+            className="font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 transition-colors hover:text-slate-800"
+          >
+            Ubah data pendaftaran
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-2xl border border-slate-200 p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+            Kode belum masuk?
+          </p>
+          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+            Kirim kode lewat channel lain — formulir tidak perlu diisi ulang.
+            Kode lama otomatis tidak berlaku.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleChangeChannel("EMAIL")}
+              disabled={activeChannel === "EMAIL" || isResending || isVerifying}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
+                activeChannel === "EMAIL"
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-800 disabled:opacity-100"
+                  : "border-slate-300 bg-white text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-50"
+              }`}
+            >
+              <Mail className="h-4 w-4" />
+              {activeChannel === "EMAIL" ? "Email (aktif)" : "Kirim via Email"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleChangeChannel("WHATSAPP")}
+              disabled={
+                activeChannel === "WHATSAPP" || isResending || isVerifying
+              }
+              className={`inline-flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed ${
+                activeChannel === "WHATSAPP"
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-800 disabled:opacity-100"
+                  : "border-slate-300 bg-white text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-50"
+              }`}
+            >
+              <MessageCircle className="h-4 w-4" />
+              {activeChannel === "WHATSAPP"
+                ? "WhatsApp (aktif)"
+                : "Kirim via WhatsApp"}
+            </button>
+          </div>
+        </div>
       </AuthSplitLayout>
     );
   }
@@ -574,7 +882,7 @@ export default function RegisterPage() {
                 step={2}
                 icon={User}
                 title="Akun Pemilik Usaha"
-                description="Satu akun utama pemilik. Akun Kasir & Dapur dibuat setelah masuk dashboard."
+                description="Satu akun utama pemilik, diverifikasi lewat kode 6 digit. Akun Kasir & Dapur dibuat setelah masuk dashboard."
               />
             </div>
 
@@ -605,6 +913,53 @@ export default function RegisterPage() {
                 autoComplete="email"
                 required
               />
+            </div>
+
+            {/* Verification channel — exactly ONE is required. The account is
+                only created after the 6-digit code sent here is accepted. */}
+            <div className="space-y-2">
+              <Label>Kirim Kode Verifikasi Via</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {OTP_CHANNELS.map((option) => {
+                  const Icon = option.icon;
+                  const selected = channel === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setChannel(option.value)}
+                      aria-pressed={selected}
+                      className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                        selected
+                          ? "border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20"
+                          : "border-slate-200 bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg ${
+                          selected
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold text-slate-900">
+                          {option.label}
+                        </span>
+                        <span className="block text-[10px] leading-relaxed text-slate-500">
+                          {option.hint}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-400">
+                Pilih salah satu. Kode 6 digit wajib dimasukkan sebelum akun
+                dan toko Anda aktif.
+              </p>
             </div>
 
             <div className="space-y-2">
@@ -676,11 +1031,11 @@ export default function RegisterPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Membuat akun toko…
+                  Mengirim kode verifikasi…
                 </>
               ) : (
                 <>
-                  Daftar Sekarang — Gratis {STARTER_TRIAL_DAYS} Hari
+                  Kirim Kode &amp; Daftar — Gratis {STARTER_TRIAL_DAYS} Hari
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
