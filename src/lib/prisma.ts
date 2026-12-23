@@ -7,6 +7,21 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 /**
+ * Pool size for the MariaDB driver. Default 10 (was 5): the WhatsApp session
+ * restore at boot, concurrent route handlers and a dev reload used to compete
+ * for 5 connections and surfaced as `pool timeout (limit=5)`. Override with
+ * DATABASE_CONNECTION_LIMIT (1–50) without touching code.
+ */
+function databaseConnectionLimit(): number {
+  const parsed = Number.parseInt(
+    (process.env.DATABASE_CONNECTION_LIMIT || "").trim(),
+    10
+  );
+  if (!Number.isFinite(parsed)) return 10;
+  return Math.min(50, Math.max(1, parsed));
+}
+
+/**
  * Build a Prisma client for `databaseUrl` (defaults to `DATABASE_URL`).
  *
  * Exported so the STEP 2C.4 (F-2) regression suite can drive the real wiring
@@ -27,7 +42,7 @@ export function createPrismaClient(databaseUrl = process.env.DATABASE_URL) {
     user,
     password,
     database,
-    connectionLimit: 5,
+    connectionLimit: databaseConnectionLimit(),
   });
 
   return new PrismaClient({
@@ -41,4 +56,9 @@ export function createPrismaClient(databaseUrl = process.env.DATABASE_URL) {
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Cache the singleton in EVERY runtime, not only development. Webpack emits
+// `src/lib/prisma.ts` in both the server chunks and the separate
+// `instrumentation.js` bundle; without a global cache each bundle opens its
+// own pool and the DB limit is consumed twice. A dev HMR reload likewise
+// reuses the same client instead of leaking one pool per reload.
+globalForPrisma.prisma = prisma;

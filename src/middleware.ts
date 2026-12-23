@@ -319,6 +319,14 @@ function clearSessionCookies(response: NextResponse, req: NextRequest) {
  *   7. Sync the `tenant_slug` cookie when it differs from the subdomain.
  */
 export default auth((req) => {
+  // WebSocket upgrade requests (e.g. a proxy forwarding /socket.io or a
+  // health probe) cannot carry a middleware response body: Next.js rejects
+  // any write to the socket with "Invariant: did not expect response writer
+  // to be written to for upgrade request". Let them pass untouched.
+  if (req.headers.get("upgrade")?.toLowerCase() === "websocket") {
+    return NextResponse.next();
+  }
+
   const { pathname } = req.nextUrl;
   const isLoggedIn = !!req.auth;
   const isAuthPage = pathname === "/login";
@@ -584,6 +592,6 @@ export const config = {
   // Broad on purpose: tenant recognition must also cover API routes and the
   // customer storefront, not just /admin and /login.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|uploads/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|woff|woff2|ttf|otf)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|uploads/|socket.io/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|woff|woff2|ttf|otf)$).*)",
   ],
 };

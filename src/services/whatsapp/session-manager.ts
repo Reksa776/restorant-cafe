@@ -444,6 +444,8 @@ class WhatsAppSessionManager {
             in: ["CONNECTED", "RECONNECTING", "QR_REQUIRED"],
           },
         },
+        // Only the tenant id is needed here — keep the boot query light.
+        select: { restaurantId: true },
       });
 
       for (const dbSession of activeSessions) {

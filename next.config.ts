@@ -114,7 +114,24 @@ const nextConfig: NextConfig = {
   // compiled `instrumentation.ts` bundle, and this project runs on Node 26
   // where webpack does not auto-externalize Node built-ins. Force both the
   // built-ins and the server-only packages to stay `require()`d at runtime.
-  webpack(config, { isServer }) {
+  webpack(config, { isServer, nextRuntime, webpack }) {
+    // Edge bundles (middleware, edge routes) already externalize their
+    // supported built-ins as `node:*` via Next's own edge config. Do NOT add
+    // our Node externals there: `commonjs buffer` emits `require("buffer")`
+    // into middleware, which Edge cannot resolve ("Native module not found:
+    // buffer"). Also keep the Node-only instrumentation module out of the Edge
+    // compilation — the dynamic import is unreachable in Edge, but webpack
+    // still tries to resolve its Prisma/MariaDB/Baileys dependencies.
+    if (isServer && nextRuntime === "edge") {
+      config.plugins.push(
+        new webpack.IgnorePlugin({
+          // IgnorePlugin tests the raw REQUEST string, not the resolved path.
+          resourceRegExp: /^\.\/instrumentation-node(\.[cm]?[jt]s)?$/,
+        })
+      );
+      return config;
+    }
+
     if (isServer) {
       type ExternalCallback = (
         err?: Error | null,
