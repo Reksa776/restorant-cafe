@@ -135,7 +135,10 @@ export default function BillingPage() {
         addonBranchesQty: type === "BRANCH_ADDON" ? qty : undefined,
       });
 
-      if (result.paymentMode === "IPAYMU" && result.invoice.paymentUrl) {
+      if (
+        (result.paymentMode === "IPAYMU" || result.paymentMode === "DUITKU") &&
+        result.invoice.paymentUrl
+      ) {
         window.open(result.invoice.paymentUrl, "_blank", "noopener,noreferrer");
         toast.success("Invoice dibuat. Selesaikan pembayaran di tab baru.");
       } else {

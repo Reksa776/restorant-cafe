@@ -35,8 +35,9 @@ import {
 } from "./plan-guard.service";
 import {
   createSaasPayment,
+  isDuitkuPaymentActive,
   isMockBillingExplicitlyAllowed,
-  isProductionIpaymu,
+  isProductionPaymentGateway,
   isSaasPaymentMockMode,
 } from "./saas-payment";
 
@@ -199,15 +200,19 @@ export class BillingService {
       // Prices/limits shown to the owner come from the DB catalog managed in
       // /super-admin/pricing/plans (static defaults as a fallback).
       catalog: PLAN_ORDER.map((code) => catalog[code]).filter(Boolean),
-      paymentMode: isSaasPaymentMockMode() ? "MOCK" : "IPAYMU",
+      paymentMode: isSaasPaymentMockMode()
+        ? "MOCK"
+        : isDuitkuPaymentActive()
+          ? "DUITKU"
+          : "IPAYMU",
       // The server decides whether the tenant UI may show "Simulasi Lunas".
       // In a live production gateway only a platform owner can simulate, so a
       // tenant admin never gets the button.
       simulation: {
         enabled: isMockBillingExplicitlyAllowed(),
-        productionGateway: isProductionIpaymu(),
+        productionGateway: isProductionPaymentGateway(),
         tenantCanConfirm:
-          isMockBillingExplicitlyAllowed() && !isProductionIpaymu(),
+          isMockBillingExplicitlyAllowed() && !isProductionPaymentGateway(),
       },
       invoices: invoices.map((invoice) =>
         toInvoiceDto(invoice as unknown as InvoiceRow)

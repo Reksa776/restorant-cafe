@@ -12,6 +12,31 @@ function safeNextPath(raw: string | null): string | null {
 }
 
 /**
+ * Public origin of this request. Behind nginx `request.url` can carry the
+ * internal app origin (`http://localhost:3000`), which must never leak into a
+ * browser redirect. Prefer the forwarded/host headers, then the request URL.
+ */
+function publicOrigin(request: NextRequest): string {
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const host = forwardedHost || request.headers.get("host")?.trim();
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const protocol =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? forwardedProto
+      : request.nextUrl.protocol === "http:"
+        ? "http"
+        : "https";
+  return host ? `${protocol}://${host}` : request.nextUrl.origin;
+}
+
+/**
  * GET /r/[slug] — the tenant's public storefront URL.
  *
  * Validates the slug against an ACTIVE restaurant, stores it in the tenant
@@ -28,8 +53,10 @@ export async function GET(
   const { slug } = await params;
   const tenant = await resolveActiveTenant({ slug });
 
+  const origin = publicOrigin(request);
+
   if (!tenant) {
-    const notFoundUrl = new URL("/", request.url);
+    const notFoundUrl = new URL("/", origin);
     notFoundUrl.searchParams.set("tenant", "not-found");
     return NextResponse.redirect(notFoundUrl);
   }
@@ -43,7 +70,7 @@ export async function GET(
   // context (e.g. merchant A) before loading, so the new store never renders
   // with the old tenant's selected branch or cart.
   const destination = nextPath ?? "/menu";
-  const url = new URL(destination, request.url);
+  const url = new URL(destination, origin);
   if (!nextPath) url.searchParams.set("switchTenant", "1");
   const response = NextResponse.redirect(url);
   setTenantCookie(response, tenant.slug);

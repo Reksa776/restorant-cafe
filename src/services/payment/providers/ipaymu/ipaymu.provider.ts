@@ -36,6 +36,7 @@ function resolvePublicBaseUrl(): string {
 }
 
 export class IpaymuProvider implements PaymentProvider {
+  readonly name = "ipaymu" as const;
   private va: string;
   private apiKey: string;
   private baseUrl: string;

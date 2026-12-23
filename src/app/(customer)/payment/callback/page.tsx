@@ -11,7 +11,13 @@ function CallbackContent() {
   const [countdown, setCountdown] = useState(5);
 
   // Extract order reference from query params
-  const ref = searchParams.get("ref") || searchParams.get("reference") || "";
+  // Duitku returns merchantOrderId (= orderNumber) plus its own reference;
+  // iPaymu uses ref/reference. Prefer merchantOrderId.
+  const ref =
+    searchParams.get("merchantOrderId") ||
+    searchParams.get("ref") ||
+    searchParams.get("reference") ||
+    "";
 
   // CRITICAL: Never trust URL query params as proof of payment.
   // Actual payment state MUST come from server-side webhook/database.

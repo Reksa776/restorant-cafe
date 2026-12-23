@@ -39,6 +39,7 @@ interface PaymentPageData {
     transactionId: string | null;
     qrImage: string | null;
     qrString: string | null;
+    paymentUrl: string | null;
     paidAt: string | null;
     expiresAt: string | null;
     createdAt: string;
@@ -342,6 +343,11 @@ export default function PaymentPage({
 
   const isQris = payment.method === "QRIS";
   const hasQr = !!(qrSrc && !qrFailed);
+  const providerLabel = payment.provider === "duitku" ? "Duitku" : "iPaymu";
+  const hostedPaymentUrl =
+    payment.paymentUrl && /^https?:\/\//i.test(payment.paymentUrl)
+      ? payment.paymentUrl
+      : null;
   const isQrisFallback =
     isQris && (effectiveStatus === "EXPIRED" || effectiveStatus === "FAILED");
 
@@ -626,7 +632,7 @@ export default function PaymentPage({
             />
             <div className="flex items-center gap-1.5 text-slate-400 text-xs">
               <QrCode className="h-3.5 w-3.5" />
-              <span>QRIS — iPaymu</span>
+              <span>QRIS — {providerLabel}</span>
             </div>
           </div>
         ) : (
@@ -636,6 +642,27 @@ export default function PaymentPage({
             </div>
             {payment.qrString && !qrFailed ? (
               <p className="text-sm text-slate-500">Menyiapkan QR...</p>
+            ) : hostedPaymentUrl ? (
+              <>
+                <p className="text-sm text-slate-500 max-w-xs">
+                  Pembayaran ini diproses melalui {providerLabel}. Lanjutkan ke
+                  halaman pembayaran untuk memilih metode pembayaran.
+                </p>
+                <a
+                  href={hostedPaymentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 bg-brand-primary text-brand-primary-foreground px-6 py-2.5 rounded-xl font-medium hover:bg-brand-primary/90 transition-colors"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  Lanjutkan Pembayaran
+                </a>
+                {payment.reference && (
+                  <p className="text-xs text-slate-400 font-mono">
+                    Ref: {payment.reference}
+                  </p>
+                )}
+              </>
             ) : isQris ? (
               <p className="text-sm text-slate-500 max-w-xs">
                 Kode QR tidak tersedia saat ini. Silakan muat ulang halaman
@@ -644,7 +671,7 @@ export default function PaymentPage({
             ) : (
               <>
                 <p className="text-sm text-slate-500 max-w-xs">
-                  Pembayaran ini diproses melalui iPaymu.
+                  Pembayaran ini diproses melalui {providerLabel}.
                 </p>
                 {payment.reference && (
                   <p className="text-xs text-slate-400 font-mono">
@@ -656,14 +683,29 @@ export default function PaymentPage({
           </div>
         )}
 
-        <p className="text-center text-sm text-slate-600 mt-4 px-2">
-          Scan QRIS menggunakan aplikasi mobile banking atau e-wallet yang
-          mendukung QRIS.
-        </p>
+        {isQris && (hasQr || payment.qrString) && (
+          <p className="text-center text-sm text-slate-600 mt-4 px-2">
+            Scan QRIS menggunakan aplikasi mobile banking atau e-wallet yang
+            mendukung QRIS.
+          </p>
+        )}
+        {isQris && hostedPaymentUrl && (
+          <div className="mt-4">
+            <a
+              href={hostedPaymentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 bg-brand-primary text-brand-primary-foreground py-3 rounded-xl font-medium hover:bg-brand-primary/90 transition-colors"
+            >
+              <CreditCard className="h-4 w-4" />
+              Buka Halaman Pembayaran {providerLabel}
+            </a>
+          </div>
+        )}
         {isQris && payment.transactionId && (
           <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2">
             <div className="min-w-0">
-              <p className="text-xs text-slate-500">Transaction ID iPaymu</p>
+              <p className="text-xs text-slate-500">Transaction ID {providerLabel}</p>
               <p className="truncate font-mono text-sm text-slate-800">{payment.transactionId}</p>
             </div>
             <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100" onClick={async () => {
@@ -674,7 +716,7 @@ export default function PaymentPage({
             </button>
           </div>
         )}
-        {isQris && !payment.transactionId && <p className="mt-3 text-center text-xs text-slate-500">Transaction ID iPaymu belum tersedia.</p>}
+        {isQris && !payment.transactionId && <p className="mt-3 text-center text-xs text-slate-500">Transaction ID {providerLabel} belum tersedia.</p>}
       </div>
 
       {/* Status */}

@@ -9,7 +9,7 @@ import {
 import { emitRealtime } from "@/lib/realtime/bus";
 import { REALTIME_EVENT_TYPES } from "@/lib/realtime/types";
 import { auditService } from "@/services/audit/audit.service";
-import { IpaymuProvider } from "./providers/ipaymu/ipaymu.provider";
+import { createPaymentProvider } from "./provider-factory";
 import type { PaymentProvider } from "./payment.types";
 import {
   RESERVATION_PAYMENT_HOLD_MINUTES,
@@ -24,7 +24,12 @@ export class PaymentService {
   private provider: PaymentProvider;
 
   constructor() {
-    this.provider = new IpaymuProvider();
+    this.provider = createPaymentProvider();
+  }
+
+  /** Active gateway name stored on Payment/PaymentTransaction rows. */
+  private get providerName(): "ipaymu" | "duitku" {
+    return this.provider.name === "duitku" ? "duitku" : "ipaymu";
   }
 
   /**
@@ -327,7 +332,7 @@ customer: { select: { id: true, name: true, phone: true } },
           status: "PENDING",
           amount: lockedOrder.grandTotal,
           method: isQris ? "QRIS" : null,
-          provider: "ipaymu",
+          provider: this.providerName,
         },
         include: {
           order: true,
@@ -466,7 +471,7 @@ customer: { select: { id: true, name: true, phone: true } },
           orderNumber: order.orderNumber,
           amount: Number(intent.payment.amount),
           status: "FAILED",
-          provider: "ipaymu",
+          provider: this.providerName,
         }
       );
       emitRealtime(restaurantId, REALTIME_EVENT_TYPES.DASHBOARD_UPDATED, orderId);
@@ -1105,29 +1110,59 @@ customer: { select: { id: true, name: true, phone: true } },
    * 3. Idempotent processing (skip if already PAID)
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  async handleWebhook(payload: any, signatureHeader?: string) {
+  async handleWebhook(
+    payload: any,
+    signatureHeader?: string,
+    providerOverride?: PaymentProvider
+  ) {
+    const provider = providerOverride ?? this.provider;
     // Step 1: Validate webhook signature from X-Signature header
-    const isValid = await this.provider.validateWebhook(payload, signatureHeader);
+    const isValid = await provider.validateWebhook(payload, signatureHeader);
     if (!isValid) {
       throw new PaymentError("Invalid webhook signature");
     }
 
     // Step 2: Extract payment info from webhook
-    const webhookData = await this.provider.parseWebhookPayload(payload);
+    const webhookData = await provider.parseWebhookPayload(payload);
+    const callbackReference =
+      typeof payload?.reference === "string" ? payload.reference : null;
 
-    // Step 3: Find payment by reference
-    const payment = await prisma.payment.findFirst({
-      where: {
-        providerRef: webhookData.reference,
-      },
-      include: {
-        order: true,
-      },
+    // Step 3: Find payment by reference. Duitku stores the gateway
+    // `reference` in providerRef, while callbacks also carry `reference` and
+    // `merchantOrderId` (= orderNumber); fall back to those so a callback is
+    // matched even if providerRef was not persisted yet.
+    let payment = await prisma.payment.findFirst({
+      where: { providerRef: webhookData.reference },
+      include: { order: true },
     });
+    if (
+      !payment &&
+      callbackReference &&
+      callbackReference !== webhookData.reference
+    ) {
+      payment = await prisma.payment.findFirst({
+        where: { providerRef: callbackReference },
+        include: { order: true },
+      });
+    }
+    if (!payment && provider.name === "duitku" && webhookData.reference) {
+      const order = await prisma.order.findFirst({
+        where: { orderNumber: webhookData.reference },
+        select: { id: true },
+      });
+      if (order) {
+        payment = await prisma.payment.findFirst({
+          where: { orderId: order.id, provider: "duitku" },
+          orderBy: { createdAt: "desc" },
+          include: { order: true },
+        });
+      }
+    }
 
     if (!payment) {
       throw new NotFoundError("Payment not found");
     }
+    const providerName = payment.provider || provider.name || "ipaymu";
 
     // Step 4: Idempotent — if already PAID, skip processing
     if (payment.status === "PAID") {
@@ -1182,7 +1217,7 @@ customer: { select: { id: true, name: true, phone: true } },
         await tx.paymentTransaction.create({
           data: {
             paymentId: payment.id,
-            provider: "ipaymu",
+            provider: providerName,
             type: "webhook",
             status: "IGNORED_CANCELLED",
             amount: webhookData.amount,
@@ -1206,7 +1241,11 @@ customer: { select: { id: true, name: true, phone: true } },
             | "EXPIRED"
             | "CANCELLED",
           ...(webhookData.status === "PAID" ? { paidAt: new Date() } : {}),
-          ...(payload.trx_id != null ? { gatewayTransactionId: String(payload.trx_id) } : {}),
+          ...(payload.trx_id != null
+            ? { gatewayTransactionId: String(payload.trx_id) }
+            : payload.reference != null
+              ? { gatewayTransactionId: String(payload.reference) }
+              : {}),
         },
       });
 
@@ -1217,7 +1256,7 @@ customer: { select: { id: true, name: true, phone: true } },
         await tx.paymentTransaction.create({
           data: {
             paymentId: payment.id,
-            provider: "ipaymu",
+            provider: providerName,
             type: "webhook",
             status: "IGNORED_STALE",
             amount: webhookData.amount,
@@ -1234,7 +1273,7 @@ customer: { select: { id: true, name: true, phone: true } },
       await tx.paymentTransaction.create({
         data: {
           paymentId: payment.id,
-          provider: "ipaymu",
+          provider: providerName,
           type: "webhook",
           status: webhookData.status,
           amount: webhookData.amount,

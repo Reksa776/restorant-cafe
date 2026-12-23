@@ -7,7 +7,7 @@ import { auditService } from "@/services/audit/audit.service";
 import { billingService } from "@/services/billing/billing.service";
 import {
   isMockBillingExplicitlyAllowed,
-  isProductionIpaymu,
+  isProductionPaymentGateway,
   isProductionSimulationOverrideEnabled,
 } from "@/services/billing/saas-payment";
 import { evaluateMockBillingAccess } from "@/lib/saas-billing-policy";
@@ -35,7 +35,7 @@ export async function POST(
 ) {
   try {
     const production = process.env.NODE_ENV === "production";
-    const liveGateway = isProductionIpaymu();
+    const liveGateway = isProductionPaymentGateway();
     const access = evaluateMockBillingAccess({
       allowMock: isMockBillingExplicitlyAllowed(),
       production,
@@ -47,7 +47,7 @@ export async function POST(
       return errorResponse(
         access.reason === "FLAG_DISABLED"
           ? "Simulasi pembayaran dinonaktifkan. Set SAAS_ALLOW_MOCK_BILLING=true hanya untuk staging."
-          : "Simulasi pembayaran tidak dapat digunakan saat IPAYMU_ENV=production tanpa override eksplisit.",
+          : "Simulasi pembayaran tidak dapat digunakan saat gateway production aktif tanpa override eksplisit.",
         "FORBIDDEN",
         403
       );

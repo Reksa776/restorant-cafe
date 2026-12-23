@@ -9,6 +9,10 @@ import {
   isSaasPaymentMockMode,
   verifySaasWebhookSignature,
 } from "@/services/billing/saas-payment";
+import {
+  DuitkuProvider,
+  DuitkuConfigError,
+} from "@/services/payment/providers/duitku/duitku.provider";
 
 /**
  * POST /api/webhooks/saas-billing
@@ -38,46 +42,83 @@ export async function POST(request: NextRequest) {
       payload = Object.fromEntries(new URLSearchParams(rawBody));
     }
 
-    const secret = (process.env.SAAS_BILLING_WEBHOOK_SECRET || "").trim();
-    if (secret) {
-      if (request.headers.get("x-webhook-secret") !== secret) {
-        return errorResponse("Signature tidak valid", "UNAUTHORIZED", 401);
-      }
-    } else if (!isSaasPaymentMockMode()) {
-      if (
-        !verifySaasWebhookSignature(rawBody, request.headers.get("x-signature"))
-      ) {
-        return errorResponse("Signature tidak valid", "UNAUTHORIZED", 401);
-      }
-    } else {
-      return errorResponse(
-        "Webhook billing belum dikonfigurasi",
-        "SERVICE_UNAVAILABLE",
-        503
-      );
-    }
+    // Duitku callbacks carry merchantCode + signature in the body. Validate
+    // them with the Duitku provider so this endpoint also works when Duitku
+    // is configured to notify the generic SaaS billing URL.
+    const isDuitkuCallback =
+      typeof payload.merchantOrderId === "string" &&
+      typeof payload.signature === "string" &&
+      (payload.merchantCode !== undefined ||
+        payload.resultCode !== undefined ||
+        payload.reference !== undefined);
 
-    const invoiceNumber =
-      (payload.invoiceNumber as string | undefined) ||
-      (payload.referenceId as string | undefined) ||
-      (payload.reference_id as string | undefined) ||
-      null;
-    const externalRef =
-      (payload.externalRef as string | undefined) ||
-      (payload.transactionId as string | undefined) ||
-      (payload.transaction_id as string | undefined) ||
-      (payload.sid as string | undefined) ||
-      null;
-    const status =
-      (payload.status as string | undefined) ||
-      (payload.Status as string | undefined) ||
-      null;
+    let invoiceNumber: string | null = null;
+    let externalRef: string | null = null;
+    let status: string | null = null;
+    let amount: number | null = null;
+
+    if (isDuitkuCallback) {
+      let provider: DuitkuProvider;
+      try {
+        provider = new DuitkuProvider();
+      } catch (error) {
+        if (error instanceof DuitkuConfigError) {
+          return errorResponse(error.message, error.code, error.statusCode);
+        }
+        throw error;
+      }
+      if (!(await provider.validateWebhook(payload))) {
+        return errorResponse("Signature tidak valid", "UNAUTHORIZED", 401);
+      }
+      const webhookData = await provider.parseWebhookPayload(payload);
+      invoiceNumber = String(payload.merchantOrderId || "") || null;
+      externalRef =
+        typeof payload.reference === "string" ? payload.reference : null;
+      status = webhookData.status;
+      amount = webhookData.amount;
+    } else {
+      const secret = (process.env.SAAS_BILLING_WEBHOOK_SECRET || "").trim();
+      if (secret) {
+        if (request.headers.get("x-webhook-secret") !== secret) {
+          return errorResponse("Signature tidak valid", "UNAUTHORIZED", 401);
+        }
+      } else if (!isSaasPaymentMockMode()) {
+        if (
+          !verifySaasWebhookSignature(rawBody, request.headers.get("x-signature"))
+        ) {
+          return errorResponse("Signature tidak valid", "UNAUTHORIZED", 401);
+        }
+      } else {
+        return errorResponse(
+          "Webhook billing belum dikonfigurasi",
+          "SERVICE_UNAVAILABLE",
+          503
+        );
+      }
+
+      invoiceNumber =
+        (payload.invoiceNumber as string | undefined) ||
+        (payload.referenceId as string | undefined) ||
+        (payload.reference_id as string | undefined) ||
+        null;
+      externalRef =
+        (payload.externalRef as string | undefined) ||
+        (payload.transactionId as string | undefined) ||
+        (payload.transaction_id as string | undefined) ||
+        (payload.sid as string | undefined) ||
+        null;
+      status =
+        (payload.status as string | undefined) ||
+        (payload.Status as string | undefined) ||
+        null;
+      amount = extractWebhookAmount(payload);
+    }
 
     const invoice = await billingService.handleWebhook({
       invoiceNumber,
       externalRef,
       status,
-      amount: extractWebhookAmount(payload),
+      amount,
       rawPayload: payload,
     });
 

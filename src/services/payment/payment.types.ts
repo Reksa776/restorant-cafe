@@ -23,6 +23,12 @@ export interface CreatePaymentInput {
    * "qris". Defaults to "va" when omitted so legacy callers are unchanged.
    */
   channel?: "va" | "qris";
+  /** Optional description override (e.g. SaaS invoice description). */
+  description?: string;
+  /** Optional per-call callback URL override. */
+  callbackUrl?: string;
+  /** Optional per-call return URL override. */
+  returnUrl?: string;
 }
 
 export interface PaymentResult {
@@ -37,6 +43,15 @@ export interface PaymentResult {
   /** Raw QRIS payload string — used only as a fallback to re-render the QR. */
   qrString?: string | null;
   expiresAt?: Date;
+  /** Provider response body (non-secret, for audit/rawResponse storage). */
+  raw?: Record<string, unknown>;
+}
+
+export interface PaymentStatusResult {
+  status: "PAID" | "PENDING" | "FAILED" | "EXPIRED" | "CANCELLED";
+  amount: number;
+  reference: string | null;
+  raw: Record<string, unknown>;
 }
 
 export interface WebhookData {
@@ -47,7 +62,10 @@ export interface WebhookData {
 }
 
 export interface PaymentProvider {
+  readonly name?: "ipaymu" | "duitku";
   createPayment(input: CreatePaymentInput): Promise<PaymentResult>;
+  /** Optional gateway transaction status inquiry. */
+  checkStatus?(merchantOrderId: string): Promise<PaymentStatusResult>;
   validateWebhook(payload: Record<string, unknown>, signatureHeader?: string): Promise<boolean>;
   parseWebhookPayload(payload: Record<string, unknown>): Promise<WebhookData>;
 }

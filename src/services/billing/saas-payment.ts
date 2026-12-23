@@ -1,5 +1,11 @@
 import crypto from "crypto";
 import { AppError, PaymentError } from "@/lib/errors";
+import {
+  DuitkuConfigError,
+  DuitkuProvider,
+  resolveDuitkuConfig,
+} from "@/services/payment/providers/duitku/duitku.provider";
+import { resolvePaymentGateway } from "@/services/payment/provider-factory";
 
 // ============================================================
 // MASTER iPaymu CLIENT — SaaS billing (platform → merchant)
@@ -34,7 +40,7 @@ export interface SaasPaymentInput {
 }
 
 export interface SaasPaymentResult {
-  mode: "IPAYMU" | "MOCK";
+  mode: "IPAYMU" | "DUITKU" | "MOCK";
   paymentUrl: string;
   externalRef: string;
   raw: Record<string, unknown>;
@@ -96,6 +102,19 @@ export function isProductionIpaymu(): boolean {
   return resolveIpaymuEnvironment() === "production";
 }
 
+/** True when Duitku is the active gateway (PAYMENT_GATEWAY/DUITKU_ENV). */
+export function isDuitkuPaymentActive(): boolean {
+  return resolvePaymentGateway() === "duitku";
+}
+
+/** True when the ACTIVE gateway environment is production (any provider). */
+export function isProductionPaymentGateway(): boolean {
+  if (resolvePaymentGateway() === "duitku") {
+    return resolveDuitkuConfig().environment === "production";
+  }
+  return isProductionIpaymu();
+}
+
 /**
  * Resolve the credentials for the CURRENT `IPAYMU_ENV`. No network access and
  * no fallback from production to sandbox: the selected environment is the
@@ -151,6 +170,9 @@ function requireCredentials(): SaasIpaymuConfig {
  * UI/webhook never treats a missing live key as "simulation".
  */
 export function isSaasPaymentMockMode(): boolean {
+  // Duitku sandbox is a REAL gateway, not a mock: missing credentials raise
+  // a configuration error instead of silently settling invoices locally.
+  if (resolvePaymentGateway() === "duitku") return false;
   if (isProductionIpaymu()) return false;
   return !resolveSaasIpaymuConfig().configured;
 }
@@ -220,6 +242,46 @@ export function verifySaasWebhookSignature(
 export async function createSaasPayment(
   input: SaasPaymentInput
 ): Promise<SaasPaymentResult> {
+  if (resolvePaymentGateway() === "duitku") {
+    const provider = new DuitkuProvider();
+    try {
+      const result = await provider.createPayment({
+        orderId: input.invoiceNumber,
+        orderNumber: input.invoiceNumber,
+        amount: input.amount,
+        customerName: input.customerName,
+        customerPhone: input.customerPhone || "081000000000",
+        customerEmail: input.customerEmail,
+        items: [
+          { name: input.description, quantity: 1, price: input.amount },
+        ],
+        channel: "qris",
+        description: input.description,
+        returnUrl: `${appUrl()}/admin/billing`,
+      });
+      return {
+        mode: "DUITKU",
+        paymentUrl: result.paymentUrl,
+        externalRef: result.reference,
+        raw: {
+          provider: "duitku",
+          reference: result.reference,
+          paymentUrl: result.paymentUrl,
+          response: result.raw ?? null,
+        },
+      };
+    } catch (error) {
+      if (error instanceof PaymentError || error instanceof DuitkuConfigError) {
+        throw error;
+      }
+      throw new PaymentError(
+        `Gagal menghubungi Duitku: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`
+      );
+    }
+  }
+
   const config = resolveSaasIpaymuConfig();
 
   if (!config.configured) {

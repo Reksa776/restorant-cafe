@@ -69,7 +69,7 @@ export interface BillingOverview {
     inactiveBranchCount: number;
   };
   catalog: PlanDefinition[];
-  paymentMode: "MOCK" | "IPAYMU";
+  paymentMode: "MOCK" | "IPAYMU" | "DUITKU";
   simulation: {
     enabled: boolean;
     productionGateway: boolean;
@@ -93,7 +93,7 @@ export const billingService = {
 
   async checkout(input: BillingCheckoutInput): Promise<{
     invoice: BillingInvoice;
-    paymentMode: "MOCK" | "IPAYMU";
+    paymentMode: "MOCK" | "IPAYMU" | "DUITKU";
   }> {
     const res = await api.post("/admin/billing/checkout", input);
     return res.data.data;
