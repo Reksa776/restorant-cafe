@@ -25,6 +25,7 @@ import {
 import { toast } from "sonner";
 import api from "@/lib/axios";
 import { QrCodeDisplay } from "@/components/qr-code-display";
+import { DuitkuPaymentDialog } from "@/components/payment/duitku-payment-dialog";
 import { useCustomerAuth } from "@/hooks/use-customer-auth";
 import {
   RESERVATION_STATUS_LABELS,
@@ -42,6 +43,14 @@ import {
   formatCountdown,
   shouldPoll,
 } from "../../reservation-payment-state";
+import {
+  hostedPaymentUrl as resolveHostedPaymentUrl,
+  providerLabel as resolveProviderLabel,
+  resolveDuitkuCheckoutMode,
+  resolveDuitkuReference,
+  resolvePendingPaymentView,
+  shouldAutoRedirectToHosted,
+} from "@/lib/payment-ui";
 
 // ============================================================
 // PHASE 3 — RESERVATION QRIS CUSTOMER PAYMENT PAGE.
@@ -142,12 +151,14 @@ export default function ReservationPaymentPage({
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [busy, setBusy] = useState<"idle" | "creating" | "refreshing">("idle");
   const [countdown, setCountdown] = useState<string | null>(null);
+  const [payDialogOpen, setPayDialogOpen] = useState(false);
 
   const { customer, isHydrated: authHydrated } = useCustomerAuth();
   const router = useRouter();
   const mountedRef = useRef(true);
   const successRedirectedRef = useRef(false);
   const autoRefreshedRef = useRef(false);
+  const dialogOpenedRef = useRef<string | null>(null);
   // True when a create-time snapshot was found in sessionStorage — then the
   // (thinner) public lookup is skipped and live state comes from the payment
   // endpoint only.
@@ -293,6 +304,41 @@ export default function ReservationPaymentPage({
     return () => clearInterval(id);
   }, [loadState, status, fetchPayment]);
 
+  // Duitku POP returns a hosted paymentUrl (no QR). Open the unified payment
+  // dialog automatically once per payment (no new tab); the dialog falls back
+  // to a same-tab redirect if the POP script or embed is unavailable.
+  useEffect(() => {
+    const payment = data?.payment;
+    if (!payment || loadState !== "loaded") return;
+    if (
+      status === "PAID" ||
+      status === "EXPIRED" ||
+      status === "FAILED" ||
+      status === "CANCELLED"
+    ) {
+      return;
+    }
+    if (!shouldAutoRedirectToHosted(payment)) return;
+    const key =
+      payment.reference || payment.transactionId || data.orderNumber || "reservation";
+    if (dialogOpenedRef.current === key) return;
+    dialogOpenedRef.current = key;
+    setPayDialogOpen(true);
+  }, [data?.payment, data?.orderNumber, loadState, status]);
+
+  // Close the dialog as soon as the server reports a terminal state.
+  useEffect(() => {
+    if (
+      status === "PAID" ||
+      status === "EXPIRED" ||
+      status === "FAILED" ||
+      status === "CANCELLED" ||
+      reservationCancelled
+    ) {
+      setPayDialogOpen(false);
+    }
+  }, [status, reservationCancelled]);
+
   // Countdown from the SERVER expiresAt only. At zero, refresh once (never
   // auto-create a new payment — the customer must press "Buat QRIS Baru").
   useEffect(() => {
@@ -336,7 +382,9 @@ export default function ReservationPaymentPage({
       if (s === 429) toast.error("Terlalu banyak permintaan. Silakan coba lagi.");
       else if (s === 409) toast.error(errMessage(error) || "Pembayaran tidak dapat dibuat.");
       else if (s === 404) toast.error("Reservasi tidak ditemukan atau Anda tidak memiliki akses.");
-      else toast.error("Tidak dapat memproses pembayaran saat ini.");
+      else toast.error(
+        errMessage(error) || "Tidak dapat memproses pembayaran saat ini."
+      );
       fetchPayment().catch(() => {});
     } finally {
       if (mountedRef.current) setBusy("idle");
@@ -690,44 +738,80 @@ export default function ReservationPaymentPage({
                   )}
 
                   {/* PENDING */}
-                  {status === "PENDING" && (
+                  {status === "PENDING" && (() => {
+                    const payment = data?.payment;
+                    const pendingView = resolvePendingPaymentView({
+                      provider: payment?.provider,
+                      method: payment?.method,
+                      qrImage: payment?.qrImage,
+                      qrString: payment?.qrString,
+                      paymentUrl: payment?.paymentUrl,
+                    });
+                    const hostedUrl = payment
+                      ? resolveHostedPaymentUrl(payment)
+                      : null;
+                    const providerLabel = resolveProviderLabel(payment?.provider);
+                    return (
                     <div className="text-center space-y-3">
                       <div>
                         <h2 className="text-lg font-bold text-slate-900">
                           Menunggu Pembayaran
                         </h2>
                         <p className="text-sm text-slate-500 mt-1">
-                          Pindai QRIS di bawah untuk menyelesaikan pembayaran.
+                          {pendingView === "hosted_checkout"
+                            ? `Lanjutkan pembayaran melalui halaman ${providerLabel}.`
+                            : pendingView === "qr"
+                              ? "Pindai QRIS di bawah untuk menyelesaikan pembayaran."
+                              : "Data pembayaran tidak tersedia dari gateway."}
                         </p>
                       </div>
 
-                      <div className="flex justify-center">
-                        {data?.payment?.qrImage ? (
-                          <Image
-                            src={data.payment.qrImage}
-                            alt="QRIS"
-                            width={220}
-                            height={220}
-                            unoptimized
-                            className="rounded-lg bg-white"
-                            style={{
-                              width: 220,
-                              height: 220,
-                              objectFit: "contain",
-                            }}
-                          />
-                        ) : data?.payment?.qrString ? (
-                          <QrCodeDisplay
-                            value={data.payment.qrString}
-                            size={220}
-                            ariaLabel="QRIS"
-                          />
-                        ) : (
-                          <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-300" style={{ width: 220, height: 220 }}>
-                            <QrCode className="h-8 w-8" />
-                          </div>
-                        )}
-                      </div>
+                      {pendingView === "hosted_checkout" && hostedUrl ? (
+                        <div className="space-y-3">
+                          <button
+                            type="button"
+                            onClick={() => setPayDialogOpen(true)}
+                            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary text-brand-primary-foreground py-3 px-4 font-semibold hover:bg-brand-primary/90 transition-colors"
+                          >
+                            <CreditCard className="h-4 w-4" />
+                            Lanjutkan Pembayaran {providerLabel}
+                          </button>
+                          <p className="text-xs text-slate-500">
+                            Dialog pembayaran terbuka otomatis. Jika tidak,
+                            klik tombol di atas.
+                          </p>
+                        </div>
+                      ) : pendingView === "qr" ? (
+                        <div className="flex justify-center">
+                          {payment?.qrImage ? (
+                            <Image
+                              src={payment.qrImage}
+                              alt="QRIS"
+                              width={220}
+                              height={220}
+                              unoptimized
+                              className="rounded-lg bg-white"
+                              style={{
+                                width: 220,
+                                height: 220,
+                                objectFit: "contain",
+                              }}
+                            />
+                          ) : (
+                            <QrCodeDisplay
+                              value={payment?.qrString || ""}
+                              size={220}
+                              ariaLabel="QRIS"
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                          Kode QR dan URL pembayaran tidak tersedia. Periksa
+                          konfigurasi gateway {providerLabel}, lalu coba lagi
+                          atau hubungi kasir.
+                        </div>
+                      )}
 
                       {amount != null && (
                         <p className="text-sm text-slate-700">
@@ -748,7 +832,7 @@ export default function ReservationPaymentPage({
                       {data?.payment?.transactionId && (
                           <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2 text-left">
                             <div className="min-w-0">
-                              <p className="text-xs text-slate-500">Transaction ID iPaymu</p>
+                              <p className="text-xs text-slate-500">Transaction ID {resolveProviderLabel(data?.payment?.provider)}</p>
                               <p className="truncate font-mono text-sm text-slate-800">{data.payment.transactionId}</p>
                             </div>
                             <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100" onClick={async () => {
@@ -759,7 +843,7 @@ export default function ReservationPaymentPage({
                             </button>
                           </div>
                       )}
-                      {data?.payment && !data.payment.transactionId && <p className="text-center text-xs text-slate-500">Transaction ID iPaymu belum tersedia.</p>}
+                      {data?.payment && !data.payment.transactionId && <p className="text-center text-xs text-slate-500">Transaction ID {resolveProviderLabel(data?.payment?.provider)} belum tersedia.</p>}
 
                       <button
                         type="button"
@@ -775,7 +859,8 @@ export default function ReservationPaymentPage({
                         Refresh Status
                       </button>
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* EXPIRED */}
                   {status === "EXPIRED" && (
@@ -862,6 +947,28 @@ export default function ReservationPaymentPage({
           >
             Kembali ke Menu
           </Link>
+
+          <DuitkuPaymentDialog
+            open={payDialogOpen}
+            onOpenChange={setPayDialogOpen}
+            title="Pembayaran Reservasi"
+            reference={resolveDuitkuReference({
+              reference: data?.payment?.reference,
+              transactionId: data?.payment?.transactionId,
+              merchantOrderId: data?.orderNumber || code || undefined,
+            })}
+            displayReference={data?.orderNumber || code || ""}
+            referenceLabel="Nomor Pesanan"
+            amount={amount ?? 0}
+            status={status}
+            provider={data?.payment?.provider}
+            paymentUrl={data?.payment?.paymentUrl}
+            qrImage={data?.payment?.qrImage}
+            qrString={data?.payment?.qrString}
+            checkoutMode={resolveDuitkuCheckoutMode()}
+            onRefresh={refreshStatus}
+            onPaid={() => setPayDialogOpen(false)}
+          />
         </div>
       )}
     </div>

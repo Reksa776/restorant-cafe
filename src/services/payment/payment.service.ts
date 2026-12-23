@@ -1145,7 +1145,12 @@ customer: { select: { id: true, name: true, phone: true } },
         include: { order: true },
       });
     }
-    if (!payment && provider.name === "duitku" && webhookData.reference) {
+    if (
+      !payment &&
+      provider.name === "duitku" &&
+      webhookData.reference &&
+      !/^INV-SAAS-/i.test(webhookData.reference)
+    ) {
       const order = await prisma.order.findFirst({
         where: { orderNumber: webhookData.reference },
         select: { id: true },

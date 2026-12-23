@@ -61,9 +61,13 @@ export async function POST(request: NextRequest) {
       timestamp: new Date().toISOString(),
     });
 
-    // 1. Customer order payment (providerRef = Duitku reference, or
-    //    merchantOrderId = orderNumber fallback).
-    try {
+    // merchantOrderId is unambiguous by prefix: SaaS invoices are
+    // `INV-SAAS-...`, customer orders are order numbers. Route by prefix so
+    // an order and an invoice can never settle each other, with the other
+    // handler kept as a fallback only on NotFound.
+    const isSaasInvoice = /^INV-SAAS-/i.test(merchantOrderId);
+
+    const handleOrder = async () => {
       const payment = await paymentService.handleWebhook(
         body,
         undefined,
@@ -78,14 +82,12 @@ export async function POST(request: NextRequest) {
         },
         "Webhook processed successfully"
       );
-    } catch (error) {
-      if (!(error instanceof NotFoundError)) throw error;
-    }
+    };
 
-    // 2. SaaS billing invoice (merchantOrderId = invoiceNumber).
-    try {
+    const handleSaasInvoice = async () => {
       const invoice = await billingService.handleWebhook({
         invoiceNumber: merchantOrderId,
+        merchantOrderId,
         externalRef: reference,
         status: webhookData.status,
         amount: webhookData.amount,
@@ -98,6 +100,35 @@ export async function POST(request: NextRequest) {
         { kind: "saas_invoice", invoice },
         "Pembayaran langganan diterima"
       );
+    };
+
+    if (isSaasInvoice) {
+      try {
+        return await handleSaasInvoice();
+      } catch (error) {
+        if (!(error instanceof NotFoundError)) throw error;
+      }
+      try {
+        return await handleOrder();
+      } catch (error) {
+        if (error instanceof NotFoundError) {
+          return errorResponse("Transaksi tidak ditemukan", "NOT_FOUND", 404);
+        }
+        throw error;
+      }
+    }
+
+    // 1. Customer order payment (providerRef = Duitku reference, or
+    //    merchantOrderId = orderNumber fallback).
+    try {
+      return await handleOrder();
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+
+    // 2. SaaS billing invoice (merchantOrderId = invoiceNumber).
+    try {
+      return await handleSaasInvoice();
     } catch (error) {
       if (error instanceof NotFoundError) {
         return errorResponse("Transaksi tidak ditemukan", "NOT_FOUND", 404);

@@ -23,6 +23,7 @@ import {
   type PlanCode,
 } from "@/lib/subscription";
 import { computeBranchCharges } from "@/lib/branch-billing";
+import { resolveDuitkuCheckoutMode } from "@/lib/payment-ui";
 import { getBranchBillingBreakdown } from "./branch-billing.service";
 import {
   priceFromCatalog,
@@ -205,6 +206,10 @@ export class BillingService {
         : isDuitkuPaymentActive()
           ? "DUITKU"
           : "IPAYMU",
+      checkoutMode: resolveDuitkuCheckoutMode(
+        process.env.DUITKU_CHECKOUT_MODE ||
+          process.env.NEXT_PUBLIC_DUITKU_CHECKOUT_MODE
+      ),
       // The server decides whether the tenant UI may show "Simulasi Lunas".
       // In a live production gateway only a platform owner can simulate, so a
       // tenant admin never gets the button.
@@ -492,9 +497,21 @@ export class BillingService {
       }
 
       const now = new Date();
-      const paid = await tx.saasInvoice.update({
-        where: { id: invoice.id },
+      // Guarded CAS: only the transaction that flips PENDING → PAID applies
+      // the entitlement. A concurrent duplicate callback loses the race and
+      // returns the already-PAID invoice without double-applying anything.
+      const flipped = await tx.saasInvoice.updateMany({
+        where: { id: invoice.id, status: { not: "PAID" } },
         data: { status: "PAID", paidAt: now },
+      });
+      if (flipped.count === 0) {
+        const current = await tx.saasInvoice.findUniqueOrThrow({
+          where: { id: invoice.id },
+        });
+        return toInvoiceDto(current as unknown as InvoiceRow);
+      }
+      const paid = await tx.saasInvoice.findUniqueOrThrow({
+        where: { id: invoice.id },
       });
 
       if (invoice.type === "BRANCH_ADDON") {
@@ -553,6 +570,8 @@ export class BillingService {
    */
   async handleWebhook(payload: {
     invoiceNumber?: string | null;
+    /** Duitku merchantOrderId (alias of invoiceNumber). */
+    merchantOrderId?: string | null;
     externalRef?: string | null;
     status?: string | null;
     /** Amount extracted from the raw callback; null/undefined = unverified. */
@@ -573,8 +592,9 @@ export class BillingService {
 
     const filters: Array<{ invoiceNumber: string } | { externalRef: string }> =
       [];
-    if (payload.invoiceNumber) {
-      filters.push({ invoiceNumber: payload.invoiceNumber });
+    const invoiceRef = payload.invoiceNumber || payload.merchantOrderId;
+    if (invoiceRef) {
+      filters.push({ invoiceNumber: invoiceRef });
     }
     if (payload.externalRef) {
       filters.push({ externalRef: payload.externalRef });

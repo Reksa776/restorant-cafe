@@ -29,7 +29,33 @@ const SERVER_EXTERNAL_PACKAGES = [
 // origin, set `ALLOWED_DEV_ORIGINS` (comma separated) in your LOCAL .env.
 // ============================================================
 
+// Duitku POP loads its JS overlay + payment iframe from the sandbox and
+// production hosts. Allow only those origins; `unsafe-eval` is limited to
+// development (Next dev/Turbopack HMR) and is never sent in production.
+const DUITKU_ORIGINS = [
+  "https://sandbox.duitku.com",
+  "https://passport.duitku.com",
+  "https://api-sandbox.duitku.com",
+  "https://api-prod.duitku.com",
+].join(" ");
+
+const isDev = process.env.NODE_ENV === "development";
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${DUITKU_ORIGINS}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' ws: wss: ${DUITKU_ORIGINS}`,
+  `frame-src 'self' ${DUITKU_ORIGINS}`,
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  `form-action 'self' ${DUITKU_ORIGINS}`,
+].join("; ");
+
 const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -46,6 +72,15 @@ const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+
+  // Expose the checkout dialogs mode (pop_dialog | v2_modal | redirect) to the
+  // browser bundle without duplicating it as a NEXT_PUBLIC variable.
+  env: {
+    NEXT_PUBLIC_DUITKU_CHECKOUT_MODE:
+      process.env.DUITKU_CHECKOUT_MODE ||
+      process.env.NEXT_PUBLIC_DUITKU_CHECKOUT_MODE ||
+      "",
+  },
 
   // `standalone` output is required by the Docker image (the runner stage
   // copies `.next/standalone` + `server.js`), but it forces the runtime

@@ -3,6 +3,7 @@
 // The server implementation lives in ./billing/billing.service.ts.
 // ============================================================
 import api from "@/lib/axios";
+import type { DuitkuCheckoutMode } from "@/lib/payment-ui";
 import type {
   BillingCycleCode,
   InvoiceType,
@@ -70,6 +71,7 @@ export interface BillingOverview {
   };
   catalog: PlanDefinition[];
   paymentMode: "MOCK" | "IPAYMU" | "DUITKU";
+  checkoutMode?: DuitkuCheckoutMode;
   simulation: {
     enabled: boolean;
     productionGateway: boolean;

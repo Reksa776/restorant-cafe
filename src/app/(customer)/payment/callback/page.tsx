@@ -3,35 +3,39 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Clock, ArrowRight, Shield } from "lucide-react";
+import { Clock, ArrowRight, Shield, RefreshCw } from "lucide-react";
+import { resolveCallbackDestination } from "@/lib/payment-ui";
 
 function CallbackContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [countdown, setCountdown] = useState(5);
 
-  // Extract order reference from query params
-  // Duitku returns merchantOrderId (= orderNumber) plus its own reference;
-  // iPaymu uses ref/reference. Prefer merchantOrderId.
+  // Extract order/invoice reference from query params.
+  // Duitku returns merchantOrderId (= orderNumber or INV-SAAS-... invoice
+  // number) plus its own reference; iPaymu uses ref/reference. Prefer
+  // merchantOrderId, then invoice, then ref/reference.
   const ref =
     searchParams.get("merchantOrderId") ||
+    searchParams.get("invoice") ||
     searchParams.get("ref") ||
     searchParams.get("reference") ||
     "";
 
+  const destination = resolveCallbackDestination(ref);
+
   // CRITICAL: Never trust URL query params as proof of payment.
   // Actual payment state MUST come from server-side webhook/database.
-  // The order tracking page polls the database for the real status.
-
-  // Auto-redirect to order page after countdown
+  // The destination page (order tracking / admin billing) polls the server
+  // and refreshes the real status.
   useEffect(() => {
-    if (!ref) return;
+    if (destination.kind === "none") return;
 
     const timer = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          router.push(`/order/${ref}`);
+          router.push(destination.href);
           return 0;
         }
         return prev - 1;
@@ -39,7 +43,7 @@ function CallbackContent() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [ref, router]);
+  }, [destination.href, destination.kind, router]);
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
@@ -57,25 +61,31 @@ function CallbackContent() {
 
       <p className="text-slate-500 text-sm mb-6 max-w-sm">
         Pembayaran Anda sedang kami verifikasi. Status terakhir akan ditampilkan
-        di halaman pesanan.
+        di halaman tujuan. Muat ulang halaman tersebut jika status belum
+        berubah.
       </p>
 
-      {/* Order Reference */}
+      {/* Reference */}
       {ref && (
         <div className="bg-slate-50 rounded-lg px-4 py-3 mb-6">
-          <p className="text-xs text-slate-400">Nomor Pesanan</p>
+          <p className="text-xs text-slate-400">
+            {destination.kind === "billing" ? "Nomor Invoice" : "Nomor Pesanan"}
+          </p>
           <p className="font-mono font-bold text-sm">{ref}</p>
         </div>
       )}
 
       {/* Actions */}
       <div className="flex flex-col gap-3 w-full max-w-xs">
-        {ref && (
+        {destination.kind !== "none" && (
           <Link
-            href={`/order/${ref}`}
+            href={destination.href}
             className="flex items-center justify-center gap-2 bg-brand-primary text-brand-primary-foreground py-3 rounded-xl font-medium hover:bg-brand-primary/90 transition-colors"
           >
-            Lihat Status Pesanan
+            <RefreshCw className="h-4 w-4" />
+            {destination.kind === "billing"
+              ? "Cek Status Tagihan"
+              : "Cek Status Pesanan"}
             <ArrowRight className="h-4 w-4" />
           </Link>
         )}
@@ -89,7 +99,7 @@ function CallbackContent() {
       </div>
 
       {/* Auto-redirect indicator */}
-      {ref && countdown > 0 && (
+      {destination.kind !== "none" && countdown > 0 && (
         <div className="flex items-center gap-2 text-xs text-slate-400 mt-6">
           <Clock className="h-3 w-3" />
           <p>Mengalihkan dalam {countdown} detik...</p>

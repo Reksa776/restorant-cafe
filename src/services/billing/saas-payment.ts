@@ -257,7 +257,9 @@ export async function createSaasPayment(
         ],
         channel: "qris",
         description: input.description,
-        returnUrl: `${appUrl()}/admin/billing`,
+        returnUrl: `${appUrl()}/admin/billing?invoice=${encodeURIComponent(
+          input.invoiceNumber
+        )}`,
       });
       return {
         mode: "DUITKU",
@@ -312,9 +314,13 @@ export async function createSaasPayment(
     product: [input.description],
     qty: ["1"],
     price: [String(input.amount)],
-    returnUrl: `${appUrl()}/admin/billing`,
+    returnUrl: `${appUrl()}/admin/billing?invoice=${encodeURIComponent(
+      input.invoiceNumber
+    )}`,
     notifyUrl: `${appUrl()}/api/webhooks/saas-billing`,
-    cancelUrl: `${appUrl()}/admin/billing`,
+    cancelUrl: `${appUrl()}/admin/billing?invoice=${encodeURIComponent(
+      input.invoiceNumber
+    )}`,
     referenceId: input.invoiceNumber,
     account: config.va,
   };

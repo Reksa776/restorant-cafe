@@ -116,6 +116,7 @@ export async function POST(request: NextRequest) {
 
     const invoice = await billingService.handleWebhook({
       invoiceNumber,
+      merchantOrderId: invoiceNumber,
       externalRef,
       status,
       amount,

@@ -370,12 +370,14 @@ export default function OrderTrackingPage({
         return;
       }
     } catch (error) {
+      const serverMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
       const message =
-        error instanceof Error
-          ? error.message
-          : method === "KASIR"
-            ? "Gagal mencatat pembayaran kasir"
-            : "Gagal membuat pembayaran QRIS";
+        serverMessage ||
+        (method === "KASIR"
+          ? "Gagal mencatat pembayaran kasir"
+          : "Gagal membuat pembayaran QRIS");
       toast.error(message);
     } finally {
       setIsPaying(false);
@@ -402,8 +404,12 @@ export default function OrderTrackingPage({
         window.location.href = paymentUrl;
       }
     } catch (error) {
+      const serverMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
       const message =
-        error instanceof Error ? error.message : "Gagal membuat pembayaran";
+        serverMessage ||
+        (error instanceof Error ? error.message : "Gagal membuat pembayaran");
       toast.error(message);
     } finally {
       setIsPaying(false);

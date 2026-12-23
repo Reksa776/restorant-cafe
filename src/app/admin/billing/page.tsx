@@ -2,7 +2,7 @@
 
 import { PageHeader } from "@/components/ui/saas-surface";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   CreditCard,
@@ -16,6 +16,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { computeBranchCharges } from "@/lib/branch-billing";
+import {
+  hasPendingInvoice,
+  resolveDuitkuReference,
+} from "@/lib/payment-ui";
+import { DuitkuPaymentDialog } from "@/components/payment/duitku-payment-dialog";
 import {
   billingService,
   type BillingCycleCode,
@@ -91,6 +96,13 @@ export default function BillingPage() {
   const [cycle, setCycle] = useState<BillingCycleCode>("MONTHLY");
   const [addonQty, setAddonQty] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
+  const [highlightInvoice, setHighlightInvoice] = useState<string | null>(null);
+  const [payInvoice, setPayInvoice] = useState<BillingInvoice | null>(null);
+  const pollingRef = useRef(false);
+  const livePayInvoice = payInvoice
+    ? (data?.invoices.find((invoice) => invoice.id === payInvoice.id) ??
+      payInvoice)
+    : null;
 
   const load = useCallback(async () => {
     try {
@@ -108,17 +120,55 @@ export default function BillingPage() {
   }, []);
 
   // Deferred initial load (setState happens in the async continuation, never
-  // synchronously in the effect body).
+  // synchronously in the effect body). The gateway return URL carries
+  // `?invoice=<invoiceNumber>` (or merchantOrderId/reference) so the page
+  // refreshes and highlights the invoice the customer just paid.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       await Promise.resolve();
-      if (!cancelled) void load();
+      if (cancelled) return;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const invoiceRef =
+          params.get("invoice") ||
+          params.get("merchantOrderId") ||
+          params.get("reference");
+        if (invoiceRef) setHighlightInvoice(invoiceRef);
+      } catch {
+        // URL parsing unavailable — skip highlighting.
+      }
+      void load();
     })();
     return () => {
       cancelled = true;
     };
   }, [load]);
+
+  // Fallback status polling: refresh the overview every 5s while any invoice
+  // is still PENDING (covers a delayed or missed gateway webhook), and
+  // refresh again when the tab regains focus after returning from Duitku.
+  const pending = data ? hasPendingInvoice(data.invoices) : false;
+  useEffect(() => {
+    if (!pending) return;
+    const interval = setInterval(() => {
+      if (pollingRef.current) return;
+      pollingRef.current = true;
+      void load().finally(() => {
+        pollingRef.current = false;
+      });
+    }, 5000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [pending, load]);
 
   const handleCheckout = async (
     planCode: PlanCode,
@@ -135,16 +185,24 @@ export default function BillingPage() {
         addonBranchesQty: type === "BRANCH_ADDON" ? qty : undefined,
       });
 
-      if (
-        (result.paymentMode === "IPAYMU" || result.paymentMode === "DUITKU") &&
-        result.invoice.paymentUrl
-      ) {
-        window.open(result.invoice.paymentUrl, "_blank", "noopener,noreferrer");
-        toast.success("Invoice dibuat. Selesaikan pembayaran di tab baru.");
-      } else {
+      const hostedUrl =
+        result.invoice.paymentUrl &&
+        /^https?:\/\//i.test(result.invoice.paymentUrl)
+          ? result.invoice.paymentUrl
+          : null;
+      if (result.paymentMode === "MOCK") {
         toast.success(
           "Mode simulasi: invoice dibuat. Klik 'Simulasi Lunas' pada riwayat invoice."
         );
+      } else if (!hostedUrl) {
+        toast.error(
+          `Gateway ${
+            result.paymentMode === "DUITKU" ? "Duitku" : "iPaymu"
+          } tidak mengembalikan URL pembayaran. Periksa kredensial dan konfigurasi gateway.`
+        );
+      } else {
+        setPayInvoice(result.invoice);
+        toast.success("Invoice dibuat. Selesaikan pembayaran di dialog.");
       }
       await load();
     } catch (error) {
@@ -191,6 +249,7 @@ export default function BillingPage() {
   }
 
   const { subscription, usage } = data;
+  const checkoutMode = data.checkoutMode;
   const currentPlan = data.catalog.find((p) => p.code === subscription.planCode);
   const isMock = data.paymentMode === "MOCK";
   // The SERVER decides this (flag + gateway environment + role policy).
@@ -304,7 +363,7 @@ export default function BillingPage() {
 
           {isMock && (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Mode simulasi pembayaran aktif (kredensial iPaymu SaaS belum
+              Mode simulasi pembayaran aktif (kredensial gateway SaaS belum
               diset).{" "}
               {data.simulation.enabled
                 ? "Invoice simulasi dapat diselesaikan dengan tombol “Simulasi Lunas” pada staging."
@@ -571,8 +630,17 @@ export default function BillingPage() {
                       invoice.status === "PENDING" &&
                       !!invoice.paymentUrl &&
                       /^https?:\/\//i.test(invoice.paymentUrl);
+                    const isHighlighted =
+                      highlightInvoice !== null &&
+                      (invoice.invoiceNumber === highlightInvoice ||
+                        invoice.externalRef === highlightInvoice);
                     return (
-                      <tr key={invoice.id} className="border-b last:border-0">
+                      <tr
+                        key={invoice.id}
+                        className={`border-b last:border-0 ${
+                          isHighlighted ? "bg-amber-50/60" : ""
+                        }`}
+                      >
                         <td className="py-2.5 pr-3 font-mono text-xs">
                           {invoice.invoiceNumber}
                         </td>
@@ -608,14 +676,23 @@ export default function BillingPage() {
                         <td className="py-2.5">
                           <div className="flex flex-wrap gap-2">
                             {canPay && (
-                              <a
-                                href={invoice.paymentUrl ?? "#"}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => setPayInvoice(invoice)}
                                 className="text-xs font-medium text-brand-primary hover:underline"
                               >
                                 Lanjut Bayar
-                              </a>
+                              </button>
+                            )}
+                            {invoice.status === "PENDING" && (
+                              <button
+                                type="button"
+                                onClick={() => void load()}
+                                disabled={busy !== null}
+                                className="text-xs font-medium text-slate-600 hover:text-black disabled:opacity-50"
+                              >
+                                Cek Status
+                              </button>
                             )}
                             {invoice.status === "PENDING" &&
                               canConfirmMock &&
@@ -647,6 +724,38 @@ export default function BillingPage() {
           )}
         </CardContent>
       </Card>
+
+      <DuitkuPaymentDialog
+        open={livePayInvoice !== null}
+        onOpenChange={(open) => {
+          if (!open) setPayInvoice(null);
+        }}
+        title="Pembayaran Paket"
+        reference={
+          livePayInvoice
+            ? resolveDuitkuReference({
+                externalRef: livePayInvoice.externalRef,
+                merchantOrderId: livePayInvoice.invoiceNumber,
+              })
+            : ""
+        }
+        displayReference={livePayInvoice?.invoiceNumber}
+        referenceLabel="Nomor Invoice"
+        amount={livePayInvoice?.amount ?? 0}
+        status={livePayInvoice?.status ?? ""}
+        provider={data.paymentMode === "DUITKU" ? "duitku" : "ipaymu"}
+        paymentUrl={livePayInvoice?.paymentUrl}
+        checkoutMode={checkoutMode}
+        onRefresh={async () => {
+          await load();
+        }}
+        onPaid={() => {
+          toast.success(
+            "Pembayaran dikonfirmasi server. Paket langganan diperbarui."
+          );
+          setPayInvoice(null);
+        }}
+      />
     </div>
   );
 }
