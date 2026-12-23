@@ -47,7 +47,7 @@ jobs:
 
             echo "=== Stopping PM2 app before build ==="
             pm2 stop restorant-cafe || true
-            fuser -k 3001/tcp 2>/dev/null || true
+            fuser -k 3000/tcp 2>/dev/null || true
 
             echo "=== Build ==="
             npm run build

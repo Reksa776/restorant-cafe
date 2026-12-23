@@ -12,7 +12,7 @@
  *   pm2 startOrReload ecosystem.config.cjs --update-env
  *   pm2 save
  *
- * The app itself runs `npm run start:prod`, whose `prestart:prod` hook verifies
+ * The app itself runs `npm run start`, whose `prestart` hook verifies
  * `.next` (BUILD_ID + required manifests) before `next start` is allowed to
  * run. If the build artifact is missing or incomplete, the process aborts with
  * an actionable message instead of a Next.js startup error, and PM2 retries
@@ -31,10 +31,10 @@ module.exports = {
     {
       name: "restorant-cafe",
       cwd: APP_DIR,
-      // npm (not the `next` binary directly) so npm's `prestart:prod` build
+      // npm (not the `next` binary directly) so npm's `prestart` build
       // verification gate always runs before the server starts.
       script: "npm",
-      args: "run start:prod",
+      args: "run start",
       interpreter: "none",
       exec_mode: "fork",
       instances: 1,
@@ -47,10 +47,10 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         NEXT_TELEMETRY_DISABLED: "1",
-        // Must match the nginx upstream: http://127.0.0.1:3001
-        // `npm run start:prod` also passes `-p 3001` explicitly.
-        PORT: "3001",
-        // Only nginx on the same host should reach the app directly.
+        // Must match the reverse-proxy upstream: http://127.0.0.1:3000
+        // `npm run start` also passes `-H 127.0.0.1 -p 3000` explicitly.
+        PORT: "3000",
+        // Only the reverse proxy on the same host should reach the app directly.
         HOSTNAME: "127.0.0.1",
       },
       out_file: path.join(APP_DIR, "logs/pm2-out.log"),

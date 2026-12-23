@@ -1,4 +1,16 @@
 import type { NextConfig } from "next";
+import { builtinModules } from "node:module";
+
+// Packages that must never be bundled into a server bundle (webpack build).
+const SERVER_EXTERNAL_PACKAGES = [
+  "@prisma/adapter-mariadb",
+  "mariadb",
+  "iconv-lite",
+  "sharp",
+  "detect-libc",
+  "@whiskeysockets/baileys",
+  "libsignal",
+];
 
 // ============================================================
 // PHASE 5 — PRODUCTION HARDENING (H6 / H10)
@@ -66,6 +78,14 @@ const nextConfig: NextConfig = {
   // ============================================================
   productionBrowserSourceMaps: false,
 
+  // Native/Node-only database, image and WhatsApp drivers must stay external
+  // in the server bundle. Without this, webpack tries to bundle the nested
+  // `mariadb` / `iconv-lite` packages from `@prisma/adapter-mariadb` and
+  // fails on Node built-ins (`fs`, `os`, `crypto`, `stream`,
+  // `string_decoder`). Turbopack treats them as external by default; webpack
+  // does not.
+  serverExternalPackages: SERVER_EXTERNAL_PACKAGES,
+
   // Images are served EXACTLY as uploaded (tenant logos, menu photos and the
   // generated QR codes are already sized by their uploader / renderer). The
   // Next.js image optimizer would re-encode every request through `sharp` and
@@ -89,6 +109,45 @@ const nextConfig: NextConfig = {
   },
 
   ...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
+
+  // The `serverExternalPackages` option is not applied to the separately
+  // compiled `instrumentation.ts` bundle, and this project runs on Node 26
+  // where webpack does not auto-externalize Node built-ins. Force both the
+  // built-ins and the server-only packages to stay `require()`d at runtime.
+  webpack(config, { isServer }) {
+    if (isServer) {
+      type ExternalCallback = (
+        err?: Error | null,
+        result?: string
+      ) => void;
+      const serverExternals = (
+        { request }: { request?: string },
+        callback: ExternalCallback
+      ) => {
+        if (!request) return callback();
+        const bare = request.replace(/^node:/, "");
+        const pkg = request
+          .split("/")
+          .slice(0, request.startsWith("@") ? 2 : 1)
+          .join("/");
+        if (
+          builtinModules.includes(bare) ||
+          SERVER_EXTERNAL_PACKAGES.includes(pkg)
+        ) {
+          return callback(null, `commonjs ${request}`);
+        }
+        callback();
+      };
+      const existing = Array.isArray(config.externals)
+        ? config.externals
+        : config.externals
+          ? [config.externals]
+          : [];
+      config.externals = [serverExternals, ...existing];
+    }
+    return config;
+  },
+
   async headers() {
     return [
       {

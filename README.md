@@ -58,7 +58,7 @@ npm run dev          # Next.js dev server (default :3000)
 
 The production server is one PM2 app named `restorant-cafe`, defined in
 [`ecosystem.config.cjs`](ecosystem.config.cjs) and listening on
-`127.0.0.1:3001` — the nginx upstream. Never start it against a missing or
+`127.0.0.1:3000` — the reverse-proxy upstream. Never start it against a missing or
 half-written `.next` directory:
 
 ```bash
@@ -69,8 +69,8 @@ pm2 startOrReload ecosystem.config.cjs --update-env
 pm2 save
 ```
 
-`npm run start:prod` runs the same verification automatically through its
-`prestart:prod` hook, and PM2 addresses the app by name (never by a numeric id).
+`npm run start` runs the same verification automatically through its
+`prestart` hook, and PM2 addresses the app by name (never by a numeric id).
 The normal deploy (`.github/workflows/deploy-vps.yml`) builds on CI, uploads
 `.next` to a staging directory, verifies it, and only then stops PM2 and swaps
 the directory.
@@ -233,19 +233,19 @@ succeeds.
 ## Realtime
 
 Admin dashboard and customer order pages use SSE. The event bus is
-in-memory — PM2 must run the app as a SINGLE instance (`next start -p 3001`).
+in-memory — PM2 must run the app as a SINGLE instance (`next start -H 127.0.0.1 -p 3000`).
 If the app is ever scaled to multiple Node processes, back the bus with Redis
 pub/sub (see `src/lib/realtime/bus.ts`).
 
 ## Production (VPS)
 
-- Build: `npm run build` (heap capped at 1280 MB, telemetry off); run with
-  `next start -p 3001` under PM2.
-- Small VPS (1 GB): use `npm run build:low-mem` (1024 MB heap) and always keep
+- Build: `npm run build` (Webpack, heap capped at 3072 MB, telemetry off); run with
+  `next start -H 127.0.0.1 -p 3000` under PM2.
+- Small VPS (1 GB): use `npm run build:low-mem` (2048 MB heap) and always keep
   a 2 GB swap file active — see *Anti-hang: swap file* below.
 - Type checking is a separate gate: `npm run typecheck` (`tsc --noEmit`).
   `next build` no longer blocks on it, so run it in CI/before deploy.
-- Reverse proxy (Apache/Cloudflare) terminates TLS and proxies to `:3001`;
+- Reverse proxy (Apache/Cloudflare) terminates TLS and proxies to `:3000`;
   `X-Forwarded-*` headers must be set (SSE needs `X-Accel-Buffering: no`).
 - Apply migrations before starting the new build — use **`npm run db:deploy`**
   (it runs `npm run db:preflight` first and stops on any failure). Do not run a

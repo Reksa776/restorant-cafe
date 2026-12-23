@@ -252,7 +252,7 @@ jobs:
             pm2 stop "$legacy" || true
           done
 
-          fuser -k 3001/tcp 2>/dev/null || true
+          fuser -k 3000/tcp 2>/dev/null || true
 
           # Atomic-ish swap on the same filesystem: the directory name changes
           # in one `mv`, so `next start` never sees a partially written `.next`.
@@ -269,13 +269,13 @@ jobs:
           pm2 startOrReload ecosystem.config.cjs --update-env
           pm2 save
 
-          # Gate #3 — prove the new process is actually serving on :3001 AND
+          # Gate #3 — prove the new process is actually serving on :3000 AND
           # that its database connection is healthy. `/api/health` returns 503
           # when the DB is unreachable, so a booted-but-broken app fails here.
           # Node 24's fetch is used so this does not depend on curl.
           HEALTHY=0
           for attempt in $(seq 1 20); do
-            if node -e 'fetch("http://127.0.0.1:3001/api/health").then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'; then
+            if node -e 'fetch("http://127.0.0.1:3000/api/health").then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'; then
               HEALTHY=1
               break
             fi
@@ -283,13 +283,13 @@ jobs:
           done
 
           if [ "$HEALTHY" -ne 1 ]; then
-            echo 'Health check FAILED — the app is not answering on 127.0.0.1:3001'
+            echo 'Health check FAILED — the app is not answering on 127.0.0.1:3000'
             pm2 describe restorant-cafe || true
             pm2 logs restorant-cafe --nostream --lines 80 || true
             exit 1
           fi
 
-          echo 'Release active on 127.0.0.1:3001'
+          echo 'Release active on 127.0.0.1:3000'
           pm2 describe restorant-cafe | sed -n '1,18p'
           REMOTE
 

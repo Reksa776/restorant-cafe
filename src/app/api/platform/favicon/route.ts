@@ -21,12 +21,10 @@ export const runtime = "nodejs";
 const VERSIONED_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const UNVERSIONED_CACHE_CONTROL = "no-cache, must-revalidate";
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   let versioned = false;
   try {
-    versioned = Boolean(
-      request && new URL(request.url).searchParams.get("v")
-    );
+    versioned = Boolean(new URL(request.url).searchParams.get("v"));
   } catch {
     // Relative/invalid URL in an unusual caller: treat it as unversioned.
     versioned = false;

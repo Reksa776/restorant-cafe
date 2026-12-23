@@ -197,7 +197,9 @@ describe("platform logo", () => {
     );
 
     // An unversioned hit must revalidate, never stick to stale bytes.
-    const unversioned = await faviconGET();
+    const unversioned = await faviconGET(
+      new Request("http://localhost/api/platform/favicon")
+    );
     assert.equal(unversioned.status, 200);
     assert.equal(unversioned.headers.get("content-type"), "image/png");
     assert.equal(
